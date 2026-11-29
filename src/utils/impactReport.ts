@@ -137,7 +137,7 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
       partsOrientationsCount++;
       const partName = (t.extraData?.followUpPart || 'Pièce non précisée').trim();
       partsBreakdown[partName] = (partsBreakdown[partName] || 0) + 1;
-    } else if (fType === 'passage_boutique') {
+    } else if (fType === 'boutique_insertech' || fType === 'passage_boutique') {
       shopOrientationsCount++;
     } else if (fType === 'recyclage') {
       recyclingOrientationsCount++;
@@ -150,17 +150,25 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
     repairTimes.length > 0 ? Math.round(repairTimes.reduce((a, b) => a + b, 0) / repairTimes.length) : 0;
   const totalServiceHours = Number((totalServiceMinutes / 60).toFixed(1));
 
-  // Mobilisation & Loi 25 (toutes tables confondues sans doublons évidents)
+  // Mobilisation & Loi 25 (toutes tables confondues sans doublons évidents, même pour les participants multi-appareils)
   const volunteerRolesBreakdown: Record<string, number> = {};
   let newVolunteersCount = 0;
   let newsletterOptInsCount = 0;
   const uniqueNames = new Set<string>();
+  const countedVolunteers = new Set<string>();
+  const countedNewsletter = new Set<string>();
 
   const processContactRecord = (rec: RepairTicket | GenericAttendee | { visitorName?: string; name?: string; extraData?: any }) => {
     const contact = readContact(rec as any);
     const displayName = (contact.firstName + ' ' + contact.lastName).trim() || (rec as any).visitorName || (rec as any).name || '';
     if (displayName) uniqueNames.add(displayName.toLowerCase());
-    if (contact.wantsToVolunteer) {
+    const personKey =
+      (contact.email || '').trim().toLowerCase() ||
+      (contact.phone || '').replace(/\D/g, '') ||
+      displayName.trim().toLowerCase();
+
+    if (contact.wantsToVolunteer && (!personKey || !countedVolunteers.has(personKey))) {
+      if (personKey) countedVolunteers.add(personKey);
       newVolunteersCount++;
       const roles = contact.volunteer?.roles;
       if (Array.isArray(roles)) {
@@ -169,7 +177,8 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
         });
       }
     }
-    if (contact.consent?.newsletter) {
+    if (contact.consent?.newsletter && (!personKey || !countedNewsletter.has(personKey))) {
+      if (personKey) countedNewsletter.add(personKey);
       newsletterOptInsCount++;
     }
   };
@@ -324,6 +333,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     db.attendees.where('eventId').equals(eventId).toArray()
   ]);
 
+  const sortedTickets = [...tickets].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const summary = await computeEventImpactSummary(event);
   const techTableMap = new Map(technicians.map((t) => [t.id, t.tableNumber ?? '']));
 
@@ -358,13 +368,14 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
 
   const installHeader = INSTALL_FEST_EXPORT_HEADER;
   const installRows: Array<Array<string | number>> = [
-    ...installFestExportRows(tickets),
+    ...installFestExportRows(sortedTickets),
     ...surveyRows(INSTALL_FEST_EXPORT_HEADER, 0)
   ];
 
   const repairHeader = [
     ...CONTACT_EXPORT_HEADER,
     "Nom de l'appareil",
+    'Lot / Appareil',
     'Catégorie',
     "Système d'exploitation",
     'Diagnostic',
@@ -379,9 +390,10 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     'Remarques de résolution',
     'Poids (kg)'
   ];
-  const repairRows: Array<Array<string | number>> = tickets.map((t) => [
+  const repairRows: Array<Array<string | number>> = sortedTickets.map((t) => [
     ...contactExportCells(readContact(t)),
     t.objectName,
+    t.extraData?.deviceTotal > 1 ? `${t.extraData.deviceIndex || 1}/${t.extraData.deviceTotal}` : '1/1',
     t.objectCategory,
     t.operatingSystem,
     t.initialDiagnosis || '',
@@ -452,7 +464,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
   const fileName = `insertech_impact_${event.type}_${event.date}.${format}`;
 
   if (format === 'json') {
-    const content = JSON.stringify({ event, tickets, technicians, participants, attendees }, null, 2);
+    const content = JSON.stringify({ event, tickets: sortedTickets, technicians, participants, attendees }, null, 2);
     triggerBrowserDownload(fileName, new Blob([content], { type: 'application/json' }));
     return fileName;
   }

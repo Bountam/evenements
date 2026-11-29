@@ -15,6 +15,10 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
   - Écran animé plein écran sur tablette affichant la progression `0 % -> 100 %`, les 4 étapes FALC et le guidage pour la confirmation / autorisation Android.
 - **Bouton `Remettre en file` pour les réparateurs (`src/components/matrices/reparothon/ReparateurCockpit.tsx`) :**
   - Permet à un technicien qui a pris le mauvais billet de le replacer dans la file d'attente (avec dialogue de confirmation, conservation du `createdAt` initial, réinitialisation des champs d'assignation/chrono/aide et libération du poste).
+- **Préservation et export complet des participants multi-appareils (`src/components/matrices/ReparothonMatrix.tsx`, `src/network.ts`, `src/utils/impactReport.ts`) :**
+  - Sauvegarde automatique d'un 2e/3e appareil en cours de saisie lors du passage au panier par le badge `Fiche : N appareil(s)` sans perdre d'appareil ni créer d'appareil fantôme, et bascule directe sur l'accueil depuis `+ Ajouter un appareil à ce visiteur`.
+  - Synchronisation réseau `DB_BATCH_WRITE` alignée sur `writeAllowed` (avec conservation des lots en attente de purge et envoi des guides pertinents) afin qu'aucun appareil d'un lot ne soit écarté avant `SELECT_EVENT`.
+  - Colonne `Lot / Appareil` (`1/2`, `2/2`, `1/1`), tri chronologique regroupant les appareils d'un même participant, et déduplication des compteurs bénévolat/infolettre par personne unique dans le Sommaire d'Impact.
 
 ### Corrigé
 - **Défilement continu en mode paysage sur tablette (`src/components/shared/ScrollZone.tsx`, `src/index.css`, `src/components/DashboardShell.tsx`, `src/components/matrices/reparothon/AccueilQueueView.tsx`, `src/components/matrices/ReparothonMatrix.tsx`) :**

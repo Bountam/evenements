@@ -43,6 +43,7 @@ interface ReparothonMatrixProps {
   activeTab: 'accueil' | 'techniciens' | 'public' | 'formulaire';
   workRole?: WorkRole;
   preselectedTechId?: string;
+  onTabChange?: (tab: string) => void;
 }
 
 interface StatKpiCardProps {
@@ -268,7 +269,8 @@ export default function ReparothonMatrix({
   event,
   activeTab,
   workRole = 'admin',
-  preselectedTechId
+  preselectedTechId,
+  onTabChange
 }: ReparothonMatrixProps) {
   // 1. États de base (Tickets & Techniciens)
   const [lastRegistrationReceipt, setLastRegistrationReceipt] = useState<{
@@ -601,9 +603,21 @@ export default function ReparothonMatrix({
     setWizardScreen(targetScreen);
   };
 
+  const hasUncommittedDraftDevice = () =>
+    wizardStep < 3 &&
+    wizardScreen !== 'cart' &&
+    (wizardScreen !== 'category' || editingDeviceId !== null || queuedDevices.length === 0);
+
+  const handleOpenCartFromBadge = () => {
+    if (hasUncommittedDraftDevice()) {
+      commitDraftDeviceToQueue();
+    }
+    setWizardScreen('cart');
+  };
+
   // Aller directement à l'Étape 3 (Inscription d'un participant)
   const handleProceedToParticipant = () => {
-    if (wizardStep < 3 && wizardScreen !== 'cart') {
+    if (hasUncommittedDraftDevice()) {
       commitDraftDeviceToQueue();
     }
     setWizardScreen('participant');
@@ -611,7 +625,7 @@ export default function ReparothonMatrix({
 
   // Depuis l'Étape 3 (ou barre d'étapes) : valider les coordonnées et passer à l'Étape 4 Bénévolat
   const handleProceedToVolunteer = () => {
-    if (wizardStep < 3 && wizardScreen !== 'cart') {
+    if (hasUncommittedDraftDevice()) {
       commitDraftDeviceToQueue();
     }
     const errors = validateContactStep(contactDraft, 'activity', 'coordinates');
@@ -669,7 +683,11 @@ export default function ReparothonMatrix({
     const contact = buildContactInfo(contactDraft, 'activity', 'reparothon', now);
     const visitorDisplayName = fullName(contact);
 
-    const devicesToSave = queuedDevices.length > 0 ? queuedDevices : [buildCurrentDraftDevice()];
+    const devicesToSave = hasUncommittedDraftDevice()
+      ? commitDraftDeviceToQueue()
+      : queuedDevices.length > 0
+        ? queuedDevices
+        : [buildCurrentDraftDevice()];
     const batchId = 'lot-' + Math.random().toString(36).substring(2, 10);
 
     const createdTickets: RepairTicket[] = devicesToSave.map((dev, idx) => {
@@ -1441,7 +1459,7 @@ export default function ReparothonMatrix({
               {queuedDevices.length > 0 && wizardScreen !== 'cart' && (
                 <button
                   type="button"
-                  onClick={() => setWizardScreen('cart')}
+                  onClick={handleOpenCartFromBadge}
                   className="min-h-11 px-3.5 py-2 rounded-2xl bg-primary/15 border-2 border-primary text-primary font-display font-bold uppercase text-xs flex items-center gap-2 cursor-pointer hover:bg-primary/25 transition-colors"
                 >
                   <PackagePlus size={16} aria-hidden="true" />
@@ -2418,6 +2436,7 @@ export default function ReparothonMatrix({
             }
             setLastRegistrationReceipt(null);
             setWizardScreen('category');
+            onTabChange?.('accueil');
             showToast(`Coordonnées de ${t.visitorName} pré-remplies pour un nouvel appareil.`, 'info');
           }}
         />

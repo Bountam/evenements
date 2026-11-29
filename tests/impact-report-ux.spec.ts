@@ -23,6 +23,17 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
   await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Nettoyage/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
+
+  // Ajouter un 2e appareil et ouvrir le panier directement via le badge « Fiche : 1 appareil » avant « Continuer »
+  await page.getByRole('button', { name: /Ajouter un autre appareil/i }).click();
+  await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Tablette' }).click();
+  await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Samsung' }).click();
+  await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'Galaxy Tab S' }).click();
+  await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Alimentation \/ Batterie/i }).click();
+  await page.getByRole('button', { name: /Fiche : 1 appareil/i }).click();
+  await expect(page.getByText(/Appareils de ce visiteur \(2\)/i)).toBeVisible();
+
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();
 
   await page.locator('#rp-displayName').fill('Sophie Côté');
@@ -30,7 +41,8 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.locator('#rp-phone').fill('514 555-1234');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#rp-consentActivity').check();
-  await page.getByRole('button', { name: /Valider et enregistrer 1 appareil/i }).click();
+  await page.locator('#rp-consentNewsletter').check();
+  await page.getByRole('button', { name: /Valider et enregistrer 2 appareils/i }).click();
 
   // Vérifier le Billet de Confirmation Visiteur (« Peak-End Rule »)
   await expect(page.getByText(/Billet de Confirmation/i)).toBeVisible();
@@ -61,6 +73,27 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   const XLSX = await import('xlsx');
   const workbook = XLSX.read(readFileSync(await download.path()));
   expect(workbook.SheetNames).toEqual(["Sommaire d'Impact", 'Données Détaillées', 'Équipe & Tables']);
+
+  const summaryRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets["Sommaire d'Impact"], { header: 1 });
+  const newsletterRow = summaryRows.find((r) => String(r[0] || '').includes('Inscriptions infolettre'));
+  expect(newsletterRow?.[1]).toBe(1);
+
+  const detailRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets['Données Détaillées'], { header: 1 });
+  const headers = detailRows[0] as string[];
+  const deviceCol = headers.indexOf("Nom de l'appareil");
+  const lotCol = headers.indexOf('Lot / Appareil');
+  expect(deviceCol).toBeGreaterThanOrEqual(0);
+  expect(lotCol).toBe(deviceCol + 1);
+  const firstCol = headers.indexOf('Prénom');
+  const lastCol = headers.indexOf('Nom');
+  const sophieRows = detailRows
+    .slice(1)
+    .filter((r) => String(r[firstCol] || '') === 'Sophie' && String(r[lastCol] || '') === 'Côté');
+  expect(sophieRows).toHaveLength(2);
+  expect(sophieRows.map((r) => [r[deviceCol], r[lotCol]])).toEqual([
+    ['Lenovo ThinkPad', '1/2'],
+    ['Samsung Galaxy Tab S', '2/2']
+  ]);
 
   expect(errors).toEqual([]);
 });

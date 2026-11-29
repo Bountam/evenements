@@ -1744,6 +1744,7 @@ export default function App() {
               activeTab={currentTab as any}
               workRole={effectiveWorkRole}
               preselectedTechId={mobileTechId}
+              onTabChange={setCurrentTab}
             />
           )}
           {activeEvent.type === 'kiosque_concours' && (
