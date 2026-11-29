@@ -4,6 +4,28 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.1] — 2026-11-29
+
+### Ajouté
+- **Installation de l'APK par code QR depuis le PC (`launcher/ApkDistributionServer.cs`, `launcher/StorageCompanion.cs`, `launcher/TabletDiscovery.cs`, `src/utils/apkCache.ts`, `src/components/shared/MobileInstallModal.tsx`) :**
+  - Serveur HTTP local à la demande sur le Wi-Fi / point d'accès du PC (ports `47640`–`47649`, arrêt automatique après 15 min d'inactivité) avec page d'installation HTML autonome et binaire `.apk` direct sans saisir d'URL sur la tablette.
+  - Cache APK local sans CORS sur le compagnon PC (`/apk/status`, `/apk/sync-github`, `/apk/upload`, `/apk/bytes`, `/apk/lan/start`, `/apk/lan/stop`) et sélecteur de mode **Wi-Fi local hors-ligne** / **GitHub direct (Internet)** dans la modale QR, également accessible depuis le menu *Plus* et la fenêtre réseau.
+- **Mise à jour automatique des tablettes à l'accueil avec écran animé (`src/net/miseAJour.ts`, `src/network.ts`, `src/components/tablette/TabletUpdateOverlay.tsx`, `src/components/reseau/PanneauMajTablettes.tsx`, `src/App.tsx`) :**
+  - Pré-synchronisation non bloquante du cache APK sur le PC hôte et envoi automatique (`automatique: true`) aux tablettes plus anciennes qui se connectent sur les écrans d'accueil / onboarding (`estSurEcranArrivee`), sans jamais interrompre une session active.
+  - Écran animé plein écran sur tablette affichant la progression `0 % -> 100 %`, les 4 étapes FALC et le guidage pour la confirmation / autorisation Android.
+- **Bouton `Remettre en file` pour les réparateurs (`src/components/matrices/reparothon/ReparateurCockpit.tsx`) :**
+  - Permet à un technicien qui a pris le mauvais billet de le replacer dans la file d'attente (avec dialogue de confirmation, conservation du `createdAt` initial, réinitialisation des champs d'assignation/chrono/aide et libération du poste).
+
+### Corrigé
+- **Défilement continu en mode paysage sur tablette (`src/components/shared/ScrollZone.tsx`, `src/index.css`, `src/components/DashboardShell.tsx`, `src/components/matrices/reparothon/AccueilQueueView.tsx`, `src/components/matrices/ReparothonMatrix.tsx`) :**
+  - Simplification GPU native de `ScrollZone` (suppression des écouteurs `onScroll`/`setState`, `MutationObserver`, `ResizeObserver` par enfant et des masques `mask-image` dynamiques responsables de scintillements et de défilements en boucle sur Android WebView).
+  - Mode hybride `hasInternalScroll` dans `DashboardShell` éliminant les `ScrollZone` imbriquées, suppression des animations de liste pendant les rafraîchissements en direct et remplacement des hauteurs fixes `max-h-[600px]` / `max-h-[640px]` par `flex-1 min-h-0` / `max-h-[55dvh]`.
+
+### Tests
+- Ajout de `tests/reparateur-release.spec.ts`, tests de mise à jour automatique et de différé en session active dans `tests/net-maj.spec.ts`, détection des `ScrollZone` imbriquées dans `tests/helpers/ecrans.ts` et vérification de stabilité du `scrollTop` en tablette paysage (`1024x600` et `1280x800`) dans `tests/zero-defilement.spec.ts`.
+
+---
+
 ## [1.9.0] — 2026-11-28
 
 ### Sécurité

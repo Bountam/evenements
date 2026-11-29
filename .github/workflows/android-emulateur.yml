@@ -79,12 +79,15 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_c
+          ram-size: 3072M
+          heap-size: 512M
+          disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
           # Seulement le module app : les modules générés par Capacitor n'ont pas de tests et leur APK de test
           # vide échoue sur des classes Kotlin en double.
-          script: ./gradlew :app:testDebugUnitTest :app:connectedDebugAndroidTest --no-daemon
+          script: ./gradlew :app:testDebugUnitTest :app:connectedDebugAndroidTest --no-daemon || (rc=$?; echo "=== adb logcat crash ==="; adb logcat -d -b crash || true; echo "=== adb logcat erreurs ==="; adb logcat -d | grep -E "FATAL|AndroidRuntime|chromium|WebView|insertech|lowmemorykiller|SIGSEGV|SIGABRT" | tail -n 100 || true; exit $rc)
 
       - name: Rapports des tests (en cas d'échec)
         if: failure()

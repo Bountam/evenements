@@ -57,10 +57,11 @@ interface PanneauHoteProps {
   sessionCode: string;
   evenementNom?: string;
   onLeave: () => void;
+  onOpenMobileInstall?: () => void;
 }
 
 // Fenêtre Réseau local du PC hôte : code et clé de session, tablettes trouvées, ajout par adresse IP
-export default function PanneauHote({ sessionCode, evenementNom = '', onLeave }: PanneauHoteProps) {
+export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, onOpenMobileInstall }: PanneauHoteProps) {
   const [etat, setEtat] = useState<EtatHoteLocal | null>(null);
   const [maintenant, setMaintenant] = useState(Date.now());
   const [ip, setIp] = useState('');
@@ -269,7 +270,7 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave }:
         </form>
       </section>
 
-      <PanneauMajTablettes />
+      <PanneauMajTablettes onOpenMobileInstall={onOpenMobileInstall} />
 
       <button
         type="button"

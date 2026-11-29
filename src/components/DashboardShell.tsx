@@ -26,7 +26,8 @@ import {
   Timer,
   Ticket,
   ClipboardCheck,
-  BarChart3
+  BarChart3,
+  Smartphone
 } from 'lucide-react';
 import type { FileBackupState } from '../utils/backupFile';
 import type { SqliteBackupStatus } from '../utils/sqliteBackup';
@@ -76,6 +77,7 @@ interface DashboardShellProps {
   onOpenRolePicker?: () => void;
   onLockScreen?: () => void;
   onOpenGuidesLibrary?: () => void;
+  onOpenMobileInstall?: () => void;
   // Tablette : commandes de mode (verrouiller/déverrouiller Kiosque uniquement) affichées dans l'en-tête
   modeControls?: React.ReactNode;
   // Kiosque verrouillé : pas de retour au menu principal ni de fenêtre réseau
@@ -126,6 +128,7 @@ export default function DashboardShell({
   onOpenRolePicker,
   onLockScreen,
   onOpenGuidesLibrary,
+  onOpenMobileInstall,
   modeControls = null,
   hideNavigation = false,
   children
@@ -358,6 +361,21 @@ export default function DashboardShell({
             >
               <Library size={13} className="text-primary" aria-hidden="true" />
               <span>Bibliothèque de guides hors-ligne</span>
+            </Button>
+          )}
+
+          {!isMobileDevice && workRole === 'admin' && onOpenMobileInstall && (
+            <Button
+              size="sm"
+              onClick={() => {
+                close();
+                onOpenMobileInstall();
+              }}
+              title="Installer l’application sur de nouvelles tablettes (QR Wi-Fi local ou GitHub)"
+              className="w-full !justify-start"
+            >
+              <Smartphone size={13} className="text-primary" aria-hidden="true" />
+              <span>Installer l’APK sur tablette (QR)</span>
             </Button>
           )}
 
@@ -693,19 +711,21 @@ export default function DashboardShell({
       )}
 
       {/* Contenu : prend toute la hauteur restante ; la barre d'onglets est en bas (portrait)
-          ou en colonne à gauche (cellulaire en paysage). La page elle-même ne défile jamais. */}
-      <div className="flex-1 min-h-0 flex flex-col court:flex-row">
-        <ScrollZone
-          as="main"
-          kind="page"
-          className={`flex-1 w-full transition-all duration-300 ${
-            isPublicView
-              ? 'p-2 sm:p-4 flex flex-col'
-              : event.type === 'kiosque_concours'
-                ? 'px-3 sm:px-6 py-2.5 sm:py-3.5 court:py-2 flex flex-col'
-                : 'px-3 md:px-6 py-3 md:py-5 court:py-2'
-          }`}
-        >
+          ou en colonne à gauche (cellulaire en paysage). Mode hybride : les vues à liste interne
+          gèrent leur unique ScrollZone sans double conteneur de défilement. */}
+      {(() => {
+        const hasInternalScroll =
+          isPublicView ||
+          event.type === 'kiosque_concours' ||
+          (event.type === 'reparothon' && (workRole === 'reparateur' || (workRole === 'accueil' && currentTab === 'gestion')));
+        const mainSpacing = isPublicView
+          ? 'p-2 sm:p-4 flex flex-col'
+          : event.type === 'kiosque_concours'
+            ? 'px-3 sm:px-6 py-2.5 sm:py-3.5 court:py-2 flex flex-col'
+            : hasInternalScroll
+              ? 'px-3 md:px-6 py-3 md:py-5 court:py-2 flex flex-col'
+              : 'px-3 md:px-6 py-3 md:py-5 court:py-2';
+        const innerContent = (
           <AnimatePresence mode="wait">
             <motion.div
               key={`${event.id}-${panelKey}`}
@@ -716,25 +736,42 @@ export default function DashboardShell({
               role={isPublicView ? undefined : 'tabpanel'}
               id={isPublicView ? undefined : `panel-${currentTab}`}
               aria-labelledby={isPublicView ? undefined : `tab-${currentTab}`}
-              className={`w-full max-w-[1850px] mx-auto ${isPublicView || event.type === 'kiosque_concours' ? 'flex-1 min-h-0 flex flex-col' : 'h-full'}`}
+              className={`w-full max-w-[1850px] mx-auto ${hasInternalScroll ? 'flex-1 min-h-0 flex flex-col' : 'h-full'}`}
             >
               {children}
             </motion.div>
           </AnimatePresence>
-        </ScrollZone>
+        );
+        return (
+          <div className="flex-1 min-h-0 flex flex-col court:flex-row">
+            {hasInternalScroll ? (
+              <main className={`flex-1 min-h-0 overflow-hidden w-full transition-all duration-300 ${mainSpacing}`}>
+                {innerContent}
+              </main>
+            ) : (
+              <ScrollZone
+                as="main"
+                kind="page"
+                className={`flex-1 w-full transition-all duration-300 ${mainSpacing}`}
+              >
+                {innerContent}
+              </ScrollZone>
+            )}
 
-        {/* Barre d'onglets du bas sur cellulaire — un seul tablist monté à la fois */}
-        {!isPublicView && isNarrowScreen && tabsWithBadges.length > 0 && (
-          <TabSwitcher
-            variant="bottom"
-            tabs={tabsWithBadges}
-            currentTab={currentTab}
-            onTabChange={onTabChange}
-            ariaLabel="Navigation des vues de l'événement"
-            className="court:order-first"
-          />
-        )}
-      </div>
+            {/* Barre d'onglets du bas sur cellulaire — un seul tablist monté à la fois */}
+            {!isPublicView && isNarrowScreen && tabsWithBadges.length > 0 && (
+              <TabSwitcher
+                variant="bottom"
+                tabs={tabsWithBadges}
+                currentTab={currentTab}
+                onTabChange={onTabChange}
+                ariaLabel="Navigation des vues de l'événement"
+                className="court:order-first"
+              />
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

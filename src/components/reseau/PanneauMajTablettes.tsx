@@ -1,11 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileUp, RefreshCw, Send } from 'lucide-react';
+import { CheckCircle2, Download, FileUp, QrCode, RefreshCw, Send } from 'lucide-react';
 import { networkManager } from '../../network';
 import {
-  empreinteDansSommes, NOM_APK_GITHUB, sha256Hex, TAILLE_MAX_APK, versionCodeDe, versionDepuisNomFichier,
-  type ApkPret, type DiffusionMaj, type EnvoiTablette, type EtatEnvoi
+  empreinteDansSommes,
+  NOM_APK_GITHUB,
+  sha256Hex,
+  TAILLE_MAX_APK,
+  versionCodeDe,
+  versionDepuisNomFichier,
+  type ApkPret,
+  type DiffusionMaj,
+  type EnvoiTablette,
+  type EtatEnvoi
 } from '../../net/miseAJour';
 import { fetchLatestAndroidRelease } from '../../utils/updateCheck';
+import {
+  getCachedApkStatus,
+  isPcApkCompanionAvailable,
+  loadCachedApkForLanPush,
+  syncGithubApkOnPc,
+  uploadLocalApkToPc
+} from '../../utils/apkCache';
 import Button from '../shared/Button';
 
 const LIBELLES: Record<EtatEnvoi, string> = {
@@ -34,14 +49,19 @@ function megaoctets(n: number) {
   return `${(n / 1024 / 1024).toLocaleString('fr-CA', { maximumFractionDigits: 1 })} Mo`;
 }
 
-// PC hôte : envoyer un APK aux tablettes reliées, par le réseau local (ni Play Store, ni internet)
-export default function PanneauMajTablettes() {
+interface PanneauMajTablettesProps {
+  onOpenMobileInstall?: () => void;
+}
+
+// PC hôte : envoyer un APK aux tablettes reliées, par le réseau local (ni Play Store, ni internet sur les tablettes)
+export default function PanneauMajTablettes({ onOpenMobileInstall }: PanneauMajTablettesProps) {
   const [octets, setOctets] = useState<Uint8Array | null>(null);
   const [nomFichier, setNomFichier] = useState('');
   const [version, setVersion] = useState('');
   const [sha, setSha] = useState('');
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(false);
+  const [cacheVersion, setCacheVersion] = useState<string | null>(null);
   const [diffusion, setDiffusion] = useState<DiffusionMaj | null>(() => networkManager.getDiffusionMaj());
   const [, setTic] = useState(0);
 
@@ -53,6 +73,26 @@ export default function PanneauMajTablettes() {
       }),
     []
   );
+
+  // Au montage : si le compagnon PC a déjà mis l'APK en cache (y compris auto-synchro au démarrage), on le charge tout de suite
+  useEffect(() => {
+    if (!isPcApkCompanionAvailable()) return;
+    let actif = true;
+    (async () => {
+      const statut = await getCachedApkStatus();
+      if (!actif || !statut?.ok || !statut.cached) return;
+      setCacheVersion(statut.cached.version);
+      const apkCache = await loadCachedApkForLanPush();
+      if (!actif || !apkCache) return;
+      setOctets((prev) => prev ?? apkCache.octets);
+      setNomFichier((prev) => prev || `${NOM_APK_GITHUB} (cache PC ${apkCache.versionName})`);
+      setSha((prev) => prev || apkCache.sha256);
+      setVersion((prev) => prev || apkCache.versionName);
+    })();
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   const charger = async (donnees: Uint8Array, nom: string, versionConnue: string, shaAttendu?: string) => {
     if (donnees.length === 0 || donnees.length > TAILLE_MAX_APK) throw new Error('Fichier vide ou trop gros pour un APK.');
@@ -73,7 +113,13 @@ export default function PanneauMajTablettes() {
     setErreur('');
     setChargement(true);
     try {
-      await charger(new Uint8Array(await fichier.arrayBuffer()), fichier.name, versionDepuisNomFichier(fichier.name));
+      const donnees = new Uint8Array(await fichier.arrayBuffer());
+      const ver = versionDepuisNomFichier(fichier.name);
+      await charger(donnees, fichier.name, ver);
+      if (isPcApkCompanionAvailable() && ver) {
+        const res = await uploadLocalApkToPc(donnees, ver);
+        if (res?.ok && res.cached) setCacheVersion(res.cached.version);
+      }
     } catch (err) {
       setErreur(err instanceof Error ? err.message : String(err));
     } finally {
@@ -85,6 +131,21 @@ export default function PanneauMajTablettes() {
     setErreur('');
     setChargement(true);
     try {
+      if (isPcApkCompanionAvailable()) {
+        const res = await syncGithubApkOnPc();
+        if (!res?.ok || !res.cached) {
+          throw new Error(res?.error || "Synchronisation GitHub impossible sur ce poste.");
+        }
+        const apkCache = await loadCachedApkForLanPush();
+        if (!apkCache) throw new Error("APK synchronisé introuvable dans le cache local du PC.");
+        setOctets(apkCache.octets);
+        setNomFichier(`${NOM_APK_GITHUB} (GitHub ${apkCache.versionName})`);
+        setSha(apkCache.sha256);
+        setVersion(apkCache.versionName);
+        setCacheVersion(res.cached.version);
+        return;
+      }
+
       const release = await fetchLatestAndroidRelease();
       if (!release) throw new Error("La dernière Release ne contient pas d'APK Android avec SHA256SUMS.txt.");
       const [apk, sommes] = await Promise.all([fetch(release.apkUrl), fetch(release.sumsUrl)]);
@@ -105,7 +166,7 @@ export default function PanneauMajTablettes() {
     const code = versionCodeDe(version);
     if (!octets || !sha) return;
     if (code === null) {
-      setErreur('Version attendue sous la forme 1.4.1 (celle de la Release).');
+      setErreur('Version attendue sous la forme 1.9.0 (celle de la Release).');
       return;
     }
     setErreur('');
@@ -121,12 +182,19 @@ export default function PanneauMajTablettes() {
   const reliees = networkManager.connections.filter((c) => c.open).length;
 
   return (
-    <details className="rounded-xl bg-app-input border border-app-card-border p-3" open={Boolean(diffusion)}>
-      <summary className="cursor-pointer text-xs font-bold text-app-text">Mettre à jour les tablettes</summary>
+    <details className="rounded-xl bg-app-input border border-app-card-border p-3" open={Boolean(diffusion || cacheVersion)}>
+      <summary className="cursor-pointer text-xs font-bold text-app-text flex items-center justify-between gap-2">
+        <span>Mettre à jour les tablettes</span>
+        {cacheVersion && (
+          <span className="inline-flex items-center gap-1 text-micro font-bold text-success">
+            <CheckCircle2 size={12} aria-hidden="true" />
+            Cache PC v{cacheVersion}
+          </span>
+        )}
+      </summary>
       <div className="mt-3 space-y-3">
-        <p className="text-[11px] text-app-text-muted leading-relaxed">
-          Le PC envoie l'APK aux tablettes par le réseau local. Chaque tablette vérifie qu'il vient bien d'Insertech (même signature),
-          sauvegarde ses données, puis Android demande de confirmer la mise à jour.
+        <p className="text-xs text-app-text-muted leading-relaxed">
+          Lorsque le cache PC est prêt, toute tablette plus ancienne qui se connecte à l’accueil reçoit automatiquement la mise à jour avec suivi visuel.
         </p>
         <div className="flex flex-wrap gap-2">
           <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-bold cursor-pointer hover:border-primary">
@@ -138,9 +206,15 @@ export default function PanneauMajTablettes() {
             <Download size={14} aria-hidden="true" />
             <span>Télécharger depuis GitHub</span>
           </Button>
+          {onOpenMobileInstall && (
+            <Button size="sm" onClick={onOpenMobileInstall}>
+              <QrCode size={14} aria-hidden="true" />
+              <span>Installer par QR</span>
+            </Button>
+          )}
         </div>
-        <p className="text-[10px] text-app-text-muted">« Télécharger depuis GitHub » est le seul bouton de l'appli qui utilise internet.</p>
-        {chargement && <p role="status" className="text-xs text-app-text-muted">Lecture de l'APK…</p>}
+        <p className="text-micro text-app-text-muted">« Télécharger depuis GitHub » est le seul bouton de l'appli qui utilise internet.</p>
+        {chargement && <p role="status" className="text-xs text-app-text-muted">Préparation de l'APK…</p>}
         {octets && (
           <div className="space-y-2">
             <p className="text-xs text-app-text" data-testid="apk-pret">
@@ -149,7 +223,7 @@ export default function PanneauMajTablettes() {
             <div className="flex items-end gap-2">
               <div className="flex-1 space-y-1">
                 <label htmlFor="apk-version" className="text-xs font-bold text-app-text block">Version de l'APK</label>
-                <input id="apk-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="1.4.1" className={`${champ} font-mono`} />
+                <input id="apk-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="1.9.0" className={`${champ} font-mono`} />
               </div>
               <Button variant="primary" size="sm" onClick={envoyer} disabled={reliees === 0}>
                 <Send size={14} aria-hidden="true" />

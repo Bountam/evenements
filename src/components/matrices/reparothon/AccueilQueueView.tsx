@@ -68,8 +68,8 @@ export default function AccueilQueueView({
   };
 
   return (
-    <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
+    <div className="h-full min-h-0 bg-app-card border border-app-card-border p-4 sm:p-6 rounded-3xl shadow-lg flex flex-col gap-4">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
         <div>
           <span className="text-micro font-black uppercase tracking-widest text-primary block">
             Vue Animateur d'Accueil
@@ -95,7 +95,7 @@ export default function AccueilQueueView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full sm:w-72">
           <Search size={15} className="absolute left-3 top-3.5 text-app-text-muted" aria-hidden="true" />
           <input
@@ -132,7 +132,7 @@ export default function AccueilQueueView({
       {filtered.length === 0 ? (
         <p className="text-xs text-app-text-muted text-center py-8">Aucun visiteur dans cette vue.</p>
       ) : (
-        <ScrollZone className="space-y-3 max-h-[600px] pr-1">
+        <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
           {filtered.map((t) => {
             const waitMin = Math.max(0, Math.round((Date.now() - t.createdAt) / 60000));
             const tech = technicians.find((tc) => tc.id === t.assignedTechId);

@@ -10,7 +10,7 @@ import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.webkit.WebView;
-import androidx.test.ext.junit.rules.ActivityScenarioRule;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.List;
@@ -18,7 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
-import org.junit.Rule;
+import org.junit.AfterClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -30,14 +30,29 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class MainActivityTest {
 
-    @Rule
-    public ActivityScenarioRule<MainActivity> regle = new ActivityScenarioRule<>(MainActivity.class);
+    private static ActivityScenario<MainActivity> scenario;
+
+    /** Lance MainActivity une seule fois pour tous les tests WebView afin d'éviter de recréer Chromium sur Android 10. */
+    private static synchronized ActivityScenario<MainActivity> obtenirScenario() {
+        if (scenario == null) {
+            scenario = ActivityScenario.launch(MainActivity.class);
+        }
+        return scenario;
+    }
+
+    @AfterClass
+    public static synchronized void fermerActivite() {
+        if (scenario != null) {
+            scenario.close();
+            scenario = null;
+        }
+    }
 
     /** Évalue du JavaScript dans la WebView de Capacitor et renvoie le résultat (texte JSON). */
     private String evaluer(String script) throws InterruptedException {
         CountDownLatch fini = new CountDownLatch(1);
         AtomicReference<String> resultat = new AtomicReference<>();
-        regle.getScenario().onActivity(activite -> {
+        obtenirScenario().onActivity(activite -> {
             WebView vue = activite.getBridge().getWebView();
             vue.evaluateJavascript(script, valeur -> {
                 resultat.set(valeur);

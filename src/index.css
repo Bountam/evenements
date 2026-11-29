@@ -663,18 +663,10 @@ button:disabled {
   animation-play-state: paused;
 }
 
-/* --- ZONES DE DÉFILEMENT (ScrollZone) : léger fondu quand il reste du contenu à voir --- */
+/* --- ZONES DE DÉFILEMENT (ScrollZone) : natif fluide sans masque dynamique ni surcharge GPU --- */
 .scroll-zone {
   scrollbar-width: thin;
-}
-.scroll-zone[data-fade='bas'] {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
-}
-.scroll-zone[data-fade='haut'] {
-  mask-image: linear-gradient(to top, #000 calc(100% - 1.5rem), transparent);
-}
-.scroll-zone[data-fade='deux'] {
-  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  -webkit-overflow-scrolling: touch;
 }
 
 /* --- TEXTE SUR CELLULAIRE ET TABLETTE (17A) : 16 px minimum pour le texte courant --- */

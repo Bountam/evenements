@@ -22,14 +22,20 @@ namespace InsertechEvenements
     {
         static readonly string[] Tables = { "events", "tickets", "technicians", "participants", "attendees" };
         const int PreferredPort = 47615;
-        const int MaxBodyBytes = 64 * 1024 * 1024;
+        const int MaxBodyBytes = 128 * 1024 * 1024;
         const int MaxImageBytes = 8 * 1024 * 1024;
+        const string GithubLatestReleaseApi = "https://api.github.com/repos/Bountam/evenements/releases/latest";
+        const string ApkAssetName = "InsertechEvenements-Android.apk";
         static readonly HttpClient ImageHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        static readonly HttpClient GithubHttpClient = CreateGithubHttpClient();
 
         readonly string dbPath;
+        readonly string apkCacheDir;
         readonly object dbLock = new object();
+        readonly object apkLock = new object();
         // Tablettes du réseau local trouvées par balayage sortant (voir TabletDiscovery.cs)
         readonly TabletDiscovery discovery = new TabletDiscovery();
+        readonly ApkDistributionServer apkServer = new ApkDistributionServer();
         TcpListener listener;
         public int Port { get; private set; }
         public string Token { get; private set; }
@@ -38,6 +44,14 @@ namespace InsertechEvenements
         public StorageCompanion(string appDataDir)
         {
             dbPath = Path.Combine(appDataDir, "insertech.db");
+            apkCacheDir = Path.Combine(appDataDir, "apk");
+        }
+
+        static HttpClient CreateGithubHttpClient()
+        {
+            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("InsertechEvenements-PC");
+            return client;
         }
 
         public TimeSpan IdleFor => DateTime.UtcNow - new DateTime(Interlocked.Read(ref lastRequestTicks), DateTimeKind.Utc);
@@ -164,6 +178,34 @@ namespace InsertechEvenements
                     else if (path == "/image" && method == "GET")
                     {
                         await ProxyIfixitImage(stream, query);
+                    }
+                    else if (path == "/apk/status" && method == "GET")
+                    {
+                        await Write(stream, 200, BuildApkStatusJson());
+                    }
+                    else if (path == "/apk/sync-github" && method == "POST")
+                    {
+                        var (status, json) = await SyncApkFromGithub();
+                        await Write(stream, status, json);
+                    }
+                    else if (path == "/apk/upload" && method == "POST")
+                    {
+                        var (status, json) = SaveUploadedApk(body, QueryParam(query, "version"));
+                        await Write(stream, status, json);
+                    }
+                    else if (path == "/apk/bytes" && method == "GET")
+                    {
+                        await StreamCachedApkBytes(stream);
+                    }
+                    else if (path == "/apk/lan/start" && method == "POST")
+                    {
+                        var (status, json) = StartApkLanServer();
+                        await Write(stream, status, json);
+                    }
+                    else if (path == "/apk/lan/stop" && method == "POST")
+                    {
+                        apkServer.Stop();
+                        await Write(stream, 200, BuildApkStatusJson());
                     }
                     else
                         await Write(stream, 404, "{\"ok\":false}");
@@ -412,9 +454,236 @@ namespace InsertechEvenements
             }
         }
 
+        static string QueryParam(string query, string name)
+        {
+            foreach (var part in query.Split('&'))
+            {
+                if (part.StartsWith(name + "=", StringComparison.Ordinal))
+                    return Uri.UnescapeDataString(part.Substring(name.Length + 1));
+            }
+            return "";
+        }
+
+        string CachedApkPath => Path.Combine(apkCacheDir, "latest.apk");
+        string CachedMetaPath => Path.Combine(apkCacheDir, "meta.json");
+
+        static int VersionCodeFromVersion(string version)
+        {
+            if (string.IsNullOrWhiteSpace(version)) return 0;
+            var parts = version.Trim().TrimStart('v', 'V').Split('.');
+            if (parts.Length != 3) return 0;
+            if (!int.TryParse(parts[0], out int maj) || !int.TryParse(parts[1], out int min) || !int.TryParse(parts[2], out int pat))
+                return 0;
+            return maj * 10000 + min * 100 + pat;
+        }
+
+        static string ComputeSha256Hex(byte[] bytes)
+        {
+            return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        }
+
+        void SaveApkFiles(byte[] apkBytes, string version)
+        {
+            string cleanVer = (version ?? "").Trim().TrimStart('v', 'V');
+            int vCode = VersionCodeFromVersion(cleanVer);
+            string sha = ComputeSha256Hex(apkBytes);
+            long updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            lock (apkLock)
+            {
+                Directory.CreateDirectory(apkCacheDir);
+                string tmpApk = CachedApkPath + ".tmp";
+                File.WriteAllBytes(tmpApk, apkBytes);
+                File.Move(tmpApk, CachedApkPath, true);
+
+                using var ms = new MemoryStream();
+                using (var w = new Utf8JsonWriter(ms))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("version", cleanVer);
+                    w.WriteNumber("versionCode", vCode);
+                    w.WriteString("sha256", sha);
+                    w.WriteNumber("size", apkBytes.Length);
+                    w.WriteNumber("updatedAt", updatedAt);
+                    w.WriteEndObject();
+                }
+                File.WriteAllBytes(CachedMetaPath, ms.ToArray());
+                if (apkServer.IsRunning) apkServer.UpdateMetadata(CachedApkPath, cleanVer, apkBytes.Length);
+            }
+        }
+
+        (string version, int versionCode, string sha256, long size, long updatedAt)? ReadCachedApkMeta()
+        {
+            lock (apkLock)
+            {
+                if (!File.Exists(CachedApkPath) || !File.Exists(CachedMetaPath)) return null;
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllBytes(CachedMetaPath));
+                    var root = doc.RootElement;
+                    string ver = root.TryGetProperty("version", out var v) ? (v.GetString() ?? "") : "";
+                    int vc = root.TryGetProperty("versionCode", out var c) && c.TryGetInt32(out var ci) ? ci : 0;
+                    string sha = root.TryGetProperty("sha256", out var s) ? (s.GetString() ?? "") : "";
+                    long sz = root.TryGetProperty("size", out var z) && z.TryGetInt64(out var zi) ? zi : new FileInfo(CachedApkPath).Length;
+                    long up = root.TryGetProperty("updatedAt", out var u) && u.TryGetInt64(out var ui) ? ui : 0;
+                    return (ver, vc, sha, sz, up);
+                }
+                catch { return null; }
+            }
+        }
+
+        string BuildApkStatusJson()
+        {
+            var meta = ReadCachedApkMeta();
+            bool running = apkServer.IsRunning;
+            int lanPort = apkServer.Port;
+            var nets = TabletDiscovery.FindNetworks(true);
+
+            using var ms = new MemoryStream();
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                w.WriteStartObject();
+                w.WriteBoolean("ok", true);
+                if (meta.HasValue)
+                {
+                    w.WriteStartObject("cached");
+                    w.WriteString("version", meta.Value.version);
+                    w.WriteNumber("versionCode", meta.Value.versionCode);
+                    w.WriteString("sha256", meta.Value.sha256);
+                    w.WriteNumber("size", meta.Value.size);
+                    w.WriteNumber("updatedAt", meta.Value.updatedAt);
+                    w.WriteEndObject();
+                }
+                else
+                {
+                    w.WriteNull("cached");
+                }
+                w.WriteStartObject("lan");
+                w.WriteBoolean("running", running);
+                w.WriteNumber("port", lanPort);
+                w.WriteStartArray("urls");
+                if (running && lanPort > 0)
+                {
+                    foreach (var n in nets)
+                    {
+                        w.WriteStartObject();
+                        w.WriteString("nom", n.Name);
+                        w.WriteString("adresse", n.Address);
+                        w.WriteString("url", $"http://{n.Address}:{lanPort}/");
+                        w.WriteEndObject();
+                    }
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+                w.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        (int, string) SaveUploadedApk(byte[] body, string version)
+        {
+            if (body == null || body.Length < 4 || body[0] != 0x50 || body[1] != 0x4b)
+                return (400, "{\"ok\":false,\"error\":\"Ce fichier n'est pas un APK valide.\"}");
+            if (VersionCodeFromVersion(version) <= 0)
+                return (400, "{\"ok\":false,\"error\":\"Version attendue (ex. 1.9.0).\"}");
+            SaveApkFiles(body, version);
+            return (200, BuildApkStatusJson());
+        }
+
+        async Task<(int, string)> SyncApkFromGithub()
+        {
+            try
+            {
+                using var relResp = await GithubHttpClient.GetAsync(GithubLatestReleaseApi);
+                if (!relResp.IsSuccessStatusCode)
+                    return (502, "{\"ok\":false,\"error\":\"Impossible de joindre GitHub Releases.\"}");
+
+                using var relDoc = JsonDocument.Parse(await relResp.Content.ReadAsByteArrayAsync());
+                var root = relDoc.RootElement;
+                string tag = root.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "") : "";
+                string version = tag.TrimStart('v', 'V');
+                if (VersionCodeFromVersion(version) <= 0)
+                    return (502, "{\"ok\":false,\"error\":\"Version Release invalide.\"}");
+
+                string apkUrl = null, sumsUrl = null;
+                if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        string name = asset.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
+                        string dl = asset.TryGetProperty("browser_download_url", out var u) ? (u.GetString() ?? "") : "";
+                        if (name == ApkAssetName) apkUrl = dl;
+                        else if (name == "SHA256SUMS.txt") sumsUrl = dl;
+                    }
+                }
+                if (string.IsNullOrEmpty(apkUrl))
+                    return (404, "{\"ok\":false,\"error\":\"Aucun APK dans la dernière Release GitHub.\"}");
+
+                var existing = ReadCachedApkMeta();
+                if (existing.HasValue && existing.Value.version == version)
+                    return (200, BuildApkStatusJson());
+
+                var apkTask = GithubHttpClient.GetByteArrayAsync(apkUrl);
+                var sumsTask = !string.IsNullOrEmpty(sumsUrl) ? GithubHttpClient.GetStringAsync(sumsUrl) : Task.FromResult<string>(null);
+                await Task.WhenAll(apkTask, sumsTask);
+
+                byte[] apkBytes = apkTask.Result;
+                if (apkBytes.Length < 4 || apkBytes[0] != 0x50 || apkBytes[1] != 0x4b)
+                    return (502, "{\"ok\":false,\"error\":\"APK téléchargé invalide.\"}");
+
+                string sumsText = sumsTask.Result;
+                if (!string.IsNullOrEmpty(sumsText))
+                {
+                    string expectedSha = null;
+                    foreach (var line in sumsText.Split('\n'))
+                    {
+                        var trimmed = line.Trim();
+                        int sp = trimmed.IndexOf(' ');
+                        if (sp == 64 && trimmed.Substring(64).Trim().TrimStart('*') == ApkAssetName)
+                        {
+                            expectedSha = trimmed.Substring(0, 64).ToLowerInvariant();
+                            break;
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(expectedSha) && ComputeSha256Hex(apkBytes) != expectedSha)
+                        return (502, "{\"ok\":false,\"error\":\"Empreinte SHA-256 invalide.\"}");
+                }
+
+                SaveApkFiles(apkBytes, version);
+                return (200, BuildApkStatusJson());
+            }
+            catch (Exception ex)
+            {
+                return (502, "{\"ok\":false,\"error\":" + JsonSerializer.Serialize(ex.Message, AppJson.Default.String) + "}");
+            }
+        }
+
+        async Task StreamCachedApkBytes(NetworkStream stream)
+        {
+            string path;
+            lock (apkLock) path = File.Exists(CachedApkPath) ? CachedApkPath : null;
+            if (path == null)
+            {
+                await Write(stream, 404, "{\"ok\":false,\"error\":\"Aucun APK en cache.\"}");
+                return;
+            }
+            byte[] bytes = File.ReadAllBytes(path);
+            await WriteBytes(stream, 200, "application/vnd.android.package-archive", bytes);
+        }
+
+        (int, string) StartApkLanServer()
+        {
+            var meta = ReadCachedApkMeta();
+            if (!meta.HasValue)
+                return (404, "{\"ok\":false,\"error\":\"Téléchargez ou choisissez un APK d'abord.\"}");
+            apkServer.Start(CachedApkPath, meta.Value.version, meta.Value.size);
+            return (200, BuildApkStatusJson());
+        }
+
         public void Dispose()
         {
             try { listener?.Stop(); } catch { }
+            apkServer.Dispose();
             discovery.Dispose();
         }
     }

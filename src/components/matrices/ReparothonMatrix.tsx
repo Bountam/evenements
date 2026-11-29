@@ -2395,7 +2395,7 @@ export default function ReparothonMatrix({
 
   if (workRole === 'accueil') {
     return (
-      <div className="max-w-5xl mx-auto space-y-5">
+      <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col">
         <AccueilQueueView
           event={event}
           tickets={tickets}
@@ -2464,17 +2464,12 @@ export default function ReparothonMatrix({
             </button>
           </div>
         ) : (
-          <ScrollZone className="space-y-3 max-h-[640px] pr-1">
-            <AnimatePresence initial={false}>
-              {technicians.map((t) => (
-                <motion.div
-                  key={t.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="p-3.5 rounded-2xl bg-app-input/70 border border-app-card-border flex flex-col justify-between gap-2.5"
-                >
+          <ScrollZone className="space-y-3 max-h-[55dvh] pr-1">
+            {technicians.map((t) => (
+              <div
+                key={t.id}
+                className="p-3.5 rounded-2xl bg-app-input/70 border border-app-card-border flex flex-col justify-between gap-2.5"
+              >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="font-bold text-app-text text-sm flex items-center gap-1.5 flex-wrap">
@@ -2534,9 +2529,8 @@ export default function ReparothonMatrix({
                       <Trash2 size={14} />
                     </button>
                   </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+              </div>
+            ))}
           </ScrollZone>
         )}
       </div>
@@ -2616,9 +2610,8 @@ export default function ReparothonMatrix({
                 : 'Aucun appareil ne correspond à vos critères de recherche.'}
             </p>
           ) : (
-            <ScrollZone className="space-y-3 max-h-[640px] pr-1">
-              <AnimatePresence initial={false}>
-                {filteredTickets.map((t) => {
+            <ScrollZone className="space-y-3 max-h-[55dvh] pr-1">
+              {filteredTickets.map((t) => {
                   const freeTechs = technicians.filter((tech) => tech.status === 'libre');
                   const batchIndex = t.extraData?.deviceIndex;
                   const batchTotal = t.extraData?.deviceTotal;
@@ -2630,12 +2623,8 @@ export default function ReparothonMatrix({
                       : '';
 
                   return (
-                    <motion.div
+                    <div
                       key={t.id}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                       className="p-4 rounded-2xl bg-app-input/70 border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-1.5">
@@ -2790,10 +2779,9 @@ export default function ReparothonMatrix({
                           <Trash2 size={15} />
                         </button>
                       </div>
-                    </motion.div>
+                    </div>
                   );
                 })}
-              </AnimatePresence>
             </ScrollZone>
           )}
         </div>
