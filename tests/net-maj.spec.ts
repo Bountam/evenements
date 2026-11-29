@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { EmetteurLien, type Lien } from '../src/net/lien';
 import {
-  DiffusionMaj, empreinteDansSommes, estMessageMaj, recevoirMajTablette, reinitialiserReceptionMaj, sha256Hex, TAILLE_MORCEAU,
-  versionCodeDe, type ContexteTablette, type MessageMaj
+  DiffusionMaj, empreinteDansSommes, estMessageMaj, onReceptionMajChange, recevoirMajTablette,
+  reinitialiserReceptionMaj, sha256Hex, TAILLE_MORCEAU, versionCodeDe,
+  type ContexteTablette, type EtatReceptionMaj, type MessageMaj
 } from '../src/net/miseAJour';
 import { FauxNatifMaj } from './helpers/fauxNatifMaj';
 
@@ -131,4 +132,58 @@ test('Mise à jour : APK déjà reçu en entier (renvoi après autorisation) →
   diffusion.proposer(pc);
   await expect.poll(() => diffusion.getEnvois()[0]?.etat).toBe('confirmation');
   expect(pc.envoyes).toBe(2); // proposition puis fin
+});
+
+test('Mise à jour auto : émet les phases animées sur écran arrivée et diffère si session active', async () => {
+  const natif = new FauxNatifMaj();
+  const octets = new Uint8Array(randomBytes(2 * TAILLE_MORCEAU + 17));
+  const sha = await sha256Hex(octets);
+  reinitialiserReceptionMaj();
+
+  const phases: EtatReceptionMaj['phase'][] = [];
+  const off = onReceptionMajChange((e) => {
+    if (e) phases.push(e.phase);
+  });
+
+  try {
+    // 1. Session active : proposition automatique différée (MAJ_REFUSEE), manuelle acceptée
+    const diffusionDifferee = new DiffusionMaj({ octets, versionName: '1.9.0', versionCode: 10900, sha256: sha });
+    const lienActif = relier();
+    const ctxActif: ContexteTablette = {
+      natif,
+      versionCodeActuel: () => 10801,
+      verrouillee: () => false,
+      estSurEcranArrivee: () => false,
+      avantInstallation: async () => {}
+    };
+    lienActif.tablette.on('data', (m) => estMessageMaj(m) && recevoirMajTablette(lienActif.tablette, m, ctxActif));
+    lienActif.pc.on('data', (m) => estMessageMaj(m) && diffusionDifferee.recevoir(lienActif.pc, m));
+    diffusionDifferee.proposer(lienActif.pc, { automatique: true });
+    await expect.poll(() => diffusionDifferee.getEnvois()[0]?.etat).toBe('refusee');
+    expect(diffusionDifferee.getEnvois()[0]?.raison).toContain('différée');
+    expect(phases).toHaveLength(0);
+
+    // 2. Écran d'arrivée : proposition automatique acceptée et progression publiée 0 -> 100 %
+    const diffusionAuto = new DiffusionMaj({ octets, versionName: '1.9.0', versionCode: 10900, sha256: sha });
+    const lienArrivee = relier();
+    const ctxArrivee: ContexteTablette = {
+      natif,
+      versionCodeActuel: () => 10801,
+      verrouillee: () => false,
+      estSurEcranArrivee: () => true,
+      avantInstallation: async () => {}
+    };
+    lienArrivee.tablette.on('data', (m) => estMessageMaj(m) && recevoirMajTablette(lienArrivee.tablette, m, ctxArrivee));
+    lienArrivee.pc.on('data', (m) => estMessageMaj(m) && diffusionAuto.recevoir(lienArrivee.pc, m));
+    diffusionAuto.proposer(lienArrivee.pc, { automatique: true });
+
+    await expect.poll(() => diffusionAuto.getEnvois()[0]?.etat).toBe('confirmation');
+    expect(phases).toContain('telechargement');
+    expect(phases).toContain('verification');
+    expect(phases).toContain('sauvegarde');
+    expect(phases[phases.length - 1]).toBe('confirmation');
+  } finally {
+    off();
+    reinitialiserReceptionMaj();
+  }
 });

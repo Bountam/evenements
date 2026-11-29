@@ -12,7 +12,8 @@ import {
   Star,
   Timer,
   Zap,
-  Stethoscope
+  Stethoscope,
+  Undo2
 } from 'lucide-react';
 import type { EventSettings, FollowUpType, RepairTicket, Technician, TicketStatus } from '../../../types';
 import { networkManager } from '../../../network';
@@ -22,6 +23,7 @@ import {
   REPLACEMENT_PARTS_OPTIONS,
   getLexiconEntriesForSymptoms
 } from '../../../utils/repairLexicon';
+import { confirmDialog } from '../../shared/ConfirmDialog';
 import Modal from '../../shared/Modal';
 import ScrollZone from '../../shared/ScrollZone';
 import TabSwitcher from '../../shared/TabSwitcher';
@@ -224,6 +226,48 @@ export default function ReparateurCockpit({
     await onReload();
   };
 
+  const handleReleaseTicket = async () => {
+    if (!activeTicket || !activeTech) return;
+    const confirmed = await confirmDialog({
+      title: 'Remettre cet appareil en file ?',
+      message: `L'appareil « ${activeTicket.objectName} » de ${activeTicket.visitorName} retournera en file d'attente sans perdre sa position.`,
+      confirmLabel: 'Remettre en file',
+      cancelLabel: 'Annuler',
+      tone: 'destructive'
+    });
+    if (!confirmed) return;
+
+    const updated: RepairTicket = {
+      ...activeTicket,
+      status: 'en_attente',
+      assignedTechId: null,
+      assignedTechName: null,
+      updatedAt: Date.now(),
+      extraData: {
+        ...activeTicket.extraData,
+        assignedAt: null,
+        serviceStartedAt: null,
+        tableNumber: null,
+        tableCallAt: null,
+        companionInstalledAt: null,
+        helpRequest: null,
+        repairStage: 'attente'
+      }
+    };
+    await networkManager.writeToDatabase('tickets', 'put', updated);
+    const remaining = myActiveTickets.filter((t) => t.id !== activeTicket.id);
+    await networkManager.writeToDatabase('technicians', 'put', {
+      ...activeTech,
+      status: remaining.length > 0 ? 'occupe' : 'libre',
+      currentTicketId: remaining[0]?.id ?? null
+    });
+    showToast('Appareil remis en file d’attente.', 'info');
+    setActiveTicketId(remaining[0]?.id ?? '');
+    setShowReportWizard(false);
+    setReportSubStep(1);
+    await onReload();
+  };
+
   const persistTicketCompletion = async (
     statusToSave: TicketStatus,
     followUpToSave: FollowUpType,
@@ -281,7 +325,9 @@ export default function ReparateurCockpit({
 
   if (!activeTech) {
     return (
-      <div className="max-w-3xl mx-auto bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+      <div className="w-full h-full min-h-0 flex flex-col">
+        <ScrollZone className="flex-1 pr-1">
+          <div className="max-w-3xl mx-auto bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
         <h3 className="text-lg font-display font-bold uppercase text-app-text flex items-center gap-2">
           <Wrench size={20} className="text-primary" aria-hidden="true" />
           <span>Qui êtes-vous aujourd'hui ?</span>
@@ -350,6 +396,8 @@ export default function ReparateurCockpit({
             })}
           </div>
         </form>
+          </div>
+        </ScrollZone>
       </div>
     );
   }
@@ -544,6 +592,17 @@ export default function ReparateurCockpit({
             >
               <BookOpen size={15} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Lexique</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReleaseTicket}
+              data-testid="btn-remettre-en-file"
+              aria-label="Remettre en file"
+              title="Erreur d'assignation : remettre cet appareil en file d'attente"
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-danger/10 border border-danger/40 text-danger font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Undo2 size={15} aria-hidden="true" />
+              <span className="max-sm:sr-only court:sr-only">Remettre en file</span>
             </button>
           </div>
         </div>

@@ -100,7 +100,7 @@ namespace InsertechEvenements
         }
 
         // Interfaces actives, hors boucle locale, avec une passerelle IPv4 (le hotspot)
-        static List<Network> FindNetworks()
+        internal static List<Network> FindNetworks(bool includeHotspotWithoutGateway = false)
         {
             var list = new List<Network>();
             try
@@ -111,12 +111,13 @@ namespace InsertechEvenements
                     if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
                     var props = ni.GetIPProperties();
                     bool hasGateway = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
-                    if (!hasGateway) continue;
                     foreach (var ua in props.UnicastAddresses)
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ua.Address)) continue;
                         var b = ua.Address.GetAddressBytes();
                         if (b[0] == 169 && b[1] == 254) continue; // adresse automatique sans réseau
+                        bool isPrivateLan = b[0] == 192 && b[1] == 168 || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
+                        if (!hasGateway && !(includeHotspotWithoutGateway && isPrivateLan)) continue;
                         list.Add(new Network
                         {
                             Name = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? "Wi-Fi" : ni.Name,

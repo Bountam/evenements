@@ -12,7 +12,12 @@ import { HoteLocal, type EtatHoteLocal } from './net/hoteLocal';
 import { arreterServeurTablette, demarrerServeurTablette, majFicheTablette } from './net/tabletteLocale';
 import { nouvelleCle } from './net/chiffrement';
 import { dateLocale, evenementsAEffacer } from './net/purge';
-import { DiffusionMaj, estMessageMaj, recevoirMajTablette, reinitialiserReceptionMaj, versionCodeDe, type ApkPret, type MessageMaj } from './net/miseAJour';
+import {
+  DiffusionMaj, estMessageMaj, getEtatReceptionMaj, onReceptionMajChange, recevoirMajTablette,
+  reinitialiserEtatReceptionMaj, reinitialiserReceptionMaj, versionCodeDe,
+  type ApkPret, type EtatReceptionMaj, type MessageMaj
+} from './net/miseAJour';
+import { isPcApkCompanionAvailable, loadCachedApkForLanPush, syncGithubApkOnPc } from './utils/apkCache';
 import { getNatifMaj } from './native/android';
 import { getDeviceRole, matchesPin, PinAttemptTracker, readEventPinLock, readLocked } from './utils/modeLock';
 import { sauvegarderMaintenant } from './utils/sqliteBackup';
@@ -124,6 +129,11 @@ class P2PNetworkManager {
   onMajTablette: ((texte: string) => void) | null = null;
   private diffusionMaj: DiffusionMaj | null = null;
   private abonnesMaj = new Set<(d: DiffusionMaj | null) => void>();
+  private surEcranArrivee = true;
+  private autoApkPret: ApkPret | null = null;
+  private autoApkPrepPromise: Promise<ApkPret | null> | null = null;
+  private autoApkGitHubSyncFait = false;
+  private autoProposeConn = new Set<string>();
   private availableHostEvents: any[] = [];
 
   // Versions des tablettes connectées au PC principal (connectionId -> version X.Y.Z)
@@ -349,6 +359,7 @@ class P2PNetworkManager {
     localStorage.setItem(SESSION_KEY_KEY, key);
 
     this.startHostWatchdog();
+    void this.preparerCacheApkAuto();
 
     const hote = new HoteLocal(this.sessionId, key, (lien) => this.attachClientLien(lien));
     this.hoteLocal = hote;
@@ -393,12 +404,87 @@ class P2PNetworkManager {
   }
 
   // PC hôte : envoie l'APK à toutes les tablettes reliées (et à celles qui se relieront avec une version plus ancienne)
-  lancerMiseAJour(apk: ApkPret): DiffusionMaj {
-    if (this.role !== 'host') throw new Error('Aucune session hôte ouverte');
+  setSurEcranArrivee(actif: boolean) {
+    this.surEcranArrivee = actif;
+  }
+
+  getEtatReceptionMaj(): EtatReceptionMaj | null {
+    return getEtatReceptionMaj();
+  }
+
+  onReceptionMajChange(cb: (etat: EtatReceptionMaj | null) => void): () => void {
+    return onReceptionMajChange(cb);
+  }
+
+  fermerEtatReceptionMaj() {
+    reinitialiserEtatReceptionMaj();
+  }
+
+  private creerDiffusionMaj(apk: ApkPret): DiffusionMaj {
     const diffusion = new DiffusionMaj(apk);
     this.diffusionMaj = diffusion;
     diffusion.onChange(() => this.abonnesMaj.forEach((cb) => cb(diffusion)));
-    for (const conn of this.connections) if (conn.open) diffusion.proposer(conn);
+    return diffusion;
+  }
+
+  async preparerCacheApkAuto(forcerSyncGithub = false): Promise<ApkPret | null> {
+    if (this.role !== 'host' || !isPcApkCompanionAvailable()) return null;
+    if (this.autoApkPrepPromise && !forcerSyncGithub) return this.autoApkPrepPromise;
+    const tache = (async () => {
+      try {
+        if (!this.autoApkPret) {
+          this.autoApkPret = await loadCachedApkForLanPush();
+        }
+        const enLigne = typeof navigator === 'undefined' || navigator.onLine !== false;
+        if (enLigne && (!this.autoApkGitHubSyncFait || forcerSyncGithub)) {
+          this.autoApkGitHubSyncFait = true;
+          const res = await syncGithubApkOnPc();
+          if (res?.ok && res.cached) {
+            if (!this.autoApkPret || this.autoApkPret.sha256 !== res.cached.sha256) {
+              const frais = await loadCachedApkForLanPush();
+              if (frais) this.autoApkPret = frais;
+            }
+          }
+        }
+        if (this.autoApkPret && this.role === 'host') {
+          for (const conn of this.connections) {
+            if (!conn.open) continue;
+            const ver = this.clientVersions.get(conn.connectionId);
+            if (ver) this.tenterMajAutoTablette(conn, ver);
+          }
+        }
+        return this.autoApkPret;
+      } catch {
+        return this.autoApkPret;
+      } finally {
+        if (this.autoApkPrepPromise === tache) this.autoApkPrepPromise = null;
+      }
+    })();
+    this.autoApkPrepPromise = tache;
+    return tache;
+  }
+
+  private tenterMajAutoTablette(conn: Lien, clientVersion: string) {
+    if (this.role !== 'host' || !this.autoApkPret || !conn.open) return;
+    if (this.autoProposeConn.has(conn.connectionId)) return;
+    const code = versionCodeDe(clientVersion);
+    if (code === null || code >= this.autoApkPret.versionCode) return;
+    const diffusion =
+      this.diffusionMaj && this.diffusionMaj.apk.versionCode >= this.autoApkPret.versionCode
+        ? this.diffusionMaj
+        : this.creerDiffusionMaj(this.autoApkPret);
+    this.autoProposeConn.add(conn.connectionId);
+    diffusion.proposer(conn, { automatique: true });
+    this.abonnesMaj.forEach((cb) => cb(diffusion));
+  }
+
+  lancerMiseAJour(apk: ApkPret, opts?: { automatique?: boolean }): DiffusionMaj {
+    if (this.role !== 'host') throw new Error('Aucune session hôte ouverte');
+    this.autoApkPret = apk;
+    const diffusion = this.creerDiffusionMaj(apk);
+    for (const conn of this.connections) {
+      if (conn.open) diffusion.proposer(conn, opts);
+    }
     this.abonnesMaj.forEach((cb) => cb(diffusion));
     return diffusion;
   }
@@ -703,6 +789,8 @@ class P2PNetworkManager {
   leaveSession() {
     const wasClient = this.role === 'client';
     this.diffusionMaj = null;
+    this.autoApkGitHubSyncFait = false;
+    this.autoProposeConn.clear();
     this.abonnesMaj.forEach((cb) => cb(null));
     reinitialiserReceptionMaj();
     this.role = 'standalone';
@@ -1116,6 +1204,7 @@ class P2PNetworkManager {
           natif: getNatifMaj(),
           versionCodeActuel: () => versionCodeDe(getAppVersion()) ?? 0,
           verrouillee: () => readLocked(),
+          estSurEcranArrivee: () => this.surEcranArrivee,
           avantInstallation: async () => {
             await sauvegarderMaintenant();
             await this.attendreFileVide();
@@ -1152,6 +1241,7 @@ class P2PNetworkManager {
             this.clientVersions.set(conn.connectionId, cleanVer);
             this.notifyClientVersions();
             this.diffusionMaj?.versionSignalee(conn, cleanVer);
+            this.tenterMajAutoTablette(conn, cleanVer);
           }
           if (typeof msg.eventId === 'string' && msg.eventId && (await db.events.get(msg.eventId))) {
             this.eventByConn.set(conn.connectionId, msg.eventId);

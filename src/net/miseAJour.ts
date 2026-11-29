@@ -15,7 +15,7 @@ export const TAILLE_MAX_APK = 200 * 1024 * 1024;
 export const NOM_APK_GITHUB = 'InsertechEvenements-Android.apk';
 
 export type MessageMaj =
-  | { type: 'MAJ_PROPOSEE'; versionName: string; versionCode: number; taille: number; sha256: string; morceaux: number }
+  | { type: 'MAJ_PROPOSEE'; versionName: string; versionCode: number; taille: number; sha256: string; morceaux: number; automatique?: boolean }
   | { type: 'MAJ_ACCEPTEE'; depuis: number }
   | { type: 'MAJ_REFUSEE'; raison: string }
   | { type: 'MAJ_MORCEAU'; index: number; donnees: string }
@@ -109,12 +109,20 @@ export class DiffusionMaj {
     this.abonnes.forEach((cb) => cb());
   }
 
-  proposer(lien: Lien) {
+  proposer(lien: Lien, opts?: { automatique?: boolean }) {
     if (!lien.open) return;
     this.liens.set(lien.connectionId, lien);
     this.maj(lien, { etat: 'proposee', pourcentage: 0, raison: '' });
     const { versionName, versionCode, sha256, octets } = this.apk;
-    lien.send({ type: 'MAJ_PROPOSEE', versionName, versionCode, taille: octets.length, sha256, morceaux: this.morceaux });
+    lien.send({
+      type: 'MAJ_PROPOSEE',
+      versionName,
+      versionCode,
+      taille: octets.length,
+      sha256,
+      morceaux: this.morceaux,
+      ...(opts?.automatique ? { automatique: true } : {})
+    });
   }
 
   private envoyerMorceau(lien: Lien, index: number) {
@@ -189,10 +197,29 @@ export interface NatifMaj {
   installer(): Promise<'confirmation' | 'autorisation'>;
 }
 
+export type PhaseReceptionMaj =
+  | 'telechargement'
+  | 'verification'
+  | 'sauvegarde'
+  | 'confirmation'
+  | 'autorisation'
+  | 'erreur';
+
+export interface EtatReceptionMaj {
+  phase: PhaseReceptionMaj;
+  versionName: string;
+  pourcentage: number;
+  recus: number;
+  total: number;
+  automatique: boolean;
+  erreur?: string;
+}
+
 export interface ContexteTablette {
   natif: NatifMaj | null;
   versionCodeActuel(): number;
   verrouillee(): boolean;
+  estSurEcranArrivee?: () => boolean;
   avantInstallation(): Promise<void>;
   informer?(texte: string): void;
 }
@@ -203,12 +230,36 @@ interface Reception {
   versionCode: number;
   versionName: string;
   morceaux: number;
+  recus: number;
+  automatique: boolean;
 }
 
 let reception: Reception | null = null;
+let etatReception: EtatReceptionMaj | null = null;
+const abonnesReception = new Set<(etat: EtatReceptionMaj | null) => void>();
+
+function publierEtatReception(etat: EtatReceptionMaj | null) {
+  etatReception = etat ? { ...etat } : null;
+  abonnesReception.forEach((cb) => cb(etatReception ? { ...etatReception } : null));
+}
+
+export function getEtatReceptionMaj(): EtatReceptionMaj | null {
+  return etatReception ? { ...etatReception } : null;
+}
+
+export function onReceptionMajChange(cb: (etat: EtatReceptionMaj | null) => void): () => void {
+  abonnesReception.add(cb);
+  cb(getEtatReceptionMaj());
+  return () => abonnesReception.delete(cb);
+}
+
+export function reinitialiserEtatReceptionMaj() {
+  publierEtatReception(null);
+}
 
 export function reinitialiserReceptionMaj() {
   reception = null;
+  publierEtatReception(null);
 }
 
 const RAISON_VERROUILLEE = 'Tablette verrouillée : déverrouillez-la avec le code à 4 chiffres, puis renvoyez la mise à jour.';
@@ -218,23 +269,50 @@ export async function recevoirMajTablette(lien: Lien, msg: MessageMaj, ctx: Cont
     if (lien.open) lien.send(m);
   };
   const erreur = (raison: string) => {
+    const precedent = reception;
     reception = null;
+    if (precedent || etatReception) {
+      publierEtatReception({
+        phase: 'erreur',
+        versionName: precedent?.versionName ?? etatReception?.versionName ?? '',
+        pourcentage: etatReception?.pourcentage ?? 0,
+        recus: precedent?.recus ?? etatReception?.recus ?? 0,
+        total: precedent?.morceaux ?? etatReception?.total ?? 0,
+        automatique: precedent?.automatique ?? etatReception?.automatique ?? false,
+        erreur: raison
+      });
+    }
     repondre({ type: 'MAJ_ERREUR', raison });
   };
   try {
     switch (msg.type) {
       case 'MAJ_PROPOSEE': {
-        const { versionName, versionCode, taille, sha256, morceaux } = msg;
+        const { versionName, versionCode, taille, sha256, morceaux, automatique } = msg;
         if (!ctx.natif) return repondre({ type: 'MAJ_REFUSEE', raison: "Seule l'application Android peut installer une mise à jour." });
         if (!Number.isInteger(versionCode) || versionCode <= ctx.versionCodeActuel()) {
           return repondre({ type: 'MAJ_REFUSEE', raison: `Version ${versionName} pas plus récente que celle de la tablette.` });
         }
         if (ctx.verrouillee()) return repondre({ type: 'MAJ_REFUSEE', raison: RAISON_VERROUILLEE });
+        if (automatique && ctx.estSurEcranArrivee && !ctx.estSurEcranArrivee()) {
+          return repondre({
+            type: 'MAJ_REFUSEE',
+            raison: 'Session active sur la tablette : mise à jour différée jusqu’au retour à l’accueil.'
+          });
+        }
         if (!/^[0-9a-f]{64}$/.test(sha256) || !(taille > 0 && taille <= TAILLE_MAX_APK) || morceaux !== Math.ceil(taille / TAILLE_MORCEAU)) {
           return repondre({ type: 'MAJ_REFUSEE', raison: 'Proposition de mise à jour invalide.' });
         }
         const deja = await ctx.natif.ouvrir(sha256, taille);
-        reception = { sha256, taille, versionCode, versionName, morceaux };
+        const recusInit = deja >= taille ? morceaux : Math.min(morceaux, Math.floor(deja / TAILLE_MORCEAU));
+        reception = { sha256, taille, versionCode, versionName, morceaux, recus: recusInit, automatique: Boolean(automatique) };
+        publierEtatReception({
+          phase: deja >= taille ? 'verification' : 'telechargement',
+          versionName,
+          pourcentage: Math.round((recusInit / morceaux) * 100),
+          recus: recusInit,
+          total: morceaux,
+          automatique: Boolean(automatique)
+        });
         ctx.informer?.(`Mise à jour ${versionName} en cours de réception depuis le PC hôte…`);
         // Fichier déjà complet (renvoi après l'autorisation d'installer) : directement la vérification
         return repondre({ type: 'MAJ_ACCEPTEE', depuis: deja >= taille ? morceaux : Math.floor(deja / TAILLE_MORCEAU) });
@@ -245,19 +323,54 @@ export async function recevoirMajTablette(lien: Lien, msg: MessageMaj, ctx: Cont
           return erreur('Morceau de mise à jour invalide.');
         }
         const attendu = await ctx.natif.ecrire(msg.index, msg.donnees);
-        if (attendu === null) return repondre({ type: 'MAJ_MORCEAU_OK', index: msg.index });
+        if (attendu === null) {
+          reception.recus = Math.min(reception.morceaux, Math.max(reception.recus, msg.index + 1));
+          publierEtatReception({
+            phase: 'telechargement',
+            versionName: reception.versionName,
+            pourcentage: Math.round((reception.recus / reception.morceaux) * 100),
+            recus: reception.recus,
+            total: reception.morceaux,
+            automatique: reception.automatique
+          });
+          return repondre({ type: 'MAJ_MORCEAU_OK', index: msg.index });
+        }
         return repondre({ type: 'MAJ_REDEMANDE', index: attendu });
       }
       case 'MAJ_FIN': {
         if (!reception || !ctx.natif) return;
-        const { sha256, versionCode, versionName } = reception;
+        const { sha256, versionCode, versionName, morceaux, automatique } = reception;
+        publierEtatReception({
+          phase: 'verification',
+          versionName,
+          pourcentage: 100,
+          recus: morceaux,
+          total: morceaux,
+          automatique
+        });
         const refus = await ctx.natif.verifier(sha256, versionCode);
         if (refus) return erreur(refus);
         repondre({ type: 'MAJ_VERIFIEE' });
         if (ctx.verrouillee()) return erreur(RAISON_VERROUILLEE);
+        publierEtatReception({
+          phase: 'sauvegarde',
+          versionName,
+          pourcentage: 100,
+          recus: morceaux,
+          total: morceaux,
+          automatique
+        });
         // Rien ne doit se perdre pendant le redémarrage : sauvegarde locale et envois au PC terminés
         await ctx.avantInstallation();
         const etat = await ctx.natif.installer();
+        publierEtatReception({
+          phase: etat === 'autorisation' ? 'autorisation' : 'confirmation',
+          versionName,
+          pourcentage: 100,
+          recus: morceaux,
+          total: morceaux,
+          automatique
+        });
         ctx.informer?.(
           etat === 'autorisation'
             ? 'Autorisez Insertech à installer des applis, puis demandez au PC de renvoyer la mise à jour.'

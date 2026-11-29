@@ -47,6 +47,7 @@ import {
   storePinCopy, tabForMode, type ModeUsage
 } from './utils/modeLock';
 import MobileOnboardingWizard from './components/tablette/MobileOnboardingWizard';
+import TabletUpdateOverlay from './components/tablette/TabletUpdateOverlay';
 import ModeControls from './components/tablette/ModeControls';
 import PinDialog from './components/tablette/PinDialog';
 import TabletPinSettings from './components/tablette/TabletPinSettings';
@@ -111,6 +112,11 @@ export default function App() {
   const [isLaptopLocked, setIsLaptopLocked] = useState(false);
   const [isLandscapeLocked, setIsLandscapeLocked] = useState<boolean>(() => IS_TABLET && readLandscapeLock());
   const effectiveWorkRole: WorkRole = IS_TABLET ? workRole : 'admin';
+  const estSurEcranArrivee = IS_TABLET && (!activeEvent || !mobileOnboarded || showRoleWizardStep !== null);
+  useEffect(() => {
+    if (!IS_TABLET) return;
+    networkManager.setSurEcranArrivee(estSurEcranArrivee);
+  }, [estSurEcranArrivee]);
   useEffect(() => {
     if (IS_TABLET || IS_PUBLIC_WINDOW) return;
     return startScreenWakeLock();
@@ -1420,13 +1426,14 @@ export default function App() {
 
   const renderNetModal = () => {
     return (
-      <Modal
-        isOpen={showNetModal}
-        onClose={() => setShowNetModal(false)}
-        title="Réseau Local sans installation"
-        icon={Wifi}
-        maxWidth="max-w-md"
-      >
+      <>
+        <Modal
+          isOpen={showNetModal}
+          onClose={() => setShowNetModal(false)}
+          title="Réseau Local sans installation"
+          icon={Wifi}
+          maxWidth="max-w-md"
+        >
         <div className="space-y-4 font-sans text-xs text-app-text-muted">
           <p className="leading-relaxed">
             Connectez plusieurs tablettes d'accueil, PC de chronométrage et écrans de projection en direct en utilisant le hotspot Wi-Fi de votre téléphone portable.
@@ -1454,7 +1461,15 @@ export default function App() {
               onLeave={handleLeaveSession}
             />
           ) : sessionCode ? (
-            <PanneauHote sessionCode={sessionCode} evenementNom={activeEvent?.name ?? ''} onLeave={handleLeaveSession} />
+            <PanneauHote
+              sessionCode={sessionCode}
+              evenementNom={activeEvent?.name ?? ''}
+              onLeave={handleLeaveSession}
+              onOpenMobileInstall={() => {
+                setShowNetModal(false);
+                setShowMobileInstallModal(true);
+              }}
+            />
           ) : (
             // Pas de session active : le PC crée la session, les tablettes la rejoignent depuis l'appli Android
             <div className="space-y-6 pt-2">
@@ -1508,7 +1523,15 @@ export default function App() {
             </div>
           )}
         </div>
-      </Modal>
+        </Modal>
+        <MobileInstallModal
+          isOpen={showMobileInstallModal}
+          onClose={() => setShowMobileInstallModal(false)}
+          deferredPrompt={deferredPwaPrompt}
+          onInstallPwa={handleInstallPwa}
+          isStandalone={isStandalonePwa}
+        />
+      </>
     );
   };
 
@@ -1664,6 +1687,7 @@ export default function App() {
           onLeaveSession={handleLeaveEvent}
         />
         {renderNetModal()}
+        {IS_TABLET && <TabletUpdateOverlay />}
       </>
     );
   }
@@ -1701,6 +1725,7 @@ export default function App() {
           onOpenRolePicker={() => setShowRoleWizardStep(hostActiveEvents.length > 1 ? 'event' : 'role')}
           onLockScreen={!IS_TABLET ? () => setIsLaptopLocked(true) : undefined}
           onOpenGuidesLibrary={!IS_TABLET ? () => setShowGuidesLibraryModal(true) : undefined}
+          onOpenMobileInstall={!IS_TABLET ? () => setShowMobileInstallModal(true) : undefined}
           hideNavigation={IS_TABLET && isModeLocked}
           modeControls={
             IS_TABLET ? (
@@ -1741,6 +1766,7 @@ export default function App() {
           )}
         </DashboardShell>
         {renderNetModal()}
+        {IS_TABLET && <TabletUpdateOverlay />}
         {renderImportValidationModal()}
         <ImpactReportModal
           isOpen={showImpactReportModal}
@@ -1861,6 +1887,7 @@ export default function App() {
           <p className="text-center text-micro text-app-text-muted court:hidden">v{currentVersion}</p>
         </ScrollZone>
         {renderNetModal()}
+        {IS_TABLET && <TabletUpdateOverlay />}
       </div>
     );
   }
@@ -2089,13 +2116,6 @@ export default function App() {
         onPostpone={handlePostponeUpdate}
         onIgnore={handleIgnoreUpdate}
         onTriggerUpdate={handleTriggerUpdate}
-      />
-      <MobileInstallModal
-        isOpen={showMobileInstallModal}
-        onClose={() => setShowMobileInstallModal(false)}
-        deferredPrompt={deferredPwaPrompt}
-        onInstallPwa={handleInstallPwa}
-        isStandalone={isStandalonePwa}
       />
     </div>
   );

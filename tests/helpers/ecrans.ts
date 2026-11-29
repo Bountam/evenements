@@ -194,6 +194,7 @@ export interface Mesure {
   pageX: number;
   pageY: number;
   zonesPage: { cls: string; oy: number; ox: number }[];
+  zonesImbriquees: { tag: string; cls: string; oy: number; ox: number }[];
   horsZone: { tag: string; cls: string; oy: number; ox: number }[];
   principal: { visible: boolean; texte: string } | null;
 }
@@ -204,7 +205,7 @@ export async function mesurer(page: Page): Promise<Mesure> {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const de = document.documentElement;
-    const res: any = { pageX: de.scrollWidth - vw, pageY: de.scrollHeight - vh, zonesPage: [], horsZone: [], principal: null };
+    const res: any = { pageX: de.scrollWidth - vw, pageY: de.scrollHeight - vh, zonesPage: [], zonesImbriquees: [], horsZone: [], principal: null };
     // Page coupée sans défiler (html et body en overflow: hidden) : l'écran dépasse quand même
     const racines = [document.body, document.getElementById('root'), ...Array.from(document.getElementById('root')?.children ?? [])];
     for (const el of racines) {
@@ -212,6 +213,7 @@ export async function mesurer(page: Page): Promise<Mesure> {
       res.pageY = Math.max(res.pageY, el.scrollHeight - Math.min(el.clientHeight, vh), el.getBoundingClientRect().bottom - vh);
       res.pageX = Math.max(res.pageX, el.scrollWidth - Math.min(el.clientWidth, vw));
     }
+    const zonesDebordantes = new Set<HTMLElement>();
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
       const cs = getComputedStyle(el);
       const sy = /(auto|scroll)/.test(cs.overflowY);
@@ -226,6 +228,22 @@ export async function mesurer(page: Page): Promise<Mesure> {
       const d = { tag: el.tagName.toLowerCase(), cls: String(el.className).slice(0, 90), oy, ox };
       if (kind === 'page') res.zonesPage.push(d);
       else if (!kind) res.horsZone.push(d);
+      if (kind) zonesDebordantes.add(el);
+    }
+    for (const el of zonesDebordantes) {
+      let p = el.parentElement;
+      while (p) {
+        if (zonesDebordantes.has(p)) {
+          res.zonesImbriquees.push({
+            tag: el.tagName.toLowerCase(),
+            cls: String(el.className).slice(0, 90),
+            oy: el.scrollHeight - el.clientHeight,
+            ox: el.scrollWidth - el.clientWidth
+          });
+          break;
+        }
+        p = p.parentElement;
+      }
     }
     const p = document.querySelector<HTMLElement>('[data-primary-action]');
     if (p && p.getBoundingClientRect().width > 0) {
