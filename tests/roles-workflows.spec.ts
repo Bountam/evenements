@@ -25,7 +25,8 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Nettoyage/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Ventilateur/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();
 
@@ -79,7 +80,7 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.getByRole('button', { name: /Animateur Assistant/i }).click();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
   await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
-  await page.getByRole('button', { name: /Clôturer et faire le rapport/i }).click();
+  await page.getByRole('button', { name: /Terminer la réparation/i }).click();
   await page.getByRole('button', { name: 'Réparé !' }).click();
   await page.getByRole('button', { name: 'Nettoyage poussière interne' }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();

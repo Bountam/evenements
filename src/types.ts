@@ -187,6 +187,18 @@ export interface HelpRequestState {
   helperName?: string;
 }
 
+export type TriagePowerState = 'allume' | 'ne_sallume_pas' | 'intermittent';
+
+export interface TriageDetails {
+  domain: 'materiel' | 'logiciel';
+  symptomIds: string[];
+  symptomDetails: string[];
+  powerState?: TriagePowerState;
+  hasCharger?: boolean;
+  hasBackup?: boolean;
+  liquidOrDrop?: boolean;
+}
+
 export interface RepairTicketExtraData {
   contact?: ContactInfo;
   consentContact?: boolean;
@@ -197,6 +209,7 @@ export interface RepairTicketExtraData {
   brand?: string;
   model?: string;
   symptoms?: string[];
+  triage?: TriageDetails;
   assignedAt?: number;
   serviceStartedAt?: number;
   completedAt?: number;

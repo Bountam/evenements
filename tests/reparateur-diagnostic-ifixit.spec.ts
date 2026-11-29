@@ -152,8 +152,9 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Alimentation \/ Batterie/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Nettoyage/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Ne démarre pas \/ Alimentation/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Ventilateur/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();
 
@@ -180,14 +181,18 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  // 3. Vue unifiée sans sous-onglets : Fiche permanente + Diagnostic Oui/Non + Guides iFixit directement visibles
+  // 3. Vue simplifiée par défaut sur Guides + onglet Diagnostic pas à pas optionnel
   await expect(page.getByRole('region', { name: "Fiche technique de l'appareil" })).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Vues du ticket actif' })).toHaveCount(0);
+  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
 
-  // 4. Diagnostic interactif Oui / Non + points de contrôle complémentaires persistés
+  // 4. Ouvrir l'onglet Diagnostic pas à pas : interaction Oui / Non + points de contrôle complémentaires persistés
+  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
   const diagSection = page.getByRole('region', { name: 'Diagnostic guidé interactif' });
   await expect(diagSection).toBeVisible();
-  await diagSection.getByRole('button', { name: /Ne démarre pas/i }).click();
+  await diagSection.getByRole('button', { name: /Autre piste/i }).click();
+  await diagSection.getByRole('group', { name: 'Pistes de panne' }).getByRole('button', { name: /Ne démarre pas/i }).click();
+  await expect(diagSection.getByTestId('piste-active-badge')).toContainText(/Ne démarre pas/i);
   await expect(diagSection.getByText(/Un voyant de charge/i)).toBeVisible();
   await diagSection.getByRole('button', { name: 'Non', exact: true }).click();
   await diagSection.getByRole('button', { name: 'Non', exact: true }).click();
@@ -206,9 +211,10 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
   await qThermal.click();
   await expect(qSector).toHaveAttribute('aria-pressed', 'true');
   await expect(qThermal).toHaveAttribute('aria-pressed', 'true');
-  await expect(diagSection.getByRole('button', { name: /Points de contrôle complémentaires \(2\//i })).toBeVisible();
+  await expect(diagSection.getByRole('button', { name: /Points de contrôle complémentaires \(3\//i })).toBeVisible();
 
-  // 6. Sur tablette : guides locaux affichés, articles iFixit demandés au PC hôte (absent ici), jamais à ifixit.com
+  // 6. Revenir sur l'onglet Guides : guides locaux affichés, articles iFixit demandés au PC hôte (absent ici), jamais à ifixit.com
+  await page.getByRole('tab', { name: 'Guides', exact: true }).click();
   await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
   await expect(page.getByText(/Articles iFixit : PC hôte injoignable/)).toBeVisible();
   await page.getByRole('button', { name: 'Recherche manuelle' }).click();
@@ -224,7 +230,8 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
   await expect(page.getByText(/PC hôte injoignable/).first()).toBeVisible();
   expect(ifixit.calls).toEqual([]);
 
-  // 8. Validation rapide en 1 clic (« Valider rapidement ») -> appareil marqué réparé et file d'attente réaffichée
+  // 8. Terminer la réparation -> Validation rapide (« Valider rapidement ») -> appareil marqué réparé et file d'attente réaffichée
+  await page.getByRole('button', { name: /Terminer la réparation/i }).click();
   await page.getByRole('button', { name: /Valider rapidement/i }).click();
   await expect(page.getByText('Appareil validé comme réparé !')).toBeVisible();
   await expect(page.getByText(/File d'attente/i)).toBeVisible();

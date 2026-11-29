@@ -101,7 +101,8 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Logiciel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Lent \/ Virus \/ Nettoyage/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Lenteur \/ Nettoyage \/ Virus/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByLabel(/Système d'exploitation de/i).selectOption('linux');
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();

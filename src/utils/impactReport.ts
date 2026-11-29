@@ -2,6 +2,7 @@ import { db } from '../db';
 import type { EventSettings, GenericAttendee, RepairTicket, Technician } from '../types';
 import { CONTACT_EXPORT_HEADER, contactExportCells, readContact } from './contact';
 import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './installFest';
+import { TICKET_STATUS_LABELS } from './repairLexicon';
 import { getRaffleDraws } from './raffle';
 import { escapeCsvCell, escapeLatex } from './security';
 import { formatTime } from '../components/shared/Stopwatch';
@@ -90,7 +91,10 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
     db.attendees.where('eventId').equals(event.id).toArray()
   ]);
 
-  const savedTickets = tickets.filter((t) => t.status === 'repare' || t.status === 'semi_repare');
+  const savedTickets =
+    event.type === 'install_fest_linux'
+      ? tickets.filter((t) => t.status === 'repare' || t.status === 'semi_repare')
+      : tickets.filter((t) => t.status === 'repare');
   const repairedDevices = tickets.filter((t) => t.status === 'repare').length;
   const semiRepairedDevices = tickets.filter((t) => t.status === 'semi_repare').length;
   const unreparableDevices = tickets.filter((t) => t.status === 'non_reparable').length;
@@ -111,7 +115,7 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
         attendees.filter((a) => a.tags?.includes('Réussi')).length
       : tickets.filter(
           (t) =>
-            (t.status === 'repare' || t.status === 'semi_repare') &&
+            t.status === 'repare' &&
             Array.isArray(t.extraData?.actionsPerformed) &&
             t.extraData.actionsPerformed.some((act: string) => act.toLowerCase().includes('linux'))
         ).length;
@@ -276,7 +280,7 @@ export function formatExecutiveSummaryText(s: EventImpactSummary): string {
     `Date : ${s.eventDate} | Lieu : ${s.eventLocation}${s.eventPartner ? ` | Partenaire : ${s.eventPartner}` : ''}`,
     ``,
     `1. IMPACT ÉCOLOGIQUE`,
-    `- Appareils traités : ${s.totalDevices} (${s.savedDevices} sauvés, taux de réussite : ${s.successRatePct}%)`,
+    `- Appareils traités : ${s.totalDevices} (${s.repairedDevices} réparés / ${s.semiRepairedDevices} réparables / ${s.unreparableDevices} irréparables, taux de réussite : ${s.successRatePct}%)`,
     `- Poids détourné de l'enfouissement : ${s.weightSavedKg} kg`,
     `- Émissions CO2e évitées estimées (ACV) : ${s.co2eAvoidedKg} kg CO2e`,
     ...(s.linuxMigrationsCount > 0 ? [`- Migrations Linux réussies : ${s.linuxMigrationsCount}`] : []),
@@ -286,7 +290,7 @@ export function formatExecutiveSummaryText(s: EventImpactSummary): string {
     `- Heures de service direct cumulées : ${s.totalServiceHours} h`,
     `- Orientations Pièces de rechange : ${s.partsOrientationsCount}`,
     `- Passages Boutique / Atelier Insertech : ${s.shopOrientationsCount}`,
-    `- Recyclage écologique : ${s.recyclingOrientationsCount}`,
+    `- Recyclage (recyclermeselectroniques.ca) : ${s.recyclingOrientationsCount}`,
     ``,
     `3. MOBILISATION & LOI 25`,
     `- Participants uniques : ${s.uniqueParticipants}`,
@@ -404,7 +408,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     Array.isArray(t.extraData?.actionsPerformed) ? t.extraData.actionsPerformed.join(', ') : '',
     t.extraData?.followUpType || '',
     t.extraData?.followUpPart || t.extraData?.followUpDetail || '',
-    t.status,
+    TICKET_STATUS_LABELS[t.status] || t.status,
     t.resultRemarks || '',
     t.weightKg || ''
   ]);
@@ -533,7 +537,9 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     ['', ''],
     ['VOLET 1 — IMPACT ÉCOLOGIQUE', 'VALEUR'],
     ['Appareils traités', summary.totalDevices],
-    ['Appareils sauvés (Réparés + Partiels)', summary.savedDevices],
+    ['Appareils réparés (sauvés)', summary.repairedDevices],
+    ['Appareils réparables (pièce à commander)', summary.semiRepairedDevices],
+    ['Appareils irréparables', summary.unreparableDevices],
     ['Taux de réussite (%)', `${summary.successRatePct}%`],
     ['Poids détourné (kg)', summary.weightSavedKg],
     ['Émissions CO2e évitées estimées (kg CO2e)', summary.co2eAvoidedKg],
@@ -545,7 +551,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     ['Heures de service direct cumulées (h)', summary.totalServiceHours],
     ['Orientations Pièces de rechange', summary.partsOrientationsCount],
     ['Passages Boutique / Atelier Insertech', summary.shopOrientationsCount],
-    ['Orientations Recyclage écologique', summary.recyclingOrientationsCount],
+    ['Orientations Recyclage (recyclermeselectroniques.ca)', summary.recyclingOrientationsCount],
     ['', ''],
     ['VOLET 3 — MOBILISATION & LOI 25', 'VALEUR'],
     ['Participants uniques', summary.uniqueParticipants],
@@ -582,7 +588,10 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
   const teamHeader = ['Technicien / Animateur', 'Table', 'Spécialités', 'Appareils pris en charge', 'Appareils sauvés', 'Heures de service'];
   const teamRows: Array<Array<string | number>> = technicians.map((tech: Technician) => {
     const techTickets = tickets.filter((t) => t.assignedTechId === tech.id || t.assignedTechName === tech.name);
-    const techSaved = techTickets.filter((t) => t.status === 'repare' || t.status === 'semi_repare').length;
+    const techSaved =
+      event.type === 'install_fest_linux'
+        ? techTickets.filter((t) => t.status === 'repare' || t.status === 'semi_repare').length
+        : techTickets.filter((t) => t.status === 'repare').length;
     const techMinutes = techTickets.reduce(
       (sum, t) => sum + (diffMinutes(t.extraData?.serviceStartedAt, t.extraData?.completedAt) || 0),
       0

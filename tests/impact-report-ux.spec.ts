@@ -21,7 +21,8 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Nettoyage/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Surchauffe \/ Ventilateur/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
 
   // Ajouter un 2e appareil et ouvrir le panier directement via le badge « Fiche : 1 appareil » avant « Continuer »
@@ -30,7 +31,7 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Samsung' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'Galaxy Tab S' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Alimentation \/ Batterie/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Charge \/ Batterie \/ Port/i }).click();
   await page.getByRole('button', { name: /Fiche : 1 appareil/i }).click();
   await expect(page.getByText(/Appareils de ce visiteur \(2\)/i)).toBeVisible();
 
@@ -77,11 +78,17 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   const summaryRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets["Sommaire d'Impact"], { header: 1 });
   const newsletterRow = summaryRows.find((r) => String(r[0] || '').includes('Inscriptions infolettre'));
   expect(newsletterRow?.[1]).toBe(1);
+  // Les données démo créées avec l'événement contiennent un appareil « Réparé » de 1.6 kg ;
+  // aucun poids des appareils en attente de Sophie n'est ajouté prématurément.
+  const weightRow = summaryRows.find((r) => String(r[0] || '').includes('Poids détourné'));
+  expect(weightRow?.[1]).toBe(1.6);
 
   const detailRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets['Données Détaillées'], { header: 1 });
   const headers = detailRows[0] as string[];
   const deviceCol = headers.indexOf("Nom de l'appareil");
   const lotCol = headers.indexOf('Lot / Appareil');
+  const statusCol = headers.indexOf('Statut');
+  const weightCol = headers.indexOf('Poids (kg)');
   expect(deviceCol).toBeGreaterThanOrEqual(0);
   expect(lotCol).toBe(deviceCol + 1);
   const firstCol = headers.indexOf('Prénom');
@@ -90,9 +97,9 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
     .slice(1)
     .filter((r) => String(r[firstCol] || '') === 'Sophie' && String(r[lastCol] || '') === 'Côté');
   expect(sophieRows).toHaveLength(2);
-  expect(sophieRows.map((r) => [r[deviceCol], r[lotCol]])).toEqual([
-    ['Lenovo ThinkPad', '1/2'],
-    ['Samsung Galaxy Tab S', '2/2']
+  expect(sophieRows.map((r) => [r[deviceCol], r[lotCol], r[statusCol], r[weightCol]])).toEqual([
+    ['Lenovo ThinkPad', '1/2', 'En attente', 2],
+    ['Samsung Galaxy Tab S', '2/2', 'En attente', 0.5]
   ]);
 
   expect(errors).toEqual([]);

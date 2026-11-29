@@ -115,7 +115,8 @@ test('Formulaire de contact : réparothon et activité générique', async ({ pa
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Samsung' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'Galaxy S' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Écran \/ Clavier \/ Boîtier/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Écran \/ Tactile/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();
 
@@ -255,8 +256,9 @@ test("Réparothon : Étape 4 bénévolat conditionnelle et sobriété de l'Étap
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
   await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
-  await page.getByRole('button', { name: /Alimentation \/ Batterie/i }).click();
-  await page.getByRole('button', { name: /Surchauffe \/ Nettoyage/i }).click();
+  await page.getByRole('button', { name: /Ne démarre pas \/ Alimentation/i }).click();
+  await page.getByRole('button', { name: /Surchauffe \/ Ventilateur/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /Inscrire le participant/i }).click();
 
