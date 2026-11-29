@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { EventSettings, RepairTicket, Technician, TicketStatus, DeviceCategory, OperatingSystem, PartnerLogo } from '../../types';
+import {
+  EventSettings,
+  RepairTicket,
+  Technician,
+  TicketStatus,
+  DeviceCategory,
+  OperatingSystem,
+  PartnerLogo,
+  TriageDetails,
+  TriagePowerState
+} from '../../types';
 import { db, registerSyncListener } from '../../db';
 import { networkManager } from '../../network';
 import { DoughnutChart } from '../shared/LazyCharts';
@@ -8,8 +18,15 @@ import {
   Plus, Users, Wrench, CheckCircle, AlertTriangle, Trash2, Check, Award, Search,
   Laptop, Monitor, Smartphone, Tablet, HardDrive, Cpu, Terminal, ArrowRight, ArrowLeft,
   PackagePlus, UserCheck, Upload, Edit3, RotateCcw, HandHeart,
-  Zap, Fan, Gauge, RefreshCw, Wifi, ChevronRight
+  Zap, Fan, Gauge, RefreshCw, Wifi, ChevronRight, Battery, Keyboard, Volume2, Settings
 } from 'lucide-react';
+import {
+  TRIAGE_POWER_STATE_LABELS,
+  formatInitialDiagnosisFromTriage,
+  getPrecisionOptionsForSymptoms,
+  getSymptomCardsForCategory,
+  type TriageIconKey
+} from '../../utils/triageCatalog';
 import confetti from 'canvas-confetti';
 import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
@@ -30,6 +47,7 @@ import {
 } from '../../utils/contact';
 import type { WorkRole } from '../../types';
 import { formatPublicShortName } from '../../utils/modeLock';
+import { TICKET_STATUS_LABELS, bumpRemainingParticipantTicketsToEnd } from '../../utils/repairLexicon';
 import ReparateurCockpit from './reparothon/ReparateurCockpit';
 import AssistantCockpit from './reparothon/AssistantCockpit';
 import AdminMapAndGodMode from './reparothon/AdminMapAndGodMode';
@@ -43,6 +61,7 @@ interface ReparothonMatrixProps {
   activeTab: 'accueil' | 'techniciens' | 'public' | 'formulaire';
   workRole?: WorkRole;
   preselectedTechId?: string;
+  onTabChange?: (tab: string) => void;
 }
 
 interface StatKpiCardProps {
@@ -89,7 +108,7 @@ const DEVICE_CATEGORIES: CategoryConfig[] = [
     id: 'laptop',
     label: 'Portable',
     shortLabel: 'Portable',
-    defaultWeightKg: 1.8,
+    defaultWeightKg: 2.0,
     defaultOS: 'windows',
     icon: Laptop,
     brands: ['Apple', 'Lenovo', 'Dell', 'HP', 'Asus', 'Acer', 'Microsoft', 'MSI', 'Toshiba', 'Samsung', 'LG', 'Autre']
@@ -98,7 +117,7 @@ const DEVICE_CATEGORIES: CategoryConfig[] = [
     id: 'pc_tour',
     label: 'Ordinateur Tour',
     shortLabel: 'Tour / Fixe',
-    defaultWeightKg: 7.0,
+    defaultWeightKg: 8.0,
     defaultOS: 'windows',
     icon: Monitor,
     brands: ['Apple', 'Dell', 'HP', 'Lenovo', 'Asus', 'Acer', 'MSI', 'Sur mesure', 'Autre']
@@ -189,26 +208,23 @@ const BRAND_MODELS_BY_CATEGORY: Record<DeviceCategory, Record<string, string[]>>
   }
 };
 
-interface ProblemCardOption {
-  id: string;
-  label: string;
-  subtitle: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-}
-
-const HARDWARE_PROBLEMS: ProblemCardOption[] = [
-  { id: 'Alimentation / Batterie', label: 'Alimentation / Batterie', subtitle: "Ne s'allume plus, batterie, chargeur", icon: Zap },
-  { id: 'Écran / Clavier / Boîtier', label: 'Écran / Clavier / Boîtier', subtitle: 'Écran brisé, clavier, pavé, charnière', icon: Monitor },
-  { id: 'Surchauffe / Nettoyage', label: 'Surchauffe / Nettoyage', subtitle: 'Ventilateur bruyant, chauffe, poussière', icon: Fan },
-  { id: 'Composantes / Ports', label: 'Composantes / Ports', subtitle: 'Ajout SSD/RAM, prise USB, son, caméra', icon: Cpu }
-];
-
-const SOFTWARE_PROBLEMS: ProblemCardOption[] = [
-  { id: 'Lent / Virus / Nettoyage', label: 'Lent / Virus / Nettoyage', subtitle: 'Ralentissements, disque plein, publicités', icon: Gauge },
-  { id: 'Installer Linux', label: 'Installer Linux', subtitle: 'Passage à Linux / système libre', icon: Terminal },
-  { id: 'Démarrage / Réinstallation', label: 'Démarrage / Réinstallation', subtitle: 'Écran bleu, mise à jour, Windows/macOS', icon: RefreshCw },
-  { id: 'Internet / Compte / Données', label: 'Internet / Compte / Données', subtitle: 'Wi-Fi, mot de passe, sauvegarde', icon: Wifi }
-];
+const TRIAGE_ICON_MAP: Record<TriageIconKey, React.ComponentType<{ size?: number; className?: string }>> = {
+  zap: Zap,
+  battery: Battery,
+  monitor: Monitor,
+  keyboard: Keyboard,
+  wrench: Wrench,
+  fan: Fan,
+  cpu: Cpu,
+  gauge: Gauge,
+  refresh: RefreshCw,
+  terminal: Terminal,
+  wifi: Wifi,
+  user: UserCheck,
+  smartphone: Smartphone,
+  volume: Volume2,
+  settings: Settings
+};
 
 type WizardScreen =
   | 'category'
@@ -216,6 +232,7 @@ type WizardScreen =
   | 'model'
   | 'domain'
   | 'symptoms'
+  | 'precision'
   | 'cart'
   | 'participant'
   | 'volunteer';
@@ -261,6 +278,11 @@ interface DraftDeviceItem {
   weightKg: number;
   problemDomain: 'materiel' | 'logiciel';
   symptoms: string[];
+  symptomDetails: string[];
+  powerState?: TriagePowerState;
+  hasCharger?: boolean;
+  hasBackup?: boolean;
+  liquidOrDrop?: boolean;
   customDiagnosisNote: string;
 }
 
@@ -268,7 +290,8 @@ export default function ReparothonMatrix({
   event,
   activeTab,
   workRole = 'admin',
-  preselectedTechId
+  preselectedTechId,
+  onTabChange
 }: ReparothonMatrixProps) {
   // 1. États de base (Tickets & Techniciens)
   const [lastRegistrationReceipt, setLastRegistrationReceipt] = useState<{
@@ -291,7 +314,7 @@ export default function ReparothonMatrix({
   const wizardStep: 1 | 2 | 3 | 4 =
     wizardScreen === 'category' || wizardScreen === 'brand' || wizardScreen === 'model'
       ? 1
-      : wizardScreen === 'domain' || wizardScreen === 'symptoms' || wizardScreen === 'cart'
+      : wizardScreen === 'domain' || wizardScreen === 'symptoms' || wizardScreen === 'precision' || wizardScreen === 'cart'
         ? 2
         : wizardScreen === 'participant'
           ? 3
@@ -304,6 +327,11 @@ export default function ReparothonMatrix({
   const [draftOS, setDraftOS] = useState<OperatingSystem>('windows');
   const [draftProblemDomain, setDraftProblemDomain] = useState<'materiel' | 'logiciel'>('materiel');
   const [draftSymptoms, setDraftSymptoms] = useState<string[]>([]);
+  const [draftSymptomDetails, setDraftSymptomDetails] = useState<string[]>([]);
+  const [draftPowerState, setDraftPowerState] = useState<TriagePowerState | undefined>(undefined);
+  const [draftHasCharger, setDraftHasCharger] = useState<boolean>(false);
+  const [draftHasBackup, setDraftHasBackup] = useState<boolean>(false);
+  const [draftLiquidOrDrop, setDraftLiquidOrDrop] = useState<boolean>(false);
   const [draftCustomDiagnosis, setDraftCustomDiagnosis] = useState<string>('');
   const [showCustomDiagnosisInput, setShowCustomDiagnosisInput] = useState<boolean>(false);
 
@@ -467,6 +495,8 @@ export default function ReparothonMatrix({
     setDraftCustomModelNote('');
     setShowCustomModelInput(false);
     setDraftOS(deduceOperatingSystem(catId, firstBrand, firstModel));
+    setDraftSymptoms([]);
+    setDraftSymptomDetails([]);
     setWizardScreen('brand');
   };
 
@@ -496,6 +526,12 @@ export default function ReparothonMatrix({
     );
   };
 
+  const toggleSymptomDetail = (detail: string) => {
+    setDraftSymptomDetails((prev) =>
+      prev.includes(detail) ? prev.filter((d) => d !== detail) : [...prev, detail]
+    );
+  };
+
   const resetCurrentDeviceDraft = () => {
     setDraftCategory('laptop');
     setDraftBrand('Lenovo');
@@ -505,6 +541,11 @@ export default function ReparothonMatrix({
     setDraftOS('windows');
     setDraftProblemDomain('materiel');
     setDraftSymptoms([]);
+    setDraftSymptomDetails([]);
+    setDraftPowerState(undefined);
+    setDraftHasCharger(false);
+    setDraftHasBackup(false);
+    setDraftLiquidOrDrop(false);
     setDraftCustomDiagnosis('');
     setShowCustomDiagnosisInput(false);
     setEditingDeviceId(null);
@@ -521,6 +562,11 @@ export default function ReparothonMatrix({
       weightKg: deduceWeightKg(draftCategory),
       problemDomain: draftProblemDomain,
       symptoms: draftSymptoms,
+      symptomDetails: draftSymptomDetails,
+      powerState: draftPowerState,
+      hasCharger: draftHasCharger || undefined,
+      hasBackup: draftHasBackup || undefined,
+      liquidOrDrop: draftLiquidOrDrop || undefined,
       customDiagnosisNote: draftCustomDiagnosis.trim()
     };
   };
@@ -538,7 +584,12 @@ export default function ReparothonMatrix({
     return updated;
   };
 
-  // Depuis les symptômes : valider l'appareil courant dans le panier et demander s'il y en a un autre
+  // Depuis les symptômes : passer à l'écran Précision rapide
+  const handleProceedToPrecision = () => {
+    setWizardScreen('precision');
+  };
+
+  // Depuis la précision rapide : valider l'appareil courant dans le panier et demander s'il y en a un autre
   const handleProceedToCart = () => {
     commitDraftDeviceToQueue();
     setWizardScreen('cart');
@@ -557,8 +608,7 @@ export default function ReparothonMatrix({
     );
   };
 
-  // Depuis le panier : modifier un appareil déjà saisi
-  const handleEditQueuedDevice = (device: DraftDeviceItem) => {
+  const loadDraftFromQueuedDevice = (device: DraftDeviceItem) => {
     setDraftCategory(device.category);
     setDraftBrand(device.brand);
     setDraftModel(device.model);
@@ -567,9 +617,19 @@ export default function ReparothonMatrix({
     setDraftOS(device.os);
     setDraftProblemDomain(device.problemDomain);
     setDraftSymptoms(device.symptoms);
+    setDraftSymptomDetails(device.symptomDetails || []);
+    setDraftPowerState(device.powerState);
+    setDraftHasCharger(Boolean(device.hasCharger));
+    setDraftHasBackup(Boolean(device.hasBackup));
+    setDraftLiquidOrDrop(Boolean(device.liquidOrDrop));
     setDraftCustomDiagnosis(device.customDiagnosisNote);
     setShowCustomDiagnosisInput(Boolean(device.customDiagnosisNote));
     setEditingDeviceId(device.id);
+  };
+
+  // Depuis le panier : modifier un appareil déjà saisi
+  const handleEditQueuedDevice = (device: DraftDeviceItem) => {
+    loadDraftFromQueuedDevice(device);
     setWizardScreen('category');
   };
 
@@ -586,24 +646,26 @@ export default function ReparothonMatrix({
   const handleReturnToDeviceScreen = (targetScreen: 'category' | 'domain' | 'cart') => {
     if ((wizardScreen === 'cart' || wizardStep >= 3) && targetScreen !== 'cart' && !editingDeviceId && queuedDevices.length > 0) {
       const lastDevice = queuedDevices[queuedDevices.length - 1];
-      setDraftCategory(lastDevice.category);
-      setDraftBrand(lastDevice.brand);
-      setDraftModel(lastDevice.model);
-      setDraftCustomModelNote(lastDevice.customModelNote);
-      setShowCustomModelInput(Boolean(lastDevice.customModelNote));
-      setDraftOS(lastDevice.os);
-      setDraftProblemDomain(lastDevice.problemDomain);
-      setDraftSymptoms(lastDevice.symptoms);
-      setDraftCustomDiagnosis(lastDevice.customDiagnosisNote);
-      setShowCustomDiagnosisInput(Boolean(lastDevice.customDiagnosisNote));
-      setEditingDeviceId(lastDevice.id);
+      loadDraftFromQueuedDevice(lastDevice);
     }
     setWizardScreen(targetScreen);
   };
 
+  const hasUncommittedDraftDevice = () =>
+    wizardStep < 3 &&
+    wizardScreen !== 'cart' &&
+    (wizardScreen !== 'category' || editingDeviceId !== null || queuedDevices.length === 0);
+
+  const handleOpenCartFromBadge = () => {
+    if (hasUncommittedDraftDevice()) {
+      commitDraftDeviceToQueue();
+    }
+    setWizardScreen('cart');
+  };
+
   // Aller directement à l'Étape 3 (Inscription d'un participant)
   const handleProceedToParticipant = () => {
-    if (wizardStep < 3 && wizardScreen !== 'cart') {
+    if (hasUncommittedDraftDevice()) {
       commitDraftDeviceToQueue();
     }
     setWizardScreen('participant');
@@ -611,7 +673,7 @@ export default function ReparothonMatrix({
 
   // Depuis l'Étape 3 (ou barre d'étapes) : valider les coordonnées et passer à l'Étape 4 Bénévolat
   const handleProceedToVolunteer = () => {
-    if (wizardStep < 3 && wizardScreen !== 'cart') {
+    if (hasUncommittedDraftDevice()) {
       commitDraftDeviceToQueue();
     }
     const errors = validateContactStep(contactDraft, 'activity', 'coordinates');
@@ -669,17 +731,25 @@ export default function ReparothonMatrix({
     const contact = buildContactInfo(contactDraft, 'activity', 'reparothon', now);
     const visitorDisplayName = fullName(contact);
 
-    const devicesToSave = queuedDevices.length > 0 ? queuedDevices : [buildCurrentDraftDevice()];
+    const devicesToSave = hasUncommittedDraftDevice()
+      ? commitDraftDeviceToQueue()
+      : queuedDevices.length > 0
+        ? queuedDevices
+        : [buildCurrentDraftDevice()];
     const batchId = 'lot-' + Math.random().toString(36).substring(2, 10);
 
     const createdTickets: RepairTicket[] = devicesToSave.map((dev, idx) => {
       const objectName = formatDeviceName(dev.category, dev.brand, dev.model, dev.customModelNote);
-      const diagnosisParts = [
-        ...dev.symptoms,
-        dev.customDiagnosisNote ? dev.customDiagnosisNote : ''
-      ].filter(Boolean);
-      const initialDiagnosis =
-        diagnosisParts.length > 0 ? diagnosisParts.join(' • ') : 'Diagnostic général demandé';
+      const triage: TriageDetails = {
+        domain: dev.problemDomain,
+        symptomIds: dev.symptoms,
+        symptomDetails: dev.symptomDetails || [],
+        ...(dev.powerState ? { powerState: dev.powerState } : {}),
+        ...(dev.hasCharger ? { hasCharger: true } : {}),
+        ...(dev.hasBackup ? { hasBackup: true } : {}),
+        ...(dev.liquidOrDrop ? { liquidOrDrop: true } : {})
+      };
+      const initialDiagnosis = formatInitialDiagnosisFromTriage(triage, dev.customDiagnosisNote);
 
       return {
         id: 'tkt-' + Math.random().toString(36).substring(2, 11) + '-' + idx,
@@ -703,9 +773,12 @@ export default function ReparothonMatrix({
           batchId,
           deviceIndex: idx + 1,
           deviceTotal: devicesToSave.length,
+          arrivalNumber: tickets.length + idx + 1,
+          queueOrderAt: now + idx,
           brand: dev.brand,
           model: dev.model,
-          symptoms: dev.symptoms
+          symptoms: dev.symptoms,
+          triage
         }
       };
     });
@@ -726,11 +799,11 @@ export default function ReparothonMatrix({
 
       const waitingAhead = tickets.filter((t) => t.status === 'en_attente').length;
       const freeTechs = Math.max(1, technicians.filter((t) => t.status === 'libre').length);
-      const estWait = Math.max(5, Math.round(((waitingAhead + 1) / freeTechs) * 15));
+      const estWait = Math.max(5, Math.round(((waitingAhead + 1) / freeTechs) * 30));
       setLastRegistrationReceipt({
         visitorName: visitorDisplayName,
         deviceNames: createdTickets.map((t) => t.objectName),
-        queueNumber: waitingAhead + 1,
+        queueNumber: tickets.length + 1,
         estimatedWaitMinutes: estWait
       });
 
@@ -793,7 +866,7 @@ export default function ReparothonMatrix({
           await networkManager.writeToDatabase('technicians', 'put', tech);
         }
 
-        if (['repare', 'semi_repare'].includes(status)) {
+        if (status === 'repare') {
           const celebrationPayload = {
             visitorName: ticket.visitorName,
             objectName: ticket.objectName,
@@ -820,6 +893,15 @@ export default function ReparothonMatrix({
       }
 
       await networkManager.writeToDatabase('tickets', 'put', ticket);
+      if (isResolved) {
+        const allEventTickets = await db.tickets.where('eventId').equals(event.id).toArray();
+        await bumpRemainingParticipantTicketsToEnd(
+          allEventTickets,
+          ticket,
+          networkManager.writeToDatabase.bind(networkManager),
+          Date.now()
+        );
+      }
       await loadData();
     } catch (e) {
       console.error(e);
@@ -1017,9 +1099,9 @@ export default function ReparothonMatrix({
         let status: TicketStatus = 'en_attente';
         if (idxStatus !== -1 && cols[idxStatus]) {
           const rawStat = cols[idxStatus].toLowerCase();
-          if (rawStat.includes('repare') || rawStat.includes('réparé') || rawStat.includes('succes') || rawStat.includes('succès')) status = 'repare';
-          else if (rawStat.includes('partiel') || rawStat.includes('semi')) status = 'semi_repare';
-          else if (rawStat.includes('non') || rawStat.includes('echec') || rawStat.includes('échec') || rawStat.includes('impossible')) status = 'non_reparable';
+          if (rawStat.includes('irrépar') || rawStat.includes('irrepar') || rawStat.includes('non_reparable') || rawStat.includes('non répar') || rawStat.includes('echec') || rawStat.includes('échec') || rawStat.includes('impossible')) status = 'non_reparable';
+          else if (rawStat.includes('réparable') || rawStat.includes('reparable') || rawStat.includes('partiel') || rawStat.includes('semi')) status = 'semi_repare';
+          else if (rawStat.includes('repare') || rawStat.includes('réparé') || rawStat.includes('succes') || rawStat.includes('succès')) status = 'repare';
           else if (rawStat.includes('abandon') || rawStat.includes('parti')) status = 'abandonne';
           else if (rawStat.includes('cours') || rawStat.includes('progress')) status = 'en_cours';
           else if (rawStat.includes('assign')) status = 'assigne';
@@ -1109,17 +1191,17 @@ export default function ReparothonMatrix({
     e.target.value = '';
   };
 
-  // CALCULS STATISTIQUES
+  // CALCULS STATISTIQUES (seuls les appareils « Réparé » comptent dans le poids sauvé / succès)
   const totalRegistered = tickets.length;
   const repairedCount = tickets.filter((t) => t.status === 'repare').length;
   const semiRepairedCount = tickets.filter((t) => t.status === 'semi_repare').length;
-  const successCount = repairedCount + semiRepairedCount;
+  const successCount = repairedCount;
   const unreparableCount = tickets.filter((t) => t.status === 'non_reparable').length;
   const inProgressCount = tickets.filter((t) => t.status === 'en_cours' || t.status === 'assigne').length;
   const waitingCount = tickets.filter((t) => t.status === 'en_attente').length;
 
   const totalWeightSaved = tickets
-    .filter((t) => ['repare', 'semi_repare'].includes(t.status))
+    .filter((t) => t.status === 'repare')
     .reduce((sum, t) => sum + (t.weightKg || 0), 0);
 
   // ==========================================================================
@@ -1136,7 +1218,7 @@ export default function ReparothonMatrix({
         ? String(event.extraData.publicFlash.text)
         : null;
     const doughnutData = {
-      labels: ['Réparés', 'Partiels', 'Non Réparables', 'En cours', 'En attente'],
+      labels: ['Réparés', 'Réparables', 'Irréparables', 'En cours', 'En attente'],
       datasets: [
         {
           data: [repairedCount, semiRepairedCount, unreparableCount, inProgressCount, waitingCount],
@@ -1196,7 +1278,7 @@ export default function ReparothonMatrix({
                 </h2>
                 <p className="text-lg text-app-text-muted font-sans leading-relaxed">
                   Le <span className="text-primary font-bold">{activeCelebration.objectName}</span> de{' '}
-                  <span className="font-semibold text-app-text">{activeCelebration.visitorName}</span> a été sauvé par{' '}
+                  <span className="font-semibold text-app-text">{formatPublicShortName(activeCelebration.visitorName)}</span> a été sauvé par{' '}
                   <span className="font-semibold text-app-text">{activeCelebration.techName}</span> !
                 </p>
                 <div className="inline-block bg-primary/10 border border-primary/30 px-6 py-2.5 rounded-2xl text-primary font-mono text-xl font-bold">
@@ -1274,7 +1356,16 @@ export default function ReparothonMatrix({
                               : 'bg-warning/15 text-warning border border-warning/30'
                           }`}
                         >
-                          {t.status === 'en_attente' ? 'Attente' : `Banc : ${t.assignedTechName}`}
+                          {t.status === 'en_attente'
+                            ? 'Attente'
+                            : (() => {
+                                const assignedTech = technicians.find((tc) => tc.id === t.assignedTechId);
+                                const tableNum = t.extraData?.tableNumber ?? assignedTech?.tableNumber;
+                                const techShort = t.assignedTechName ? formatPublicShortName(t.assignedTechName) : '';
+                                return tableNum
+                                  ? `Table ${tableNum}${techShort ? ` • ${techShort}` : ''}`
+                                  : `Table${techShort ? ` • ${techShort}` : ''}`;
+                              })()}
                         </span>
                       </motion.div>
                     ))}
@@ -1371,19 +1462,23 @@ export default function ReparothonMatrix({
     const availableBrands = activeCatConfig.brands;
     const availableModels = BRAND_MODELS_BY_CATEGORY[draftCategory]?.[draftBrand] || ['Modèle inconnu'];
 
-    const activeProblemList = draftProblemDomain === 'materiel' ? HARDWARE_PROBLEMS : SOFTWARE_PROBLEMS;
+    const hardwareProblemList = getSymptomCardsForCategory(draftCategory, 'materiel');
+    const softwareProblemList = getSymptomCardsForCategory(draftCategory, 'logiciel');
+    const activeProblemList = draftProblemDomain === 'materiel' ? hardwareProblemList : softwareProblemList;
     const hardwareSelectedCount = draftSymptoms.filter((s) =>
-      HARDWARE_PROBLEMS.some((p) => p.id === s)
+      hardwareProblemList.some((p) => p.id === s)
     ).length;
     const softwareSelectedCount = draftSymptoms.filter((s) =>
-      SOFTWARE_PROBLEMS.some((p) => p.id === s)
+      softwareProblemList.some((p) => p.id === s)
     ).length;
+    const precisionGroups = getPrecisionOptionsForSymptoms(draftCategory, draftSymptoms);
     const showVolunteerStep = contactDraft.wantsToVolunteer;
     const showDeviceBreadcrumb =
       wizardScreen === 'brand' ||
       wizardScreen === 'model' ||
       wizardScreen === 'domain' ||
-      wizardScreen === 'symptoms';
+      wizardScreen === 'symptoms' ||
+      wizardScreen === 'precision';
 
     return (
       <div className={`max-w-4xl mx-auto space-y-5 ${kioskForm ? 'kiosk-form-only' : ''}`}>
@@ -1441,7 +1536,7 @@ export default function ReparothonMatrix({
               {queuedDevices.length > 0 && wizardScreen !== 'cart' && (
                 <button
                   type="button"
-                  onClick={() => setWizardScreen('cart')}
+                  onClick={handleOpenCartFromBadge}
                   className="min-h-11 px-3.5 py-2 rounded-2xl bg-primary/15 border-2 border-primary text-primary font-display font-bold uppercase text-xs flex items-center gap-2 cursor-pointer hover:bg-primary/25 transition-colors"
                 >
                   <PackagePlus size={16} aria-hidden="true" />
@@ -1605,7 +1700,7 @@ export default function ReparothonMatrix({
                   {activeCatConfig.shortLabel}
                 </button>
 
-                {(wizardScreen === 'model' || wizardScreen === 'domain' || wizardScreen === 'symptoms') && (
+                {(wizardScreen === 'model' || wizardScreen === 'domain' || wizardScreen === 'symptoms' || wizardScreen === 'precision') && (
                   <>
                     <ChevronRight size={14} className="text-app-text-muted shrink-0" aria-hidden="true" />
                     <button
@@ -1618,7 +1713,7 @@ export default function ReparothonMatrix({
                   </>
                 )}
 
-                {(wizardScreen === 'domain' || wizardScreen === 'symptoms') && (
+                {(wizardScreen === 'domain' || wizardScreen === 'symptoms' || wizardScreen === 'precision') && (
                   <>
                     <ChevronRight size={14} className="text-app-text-muted shrink-0" aria-hidden="true" />
                     <button
@@ -1632,7 +1727,7 @@ export default function ReparothonMatrix({
                   </>
                 )}
 
-                {wizardScreen === 'symptoms' && (
+                {(wizardScreen === 'symptoms' || wizardScreen === 'precision') && (
                   <>
                     <ChevronRight size={14} className="text-app-text-muted shrink-0" aria-hidden="true" />
                     <button
@@ -1641,6 +1736,19 @@ export default function ReparothonMatrix({
                       className="min-h-9 px-2.5 py-1 rounded-lg bg-app-input border border-app-card-border font-bold text-primary hover:border-primary/60 cursor-pointer transition-colors"
                     >
                       {draftProblemDomain === 'materiel' ? 'Matériel' : 'Logiciel'}
+                    </button>
+                  </>
+                )}
+
+                {wizardScreen === 'precision' && draftSymptoms.length > 0 && (
+                  <>
+                    <ChevronRight size={14} className="text-app-text-muted shrink-0" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setWizardScreen('symptoms')}
+                      className="min-h-9 px-2.5 py-1 rounded-lg bg-app-input border border-app-card-border font-bold text-primary hover:border-primary/60 cursor-pointer transition-colors"
+                    >
+                      {draftSymptoms.length === 1 ? draftSymptoms[0] : `${draftSymptoms.length} symptômes`}
                     </button>
                   </>
                 )}
@@ -1858,7 +1966,7 @@ export default function ReparothonMatrix({
             <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
               <div>
                 <span className="text-micro font-black uppercase tracking-widest text-primary block mb-1">
-                  Question 1 sur 2 • Problème
+                  Question 1 sur 3 • Problème ({activeCatConfig.shortLabel})
                 </span>
                 <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
                   Problème Matériel ou Logiciel ?
@@ -1886,7 +1994,7 @@ export default function ReparothonMatrix({
                         Problème Matériel
                       </span>
                       <span className="text-xs sm:text-sm font-sans opacity-80 block mt-0.5">
-                        Batterie, écran, clavier, surchauffe, ports...
+                        {hardwareProblemList.slice(0, 3).map((p) => p.label.split(' / ')[0]).join(', ')}...
                       </span>
                     </div>
                   </div>
@@ -1923,7 +2031,7 @@ export default function ReparothonMatrix({
                         Problème Logiciel
                       </span>
                       <span className="text-xs sm:text-sm font-sans opacity-80 block mt-0.5">
-                        Lenteur, virus, installer Linux, démarrage, Wi-Fi...
+                        {softwareProblemList.slice(0, 3).map((p) => p.label.split(' / ')[0]).join(', ')}...
                       </span>
                     </div>
                   </div>
@@ -1955,17 +2063,17 @@ export default function ReparothonMatrix({
           )}
 
           {/* ================================================================== */}
-          {/* ÉCRAN 2B : 4 CARTES DE PROBLÈMES AVEC ICÔNES (MULTI-SÉLECTION)     */}
+          {/* ÉCRAN 2B : CARTES DE PROBLÈMES ADAPTÉES À LA CATÉGORIE             */}
           {/* ================================================================== */}
           {wizardScreen === 'symptoms' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <span className="text-micro font-black uppercase tracking-widest text-primary block mb-1">
-                    Question 2 sur 2 • Touchez 1 ou plusieurs cartes
+                    Question 2 sur 3 • {activeCatConfig.shortLabel} ({draftProblemDomain === 'materiel' ? 'Matériel' : 'Logiciel'})
                   </span>
-                  <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
-                    Quel est le problème ? ({draftProblemDomain === 'materiel' ? 'Matériel' : 'Logiciel'})
+                  <h3 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-app-text">
+                    Quel est le problème ?
                   </h3>
                 </div>
 
@@ -1994,12 +2102,12 @@ export default function ReparothonMatrix({
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
                 role="group"
                 aria-label="Symptômes de l'appareil"
               >
                 {activeProblemList.map((problem) => {
-                  const IconComp = problem.icon;
+                  const IconComp = TRIAGE_ICON_MAP[problem.iconKey];
                   const isSelected = draftSymptoms.includes(problem.id);
                   return (
                     <button
@@ -2007,37 +2115,37 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => toggleSymptom(problem.id)}
-                      className={`min-h-24 p-4 rounded-2xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 text-left ${
+                      className={`min-h-16 p-3 rounded-2xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 text-left ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
                       }`}
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                             isSelected ? 'bg-secondary/20 text-secondary' : 'bg-primary/10 text-primary'
                           }`}
                         >
-                          <IconComp size={28} />
+                          <IconComp size={22} />
                         </div>
                         <div className="min-w-0">
-                          <span className="text-sm sm:text-base font-display font-bold uppercase block leading-snug">
+                          <span className="text-xs sm:text-sm font-display font-bold uppercase block leading-snug">
                             {problem.label}
                           </span>
-                          <span className="text-xs font-sans opacity-80 block mt-0.5 leading-snug">
+                          <span className="text-micro sm:text-xs font-sans opacity-80 block mt-0.5 leading-snug truncate">
                             {problem.subtitle}
                           </span>
                         </div>
                       </div>
-                      {isSelected && <Check size={20} className="shrink-0" aria-hidden="true" />}
+                      {isSelected && <Check size={18} className="shrink-0" aria-hidden="true" />}
                     </button>
                   );
                 })}
               </div>
 
               {draftSymptoms.length > 0 && (
-                <div className="bg-app-input border border-app-card-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-app-input border border-app-card-border rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-micro uppercase font-black text-app-text-muted mr-1">
                       Sélection ({draftSymptoms.length}) :
@@ -2045,7 +2153,7 @@ export default function ReparothonMatrix({
                     {draftSymptoms.map((s) => (
                       <span
                         key={s}
-                        className="text-xs bg-primary/15 text-primary border border-primary/30 px-2.5 py-1 rounded-lg font-bold"
+                        className="text-xs bg-primary/15 text-primary border border-primary/30 px-2.5 py-0.5 rounded-lg font-bold"
                       >
                         {s}
                       </span>
@@ -2053,7 +2161,10 @@ export default function ReparothonMatrix({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDraftSymptoms([])}
+                    onClick={() => {
+                      setDraftSymptoms([]);
+                      setDraftSymptomDetails([]);
+                    }}
                     className="text-micro text-app-text-muted hover:text-danger font-bold uppercase px-2 py-1 cursor-pointer flex items-center gap-1"
                   >
                     <RotateCcw size={12} aria-hidden="true" />
@@ -2081,11 +2192,158 @@ export default function ReparothonMatrix({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-app-card-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="pt-2.5 border-t border-app-card-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => setWizardScreen('domain')}
-                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="min-h-11 px-4 py-2 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  <span>Retour</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleProceedToPrecision}
+                  className="min-h-12 px-8 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <span>Continuer</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================== */}
+          {/* ÉCRAN 2B-BIS : PRÉCISION DU SYMPTÔME + ÉTAT RAPIDE (FACULTATIF)    */}
+          {/* ================================================================== */}
+          {wizardScreen === 'precision' && (
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-4">
+              <div>
+                <span className="text-micro font-black uppercase tracking-widest text-primary block mb-1">
+                  Question 3 sur 3 • Précision rapide (facultatif)
+                </span>
+                <h3 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-app-text">
+                  Précisez le comportement observé
+                </h3>
+                <p className="text-xs text-app-text-muted mt-0.5">
+                  Aide le technicien à démarrer sur la bonne piste sans reposer ces questions.
+                </p>
+              </div>
+
+              {precisionGroups.length > 0 && (
+                <div className="space-y-3" role="group" aria-label="Précisions du symptôme">
+                  {precisionGroups.map((group) => (
+                    <div key={group.symptomId} className="space-y-1.5">
+                      <span className="text-micro font-black uppercase tracking-wider text-app-text-muted block">
+                        {group.symptomId}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {group.options.map((opt) => {
+                          const active = draftSymptomDetails.includes(opt);
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleSymptomDetail(opt)}
+                              className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                                active
+                                  ? 'bg-primary text-secondary border-primary font-black shadow-sm'
+                                  : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
+                              }`}
+                            >
+                              {active && <Check size={14} className="shrink-0" aria-hidden="true" />}
+                              <span>{opt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div
+                className="p-3.5 rounded-2xl bg-app-input border border-app-card-border space-y-2.5"
+                role="group"
+                aria-label="État rapide de l'appareil"
+              >
+                <span className="text-micro font-black uppercase tracking-wider text-app-text-muted block">
+                  État rapide de l'appareil (facultatif)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(['allume', 'ne_sallume_pas', 'intermittent'] as TriagePowerState[]).map((stateKey) => {
+                    const active = draftPowerState === stateKey;
+                    return (
+                      <button
+                        key={stateKey}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setDraftPowerState((prev) => (prev === stateKey ? undefined : stateKey))
+                        }
+                        className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                          active
+                            ? 'bg-primary text-secondary border-primary font-black'
+                            : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
+                        }`}
+                      >
+                        {active && <Check size={14} aria-hidden="true" />}
+                        <span>{TRIAGE_POWER_STATE_LABELS[stateKey]}</span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    aria-pressed={draftHasCharger}
+                    onClick={() => setDraftHasCharger((prev) => !prev)}
+                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                      draftHasCharger
+                        ? 'bg-primary text-secondary border-primary font-black'
+                        : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
+                    }`}
+                  >
+                    {draftHasCharger && <Check size={14} aria-hidden="true" />}
+                    <span>Chargeur présent</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={draftHasBackup}
+                    onClick={() => setDraftHasBackup((prev) => !prev)}
+                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                      draftHasBackup
+                        ? 'bg-success/20 text-success border-success font-black'
+                        : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
+                    }`}
+                  >
+                    {draftHasBackup && <Check size={14} aria-hidden="true" />}
+                    <span>Sauvegarde faite</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={draftLiquidOrDrop}
+                    onClick={() => setDraftLiquidOrDrop((prev) => !prev)}
+                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                      draftLiquidOrDrop
+                        ? 'bg-danger/15 text-danger border-danger font-black'
+                        : 'bg-app-card text-app-text border-app-card-border hover:border-danger/60'
+                    }`}
+                  >
+                    <AlertTriangle size={14} aria-hidden="true" />
+                    <span>Chute ou liquide</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-app-card-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWizardScreen('symptoms')}
+                  className="min-h-11 px-4 py-2 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -2094,7 +2352,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={handleProceedToCart}
-                  className="min-h-14 px-8 py-3.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                  className="min-h-12 px-8 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
                 >
                   <span>Continuer</span>
                   <ArrowRight size={18} aria-hidden="true" />
@@ -2116,7 +2374,7 @@ export default function ReparothonMatrix({
                   Avez-vous un autre appareil à inscrire ?
                 </h3>
                 <p className="text-xs text-app-text-muted font-sans mt-1">
-                  Chaque appareil créera automatiquement un ticket indépendant pour les techniciens.
+                  Afin de permettre à tous une réparation, 1 appareil par personne — un 2e appareil peut être diagnostiqué seulement si l&apos;achalandage le permet.
                 </p>
               </div>
 
@@ -2124,9 +2382,18 @@ export default function ReparothonMatrix({
                 {queuedDevices.map((dev, index) => {
                   const devName = formatDeviceName(dev.category, dev.brand, dev.model, dev.customModelNote);
                   const catInfo = DEVICE_CATEGORIES.find((c) => c.id === dev.category) || DEVICE_CATEGORIES[0];
-                  const diagSummary =
-                    [...dev.symptoms, dev.customDiagnosisNote].filter(Boolean).join(' • ') ||
-                    'Diagnostic général demandé';
+                  const diagSummary = formatInitialDiagnosisFromTriage(
+                    {
+                      domain: dev.problemDomain,
+                      symptomIds: dev.symptoms,
+                      symptomDetails: dev.symptomDetails || [],
+                      powerState: dev.powerState,
+                      hasCharger: dev.hasCharger,
+                      hasBackup: dev.hasBackup,
+                      liquidOrDrop: dev.liquidOrDrop
+                    },
+                    dev.customDiagnosisNote
+                  );
 
                   return (
                     <div
@@ -2418,6 +2685,7 @@ export default function ReparothonMatrix({
             }
             setLastRegistrationReceipt(null);
             setWizardScreen('category');
+            onTabChange?.('accueil');
             showToast(`Coordonnées de ${t.visitorName} pré-remplies pour un nouvel appareil.`, 'info');
           }}
         />
@@ -2585,8 +2853,8 @@ export default function ReparothonMatrix({
               { id: 'assigne', label: 'Assigné' },
               { id: 'en_cours', label: 'En cours' },
               { id: 'repare', label: 'Réparé' },
-              { id: 'semi_repare', label: 'Semi-réparé' },
-              { id: 'non_reparable', label: 'Non réparable' }
+              { id: 'semi_repare', label: 'Réparable' },
+              { id: 'non_reparable', label: 'Irréparable' }
             ].map((f) => (
               <button
                 key={f.id}
@@ -2640,10 +2908,12 @@ export default function ReparothonMatrix({
                                   ? 'bg-warning/15 text-warning border border-warning/30'
                                   : t.status === 'repare'
                                     ? 'bg-primary/20 text-primary border border-primary/30'
-                                    : 'bg-danger/15 text-danger border border-danger/30'
+                                    : t.status === 'semi_repare'
+                                      ? 'bg-info/15 text-info border border-info/30'
+                                      : 'bg-danger/15 text-danger border border-danger/30'
                             }`}
                           >
-                            {t.status.replace('_', ' ')}
+                            {TICKET_STATUS_LABELS[t.status]}
                           </span>
 
                           {batchTotal && batchTotal > 1 ? (
@@ -2750,7 +3020,7 @@ export default function ReparothonMatrix({
                               }}
                               className="min-h-10 px-3.5 py-1.5 rounded-xl bg-success/15 text-success border border-success/30 text-micro font-bold font-display uppercase hover:bg-success/25 active:scale-95 transition-colors cursor-pointer"
                             >
-                              Partiel
+                              Réparable
                             </button>
                             <button
                               type="button"
@@ -2765,7 +3035,7 @@ export default function ReparothonMatrix({
                               }}
                               className="min-h-10 px-3.5 py-1.5 rounded-xl bg-danger/15 text-danger border border-danger/30 text-micro font-bold font-display uppercase hover:bg-danger/25 active:scale-95 transition-colors cursor-pointer"
                             >
-                              Échec
+                              Irréparable
                             </button>
                           </div>
                         )}
@@ -2924,8 +3194,8 @@ export default function ReparothonMatrix({
           pendingResolution?.status === 'repare'
             ? 'Confirmer la réparation'
             : pendingResolution?.status === 'semi_repare'
-              ? 'Réparation partielle'
-              : 'Signaler un échec de réparation'
+              ? 'Appareil réparable (pièce à commander)'
+              : 'Appareil irréparable'
         }
         icon={pendingResolution?.status === 'non_reparable' ? AlertTriangle : CheckCircle}
         footer={
@@ -2958,11 +3228,16 @@ export default function ReparothonMatrix({
                 className="text-micro font-bold uppercase tracking-wider text-app-text-muted block"
               >
                 {pendingResolution.status === 'non_reparable'
-                  ? 'Pourquoi cet appareil est-il non-réparable ?'
+                  ? 'Pourquoi cet appareil est-il irréparable ?'
                   : pendingResolution.status === 'semi_repare'
-                    ? 'Remarques de réparation partielle (optionnel)'
+                    ? 'Pièce requise ou remarques (optionnel)'
                     : 'Remarques de réparation (optionnel)'}
               </label>
+              {pendingResolution.status === 'non_reparable' && (
+                <p className="text-xs text-app-text-muted">
+                  Rappeler au participant de repartir avec son appareil (points de dépôt : recyclermeselectroniques.ca).
+                </p>
+              )}
               <textarea
                 id="resolution-remarks-input"
                 value={resolutionRemarks}

@@ -18,41 +18,22 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
-import org.junit.AfterClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Test instrumenté (émulateur Android 10 sans services Google, voir .github/workflows/android-emulateur.yml) :
+ * Test instrumenté (émulateur Android 10 et 15 sans services Google, voir .github/workflows/android-emulateur.yml) :
  * l'application démarre, la page web se charge depuis l'APK, les plugins maison répondent et le stockage
  * SQLite garde ce qu'on lui confie.
  */
 @RunWith(AndroidJUnit4.class)
 public class MainActivityTest {
 
-    private static ActivityScenario<MainActivity> scenario;
-
-    /** Lance MainActivity une seule fois pour tous les tests WebView afin d'éviter de recréer Chromium sur Android 10. */
-    private static synchronized ActivityScenario<MainActivity> obtenirScenario() {
-        if (scenario == null) {
-            scenario = ActivityScenario.launch(MainActivity.class);
-        }
-        return scenario;
-    }
-
-    @AfterClass
-    public static synchronized void fermerActivite() {
-        if (scenario != null) {
-            scenario.close();
-            scenario = null;
-        }
-    }
-
     /** Évalue du JavaScript dans la WebView de Capacitor et renvoie le résultat (texte JSON). */
-    private String evaluer(String script) throws InterruptedException {
+    private String evaluer(ActivityScenario<MainActivity> scenario, String script) throws InterruptedException {
         CountDownLatch fini = new CountDownLatch(1);
         AtomicReference<String> resultat = new AtomicReference<>();
-        obtenirScenario().onActivity(activite -> {
+        scenario.onActivity(activite -> {
             WebView vue = activite.getBridge().getWebView();
             vue.evaluateJavascript(script, valeur -> {
                 resultat.set(valeur);
@@ -64,11 +45,11 @@ public class MainActivityTest {
     }
 
     /** Attend que le script renvoie true (la page met quelques secondes à charger sur l'émulateur). */
-    private void attendre(String condition, long delaiMs) throws InterruptedException {
+    private void attendre(ActivityScenario<MainActivity> scenario, String condition, long delaiMs) throws InterruptedException {
         long fin = System.currentTimeMillis() + delaiMs;
         String dernier = null;
         while (System.currentTimeMillis() < fin) {
-            dernier = evaluer("(function(){try{return Boolean(" + condition + ")}catch(e){return false}})()");
+            dernier = evaluer(scenario, "(function(){try{return Boolean(" + condition + ")}catch(e){return false}})()");
             if ("true".equals(dernier)) return;
             Thread.sleep(500);
         }
@@ -76,37 +57,33 @@ public class MainActivityTest {
     }
 
     @Test
-    public void laPageSeChargeDepuisLApk() throws Exception {
-        attendre("document.readyState === 'complete' && document.querySelector('#root') && document.querySelector('#root').childElementCount > 0", 60000);
-        // Aucune adresse internet : la page vient des fichiers de l'APK (https://localhost de Capacitor).
-        assertEquals("\"localhost\"", evaluer("location.hostname"));
+    public void laPageLesPluginsEtLeStockageWebViewFonctionnent() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            // 1. La page se charge depuis l'APK et détecte un WebView trop ancien (< Chrome 111)
+            attendre(scenario, "document.readyState === 'complete' && document.querySelector('#root') && document.querySelector('#root').childElementCount > 0", 60000);
+            assertEquals("\"localhost\"", evaluer(scenario, "location.hostname"));
 
-        // L'interface demande Chrome 111+ (Tailwind 4). Avec un WebView plus ancien (image Android 10 jamais mise
-        // à jour), index.html doit afficher quoi faire au lieu d'une page blanche ; sinon, l'appli elle-même.
-        String agent = evaluer("navigator.userAgent");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(agent);
-        assertTrue("Version du WebView introuvable : " + agent, m.find());
-        int version = Integer.parseInt(m.group(1));
-        String message = evaluer("Boolean(document.getElementById('navigateur-trop-ancien'))");
-        if (version >= 111) {
-            assertEquals("WebView " + version + " : l'appli devait s'afficher", "false", message);
-            attendre("document.body.innerText.length > 20", 10000);
-        } else {
-            assertEquals("WebView " + version + " : le message de mise à jour devait s'afficher", "true", message);
+            String agent = evaluer(scenario, "navigator.userAgent");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(agent);
+            assertTrue("Version du WebView introuvable : " + agent, m.find());
+            int version = Integer.parseInt(m.group(1));
+            String message = evaluer(scenario, "Boolean(document.getElementById('navigateur-trop-ancien'))");
+            if (version >= 111) {
+                assertEquals("WebView " + version + " : l'appli devait s'afficher", "false", message);
+                attendre(scenario, "document.body.innerText.length > 20", 10000);
+            } else {
+                assertEquals("WebView " + version + " : le message de mise à jour devait s'afficher", "true", message);
+            }
+
+            // 2. Les plugins maison Capacitor sont disponibles sans services Google
+            attendre(scenario, "window.Capacitor && window.Capacitor.isNativePlatform()", 60000);
+            assertEquals("true", evaluer(scenario, "window.Capacitor.isPluginAvailable('InsertechNatif')"));
+            assertEquals("true", evaluer(scenario, "window.Capacitor.isPluginAvailable('ServeurLocal')"));
+            assertEquals("\"android\"", evaluer(scenario, "window.Capacitor.getPlatform()"));
+
+            // 3. Le pont SQLite natif est exposé à la WebView
+            attendre(scenario, "typeof window.InsertechStockage === 'object' && window.InsertechStockage !== null", 60000);
         }
-    }
-
-    @Test
-    public void lesPluginsMaisonSontDisponibles() throws Exception {
-        attendre("window.Capacitor && window.Capacitor.isNativePlatform()", 60000);
-        assertEquals("true", evaluer("window.Capacitor.isPluginAvailable('InsertechNatif')"));
-        assertEquals("true", evaluer("window.Capacitor.isPluginAvailable('ServeurLocal')"));
-        assertEquals("\"android\"", evaluer("window.Capacitor.getPlatform()"));
-    }
-
-    @Test
-    public void lePontDeStockageEstExpose() throws Exception {
-        attendre("typeof window.InsertechStockage === 'object' && window.InsertechStockage !== null", 60000);
     }
 
     @Test

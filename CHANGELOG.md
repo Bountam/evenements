@@ -4,6 +4,29 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.2] — 2026-11-29
+
+### Ajouté
+- **Pré-triage adapté par catégorie d'appareil & écran « Précision rapide » (`src/utils/triageCatalog.ts`, `src/components/matrices/ReparothonMatrix.tsx`, `src/types.ts`) :**
+  - Cartes de symptômes filtrées par type d'appareil (`Portable`, `Ordinateur Tour`, `Cellulaire`, `Tablette`, `Autre`), sans cartes fourre-tout.
+  - Nouvel écran compact **`Précision rapide (facultatif)`** (`Question 3 sur 3`) combinant des précisions ciblées selon le symptôme choisi et 4 indicateurs rapides (`S'allume` / `Ne s'allume pas` / `Parfois`, `Chargeur présent`, `Sauvegarde faite`, `Chute ou liquide`), sauvegardés dans `extraData.triage`.
+- **16 pistes de diagnostic filtrées & checklists guidées (`src/utils/repairLexicon.ts`) :**
+  - Filtrage strict par `categories` sur les arbres et points de contrôle complémentaires (zéro question ventilateur/HDMI/RAM sur mobile, zéro batterie/charnière sur PC Tour, séparation nette `Écran / Affichage` vs `Clavier / Pavé / Charnière`).
+  - Saut automatique via `resolveInitialNodeForTree` lorsque l'accueil a déjà tranché une question, et mode **checklist guidée** cochable pour `Installer Linux / Réinstaller OS`, `Nettoyage logiciel & lenteur` et `Compte / Courriel / Données`.
+- **Compteur de file en direct pour le réparateur (`src/components/matrices/reparothon/ReparateurCockpit.tsx`) :**
+  - Pastille permanente en lecture seule en haut de la fiche en cours (**`X personne(s) en file • attente max Y min`**) et en-tête de file par personnes distinctes.
+
+### Amélioré
+- **Interface du technicien réparateur simplifiée (`src/components/matrices/reparothon/ReparateurCockpit.tsx`, `src/components/matrices/reparothon/DiagnosticDecisionTree.tsx`) :**
+  - Zone centrale unique sur toutes les tailles d'écran avec **`Guides`** affiché par défaut et **`Diagnostic pas à pas`** optionnel (1 seule piste active affichée + bouton discret **`Autre piste`**), barre compacte des 4 actions, et bouton de clôture unique **`Terminer la réparation`** (raccourci `Valider rapidement` à l'étape 1 du rapport).
+- **Alignement sur le Guide logistique d'un Réparothon :**
+  - Statuts lisibles Restarters.net (`Réparé`, `Réparable`, `Irréparable`) avec calcul d'impact restreint aux appareils `Réparé`, poids par défaut corrigés (`2.0 kg` Portable, `8.0 kg` Tour), file FIFO stricte avec remise en fin de file automatique du 2e appareil, seuils chrono 30–45 min, Écran Public anonymisé Loi 25 et libellés d'onboarding/consentement mis à jour.
+
+### Tests
+- Ajout de `tests/triage-arbres-diagnostic.spec.ts` et mise à jour de la suite Playwright (68/68 tests réussis, dont `tests/zero-defilement.spec.ts`).
+
+---
+
 ## [1.9.1] — 2026-11-29
 
 ### Ajouté
@@ -15,6 +38,10 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
   - Écran animé plein écran sur tablette affichant la progression `0 % -> 100 %`, les 4 étapes FALC et le guidage pour la confirmation / autorisation Android.
 - **Bouton `Remettre en file` pour les réparateurs (`src/components/matrices/reparothon/ReparateurCockpit.tsx`) :**
   - Permet à un technicien qui a pris le mauvais billet de le replacer dans la file d'attente (avec dialogue de confirmation, conservation du `createdAt` initial, réinitialisation des champs d'assignation/chrono/aide et libération du poste).
+- **Préservation et export complet des participants multi-appareils (`src/components/matrices/ReparothonMatrix.tsx`, `src/network.ts`, `src/utils/impactReport.ts`) :**
+  - Sauvegarde automatique d'un 2e/3e appareil en cours de saisie lors du passage au panier par le badge `Fiche : N appareil(s)` sans perdre d'appareil ni créer d'appareil fantôme, et bascule directe sur l'accueil depuis `+ Ajouter un appareil à ce visiteur`.
+  - Synchronisation réseau `DB_BATCH_WRITE` alignée sur `writeAllowed` (avec conservation des lots en attente de purge et envoi des guides pertinents) afin qu'aucun appareil d'un lot ne soit écarté avant `SELECT_EVENT`.
+  - Colonne `Lot / Appareil` (`1/2`, `2/2`, `1/1`), tri chronologique regroupant les appareils d'un même participant, et déduplication des compteurs bénévolat/infolettre par personne unique dans le Sommaire d'Impact.
 
 ### Corrigé
 - **Défilement continu en mode paysage sur tablette (`src/components/shared/ScrollZone.tsx`, `src/index.css`, `src/components/DashboardShell.tsx`, `src/components/matrices/reparothon/AccueilQueueView.tsx`, `src/components/matrices/ReparothonMatrix.tsx`) :**

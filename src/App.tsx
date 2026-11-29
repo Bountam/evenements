@@ -1259,9 +1259,9 @@ export default function App() {
           else os = 'autre';
 
           const rawStat = (status || '').toLowerCase();
-          if (rawStat.includes('repare') || rawStat.includes('réparé') || rawStat.includes('succes') || rawStat.includes('succès')) status = 'repare';
-          else if (rawStat.includes('partiel') || rawStat.includes('semi')) status = 'semi_repare';
-          else if (rawStat.includes('non') || rawStat.includes('echec') || rawStat.includes('échec') || rawStat.includes('impossible')) status = 'non_reparable';
+          if (rawStat.includes('irrépar') || rawStat.includes('irrepar') || rawStat.includes('non_reparable') || rawStat.includes('non répar') || rawStat.includes('echec') || rawStat.includes('échec') || rawStat.includes('impossible')) status = 'non_reparable';
+          else if (rawStat.includes('réparable') || rawStat.includes('reparable') || rawStat.includes('partiel') || rawStat.includes('semi')) status = 'semi_repare';
+          else if (rawStat.includes('repare') || rawStat.includes('réparé') || rawStat.includes('succes') || rawStat.includes('succès')) status = 'repare';
           else if (rawStat.includes('abandon') || rawStat.includes('parti')) status = 'abandonne';
           else if (rawStat.includes('cours') || rawStat.includes('progress')) status = 'en_cours';
           else if (rawStat.includes('assign')) status = 'assigne';
@@ -1744,6 +1744,7 @@ export default function App() {
               activeTab={currentTab as any}
               workRole={effectiveWorkRole}
               preselectedTechId={mobileTechId}
+              onTabChange={setCurrentTab}
             />
           )}
           {activeEvent.type === 'kiosque_concours' && (

@@ -175,3 +175,80 @@ test('PC hôte : « Mettre à jour les tablettes » envoie l\'APK par le réseau
   }
   expect(sorties).toEqual([]);
 });
+
+test('PC hôte : un lot multi-appareils (DB_BATCH_WRITE) est entièrement persisté', async ({ page }) => {
+  test.setTimeout(60_000);
+  let tablette: FakeTablette | null = null;
+  const { code, cle, sorties } = await preparerPc(page, () => (tablette ? [tablette] : []));
+  tablette = new FakeTablette(code, cle, 'Tablette accueil multi');
+  await tablette.demarrer();
+  try {
+    await expect(page.getByText('Connectée', { exact: true })).toBeVisible({ timeout: 15_000 });
+    const eventId = await page.evaluate(() => localStorage.getItem('insertech_active_event_id') as string);
+
+    tablette.envoyer({
+      type: 'DB_BATCH_WRITE',
+      table: 'tickets',
+      opId: 'op-batch-2',
+      items: [
+        {
+          id: 'tkt-lot-1',
+          eventId,
+          visitorName: 'Claire Moreau',
+          objectName: 'Lenovo ThinkPad',
+          objectCategory: 'laptop',
+          operatingSystem: 'windows',
+          initialDiagnosis: 'Batterie',
+          status: 'en_attente',
+          assignedTechId: null,
+          assignedTechName: null,
+          resultRemarks: '',
+          weightKg: 2.0,
+          createdAt: 1001,
+          updatedAt: 1001,
+          extraData: { batchId: 'lot-1', deviceIndex: 1, deviceTotal: 2 }
+        },
+        {
+          id: 'tkt-lot-2',
+          eventId,
+          visitorName: 'Claire Moreau',
+          objectName: 'Apple iPad Air',
+          objectCategory: 'tablette',
+          operatingSystem: 'aucun',
+          initialDiagnosis: 'Écran',
+          status: 'en_attente',
+          assignedTechId: null,
+          assignedTechName: null,
+          resultRemarks: '',
+          weightKg: 0.5,
+          createdAt: 1002,
+          updatedAt: 1002,
+          extraData: { batchId: 'lot-1', deviceIndex: 2, deviceTotal: 2 }
+        }
+      ]
+    });
+    await tablette.attendre((m) => m.type === 'ACK' && m.opId === 'op-batch-2');
+
+    const storedIds = await page.evaluate(
+      (evtId) =>
+        new Promise<string[]>((resolve) => {
+          const req = indexedDB.open('insertech_events_db');
+          req.onsuccess = () => {
+            const get = req.result.transaction('tickets', 'readonly').objectStore('tickets').getAll();
+            get.onsuccess = () =>
+              resolve(
+                (get.result as any[])
+                  .filter((t) => t.eventId === evtId && t.visitorName === 'Claire Moreau')
+                  .map((t) => t.id)
+                  .sort()
+              );
+          };
+        }),
+      eventId
+    );
+    expect(storedIds).toEqual(['tkt-lot-1', 'tkt-lot-2']);
+  } finally {
+    await tablette.arreter();
+  }
+  expect(sorties).toEqual([]);
+});

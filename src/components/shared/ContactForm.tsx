@@ -465,7 +465,7 @@ export default function ContactForm({
                 <span>
                   {mode === 'contest'
                     ? "J'accepte qu'on utilise mes coordonnées pour me joindre au sujet de ce concours."
-                    : "J'accepte qu'on utilise mes coordonnées pour me joindre au sujet de cette activité."}
+                    : "J'accepte l'utilisation de mes coordonnées pour cette activité (Loi 25 — retrait possible en tout temps). Je reste présent(e) et responsable de mon appareil, sans garantie de résultat."}
                   {activityRequired && ' *'}
                 </span>
               </label>

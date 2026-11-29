@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Megaphone, PackagePlus, Search, Clock } from 'lucide-react';
 import type { EventSettings, RepairTicket, Technician } from '../../../types';
 import { networkManager } from '../../../network';
+import { TICKET_STATUS_LABELS } from '../../../utils/repairLexicon';
 import { showToast } from '../../shared/Toast';
 import ScrollZone from '../../shared/ScrollZone';
 
@@ -27,7 +28,7 @@ export default function AccueilQueueView({
   const activeCount = tickets.filter((t) => t.status === 'assigne' || t.status === 'en_cours').length;
   const doneCount = tickets.filter((t) => ['repare', 'semi_repare', 'non_reparable', 'abandonne'].includes(t.status)).length;
   const freeTechsCount = Math.max(1, technicians.filter((t) => t.status === 'libre').length);
-  const estimatedWaitMin = waitingCount === 0 ? 0 : Math.max(5, Math.round((waitingCount / freeTechsCount) * 15));
+  const estimatedWaitMin = waitingCount === 0 ? 0 : Math.max(5, Math.round((waitingCount / freeTechsCount) * 30));
 
   const filtered = tickets.filter((t) => {
     const q = search.trim().toLowerCase();
@@ -154,7 +155,7 @@ export default function AccueilQueueView({
                       ? `En attente depuis ${waitMin} min`
                       : t.assignedTechName
                         ? `${tableNum ? `Table ${tableNum} • ` : ''}${t.assignedTechName}`
-                        : `Statut : ${t.status.replace('_', ' ')}`}
+                        : `Statut : ${TICKET_STATUS_LABELS[t.status]}`}
                   </p>
                 </div>
 

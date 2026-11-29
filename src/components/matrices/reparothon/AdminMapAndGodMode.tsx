@@ -144,7 +144,7 @@ export default function AdminMapAndGodMode({
                         {activeForTech.map((t) => {
                           const startAt = t.extraData?.serviceStartedAt || t.updatedAt;
                           const elapsedMin = Math.max(0, Math.floor((now - startAt) / 60000));
-                          const tone = elapsedMin > 45 ? 'late' : elapsedMin >= 25 ? 'warn' : 'ok';
+                          const tone = elapsedMin > 45 ? 'late' : elapsedMin >= 30 ? 'warn' : 'ok';
                           return (
                             <div key={t.id} className="p-2.5 rounded-xl bg-app-card border border-app-card-border space-y-1.5">
                               <div className="flex items-center justify-between gap-2">

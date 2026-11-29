@@ -13,14 +13,16 @@ import {
   Timer,
   Zap,
   Stethoscope,
-  Undo2
+  Undo2,
+  Users
 } from 'lucide-react';
-import type { EventSettings, FollowUpType, RepairTicket, Technician, TicketStatus } from '../../../types';
+import type { EventSettings, FollowUpType, RepairTicket, Technician, TicketStatus, TriageDetails } from '../../../types';
 import { networkManager } from '../../../network';
 import {
   FOLLOW_UP_LABELS,
   REPAIR_ACTIONS_CATALOG,
   REPLACEMENT_PARTS_OPTIONS,
+  bumpRemainingParticipantTicketsToEnd,
   getLexiconEntriesForSymptoms
 } from '../../../utils/repairLexicon';
 import { confirmDialog } from '../../shared/ConfirmDialog';
@@ -63,8 +65,8 @@ export default function ReparateurCockpit({
   const [showLexicon, setShowLexicon] = useState(false);
   const [showReportWizard, setShowReportWizard] = useState(false);
   const [guideFocusKeyword, setGuideFocusKeyword] = useState<string | null>(null);
-  // Cellulaire et tablette portrait : diagnostic et guides en onglets ; écran large : côte à côte
-  const [ticketPane, setTicketPane] = useState<'ticket-diagnostic' | 'ticket-guides'>('ticket-diagnostic');
+  // Vue allégée par défaut sur Guides, avec Diagnostic pas à pas optionnel
+  const [ticketPane, setTicketPane] = useState<'ticket-guides' | 'ticket-diagnostic'>('ticket-guides');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Création rapide de profil si besoin
@@ -102,6 +104,7 @@ export default function ReparateurCockpit({
     setShowReportWizard(false);
     setReportSubStep(1);
     setGuideFocusKeyword(null);
+    setTicketPane('ticket-guides');
   }, [activeTicket?.id]);
 
   const isCompatible = (t: RepairTicket, tech: Technician) => {
@@ -110,19 +113,46 @@ export default function ReparateurCockpit({
     return Boolean(tech.softwareSpecialties?.some((s) => diag.includes(s.toLowerCase())));
   };
 
+  const isSecondaryBlocked = (t: RepairTicket) => {
+    const idx = Number(t.extraData?.deviceIndex ?? 1);
+    if (idx <= 1) return false;
+    const batch = typeof t.extraData?.batchId === 'string' ? t.extraData.batchId : '';
+    const vName = t.visitorName.trim().toLowerCase();
+    return tickets.some((other) => {
+      if (other.id === t.id) return false;
+      if (!['en_attente', 'assigne', 'en_cours'].includes(other.status)) return false;
+      const otherIdx = Number(other.extraData?.deviceIndex ?? 1);
+      if (otherIdx >= idx) return false;
+      const oBatch = typeof other.extraData?.batchId === 'string' ? other.extraData.batchId : '';
+      if (batch && oBatch) return oBatch === batch;
+      return vName !== '' && other.visitorName.trim().toLowerCase() === vName;
+    });
+  };
+
+  // Premier arrivé, premier servi (après priorité Admin) ; un 2e appareil passe après la 1re réparation
   const waitingTickets = tickets
     .filter((t) => t.status === 'en_attente')
     .sort((a, b) => {
       const pA = a.extraData?.priority ? 1 : 0;
       const pB = b.extraData?.priority ? 1 : 0;
       if (pA !== pB) return pB - pA;
-      if (activeTech) {
-        const cA = isCompatible(a, activeTech) ? 1 : 0;
-        const cB = isCompatible(b, activeTech) ? 1 : 0;
-        if (cA !== cB) return cB - cA;
-      }
-      return a.createdAt - b.createdAt;
+      const secA = isSecondaryBlocked(a) ? 1 : 0;
+      const secB = isSecondaryBlocked(b) ? 1 : 0;
+      if (secA !== secB) return secA - secB;
+      return (a.extraData?.queueOrderAt ?? a.createdAt) - (b.extraData?.queueOrderAt ?? b.createdAt);
     });
+
+  const waitingPeopleCount = new Set(
+    waitingTickets.map((t) =>
+      typeof t.extraData?.batchId === 'string' && t.extraData.batchId.trim()
+        ? t.extraData.batchId.trim()
+        : t.visitorName.trim().toLowerCase() || t.id
+    )
+  ).size;
+  const maxWaitMinutes =
+    waitingTickets.length > 0
+      ? Math.max(...waitingTickets.map((t) => Math.max(0, Math.round((nowMs - t.createdAt) / 60000))))
+      : 0;
 
   const handleQuickCreateTech = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,13 +324,19 @@ export default function ReparateurCockpit({
       }
     };
     await networkManager.writeToDatabase('tickets', 'put', updated);
+    await bumpRemainingParticipantTicketsToEnd(
+      tickets,
+      updated,
+      networkManager.writeToDatabase.bind(networkManager),
+      now
+    );
     const remaining = myActiveTickets.filter((t) => t.id !== activeTicket.id);
     await networkManager.writeToDatabase('technicians', 'put', {
       ...activeTech,
       status: remaining.length > 0 ? 'occupe' : 'libre',
       currentTicketId: remaining[0]?.id ?? null
     });
-    if (statusToSave === 'repare' || statusToSave === 'semi_repare') {
+    if (statusToSave === 'repare') {
       onCelebrate({
         visitorName: activeTicket.visitorName,
         objectName: activeTicket.objectName,
@@ -411,7 +447,6 @@ export default function ReparateurCockpit({
             <span className="text-sm font-display font-bold uppercase text-app-text">
               {activeTech.name} {activeTech.tableNumber ? `• Table ${activeTech.tableNumber}` : ''}
             </span>
-            <p className="text-xs text-app-text-muted max-sm:hidden court:hidden">Choisissez votre prochain appareil en fonction de vos compétences.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -444,9 +479,20 @@ export default function ReparateurCockpit({
         </div>
 
         <div className="flex-1 min-h-0 bg-app-card border border-app-card-border p-3 sm:p-5 court:p-2 rounded-3xl shadow-lg flex flex-col gap-3 court:gap-2">
-          <h3 className="shrink-0 text-base font-display font-bold uppercase text-app-text">
-            File d'attente ({waitingTickets.length})
-          </h3>
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-display font-bold uppercase text-app-text flex items-center gap-2">
+              <Users size={16} className="text-primary shrink-0" aria-hidden="true" />
+              <span>
+                File d&apos;attente : {waitingPeopleCount} {waitingPeopleCount > 1 ? 'personnes' : 'personne'}
+                {waitingTickets.length !== waitingPeopleCount ? ` (${waitingTickets.length} appareils)` : ''}
+              </span>
+            </h3>
+            {waitingPeopleCount > 0 && (
+              <span className="text-micro px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border font-mono font-bold text-app-text-muted">
+                Attente max : {maxWaitMinutes} min
+              </span>
+            )}
+          </div>
           {waitingTickets.length === 0 ? (
             <p className="text-sm text-app-text-muted py-8 text-center">Aucun appareil en attente pour le moment.</p>
           ) : (
@@ -509,8 +555,8 @@ export default function ReparateurCockpit({
   const elapsedMinutes = Math.max(0, Math.round((nowMs - serviceStartMs) / 60000));
 
   return (
-    // Cellulaire en paysage : fiche, onglets et clôture à gauche ; diagnostic ou guides à droite
-    <div className="w-full h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] court:grid-rows-[auto_auto_minmax(0,1fr)] court:gap-2">
+    // Cellulaire en paysage : fiche, onglets et clôture à gauche ; zone centrale unique (Guides par défaut ou Diagnostic)
+    <div className="w-full max-w-4xl mx-auto h-full min-h-0 flex flex-col gap-2.5 court:max-w-none court:grid court:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] court:grid-rows-[auto_auto_minmax(0,1fr)] court:gap-2">
       {/* Multi-appareils assignés par God Mode */}
       {myActiveTickets.length > 1 && (
         <ScrollZone horizontal aria-label="Mes appareils" className="shrink-0 flex gap-2 court:col-start-1">
@@ -546,13 +592,30 @@ export default function ReparateurCockpit({
                 className={`text-micro px-2 py-0.5 rounded-full font-mono font-bold inline-flex items-center gap-1 border ${
                   elapsedMinutes > 45
                     ? 'bg-danger/15 border-danger/40 text-danger'
-                    : elapsedMinutes >= 25
+                    : elapsedMinutes >= 30
                       ? 'bg-warning/15 border-warning/40 text-warning'
                       : 'bg-success/15 border-success/40 text-success'
                 }`}
               >
                 <Timer size={11} aria-hidden="true" />
                 <span>{elapsedMinutes} min</span>
+              </span>
+              <span
+                data-testid="pastille-file-attente"
+                className={`text-micro px-2 py-0.5 rounded-full font-mono font-bold inline-flex items-center gap-1 border ${
+                  waitingPeopleCount >= 6 || maxWaitMinutes >= 45
+                    ? 'bg-danger/15 border-danger/40 text-danger'
+                    : waitingPeopleCount >= 3 || maxWaitMinutes >= 30
+                      ? 'bg-warning/15 border-warning/40 text-warning'
+                      : 'bg-app-input border-app-card-border text-app-text-muted'
+                }`}
+              >
+                <Users size={11} aria-hidden="true" />
+                <span>
+                  {waitingPeopleCount === 0
+                    ? '0 en file'
+                    : `${waitingPeopleCount} ${waitingPeopleCount > 1 ? 'personnes' : 'personne'} en file • attente max ${maxWaitMinutes} min`}
+                </span>
               </span>
             </div>
             <h3 className="text-lg sm:text-xl court:text-base font-display font-black uppercase text-app-text">
@@ -568,29 +631,32 @@ export default function ReparateurCockpit({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={handleCallTable}
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-primary/15 border border-primary text-primary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+              aria-label={`Appeler Table ${activeTech.tableNumber || '?'}`}
+              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-primary/15 border border-primary text-primary font-display font-black uppercase text-micro cursor-pointer inline-flex items-center gap-1"
             >
-              <Megaphone size={15} aria-hidden="true" />
+              <Megaphone size={14} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Appeler Table {activeTech.tableNumber || '?'}</span>
             </button>
             <button
               type="button"
               onClick={handleRequestHelp}
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-warning/15 border border-warning/40 text-warning font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+              aria-label="Assistant"
+              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-warning/15 border border-warning/40 text-warning font-display font-bold uppercase text-micro cursor-pointer inline-flex items-center gap-1"
             >
-              <HandHeart size={15} aria-hidden="true" />
+              <HandHeart size={14} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Assistant</span>
             </button>
             <button
               type="button"
               onClick={() => setShowLexicon(true)}
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+              aria-label="Lexique"
+              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-micro cursor-pointer inline-flex items-center gap-1"
             >
-              <BookOpen size={15} aria-hidden="true" />
+              <BookOpen size={14} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Lexique</span>
             </button>
             <button
@@ -599,9 +665,9 @@ export default function ReparateurCockpit({
               data-testid="btn-remettre-en-file"
               aria-label="Remettre en file"
               title="Erreur d'assignation : remettre cet appareil en file d'attente"
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-danger/10 border border-danger/40 text-danger font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-danger/10 border border-danger/40 text-danger font-display font-bold uppercase text-micro cursor-pointer inline-flex items-center gap-1"
             >
-              <Undo2 size={15} aria-hidden="true" />
+              <Undo2 size={14} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Remettre en file</span>
             </button>
           </div>
@@ -612,65 +678,123 @@ export default function ReparateurCockpit({
           <p className="text-sm font-semibold text-app-text mt-0.5 line-clamp-2" title={activeTicket.initialDiagnosis || undefined}>
             {activeTicket.initialDiagnosis || 'Aucun symptôme précisé.'}
           </p>
+          {(() => {
+            const triage = activeTicket.extraData?.triage as TriageDetails | undefined;
+            if (!triage) return null;
+            const needsBackupWarning =
+              !triage.hasBackup &&
+              (triage.domain === 'logiciel' ||
+                triage.symptomIds?.some((s) => /linux|demarrage|compte|stockage|lent/i.test(s)));
+            const hasBadges =
+              Boolean(triage.liquidOrDrop) ||
+              Boolean(triage.powerState) ||
+              Boolean(triage.hasCharger) ||
+              Boolean(triage.hasBackup) ||
+              needsBackupWarning ||
+              (Array.isArray(triage.symptomDetails) && triage.symptomDetails.length > 0);
+            if (!hasBadges) return null;
+            return (
+              <div
+                aria-label="Indices de pré-triage"
+                className="flex flex-wrap gap-1.5 mt-2 court:hidden"
+              >
+                {triage.liquidOrDrop && (
+                  <span className="px-2 py-0.5 rounded-lg bg-danger/15 border border-danger/40 text-danger text-micro font-black uppercase">
+                    Chute / Liquide signalé
+                  </span>
+                )}
+                {triage.powerState === 'allume' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-success/15 border border-success/40 text-success text-micro font-bold">
+                    S&apos;allume
+                  </span>
+                )}
+                {triage.powerState === 'ne_sallume_pas' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-danger/15 border border-danger/40 text-danger text-micro font-bold">
+                    Ne s&apos;allume pas
+                  </span>
+                )}
+                {triage.powerState === 'intermittent' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-warning/15 border border-warning/40 text-warning text-micro font-bold">
+                    Allumage intermittent
+                  </span>
+                )}
+                {triage.hasCharger && (
+                  <span className="px-2 py-0.5 rounded-lg bg-app-card border border-app-card-border text-app-text text-micro font-bold">
+                    Chargeur présent
+                  </span>
+                )}
+                {triage.hasBackup && (
+                  <span className="px-2 py-0.5 rounded-lg bg-success/15 border border-success/40 text-success text-micro font-bold">
+                    Sauvegarde faite
+                  </span>
+                )}
+                {needsBackupWarning && (
+                  <span className="px-2 py-0.5 rounded-lg bg-warning/15 border border-warning/40 text-warning text-micro font-bold">
+                    Sauvegarde non confirmée
+                  </span>
+                )}
+                {Array.isArray(triage.symptomDetails) &&
+                  triage.symptomDetails.map((detail) => (
+                    <span
+                      key={detail}
+                      className="px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/30 text-primary text-micro font-bold"
+                    >
+                      {detail}
+                    </span>
+                  ))}
+              </div>
+            );
+          })()}
         </div>
       </section>
 
       {!showReportWizard ? (
         <>
-          {/* Diagnostic et guides : onglets sur cellulaire et tablette portrait, côte à côte sur écran large */}
+          {/* Zone centrale unique (sur toutes les tailles) : Guides par défaut + Diagnostic pas à pas optionnel */}
           <TabSwitcher
             tabs={[
-              { id: 'ticket-diagnostic', label: 'Diagnostic', icon: Stethoscope },
-              { id: 'ticket-guides', label: 'Guides', icon: BookOpen }
+              { id: 'ticket-guides', label: 'Guides', icon: BookOpen },
+              { id: 'ticket-diagnostic', label: 'Diagnostic pas à pas', icon: Stethoscope }
             ]}
             currentTab={ticketPane}
             onTabChange={(id) => setTicketPane(id as typeof ticketPane)}
-            ariaLabel="Diagnostic ou guides de réparation"
+            ariaLabel="Guides ou diagnostic pas à pas"
             pillId="ticketPanePill"
-            className="lg:hidden self-start court:col-start-1"
+            className="self-start court:col-start-1"
           />
-          <div className="flex-1 min-h-0 flex gap-3 court:col-start-2 court:row-start-1 court:row-span-3">
-            {/* DIAGNOSTIC INTERACTIF OUI / NON + POINTS DE CONTRÔLE */}
-            <ScrollZone
-              id="panel-ticket-diagnostic"
-              role="tabpanel"
-              aria-labelledby="tab-ticket-diagnostic"
-              className={`flex-1 ${ticketPane === 'ticket-diagnostic' ? 'block' : 'hidden lg:block'}`}
-            >
-              <DiagnosticDecisionTree
-                ticket={activeTicket}
-                checkedIds={diagnosticChecks}
-                onToggleCheck={toggleDiagnosticCheck}
-                onSelectGuideKeyword={(kw) => {
-                  setGuideFocusKeyword(kw);
-                  setTicketPane('ticket-guides');
-                }}
-              />
-            </ScrollZone>
-
-            {/* GUIDES PERTINENTS : FICHES LOCALES ET ARTICLES IFIXIT */}
-            <ScrollZone
-              id="panel-ticket-guides"
-              role="tabpanel"
-              aria-labelledby="tab-ticket-guides"
-              className={`flex-1 ${ticketPane === 'ticket-guides' ? 'block' : 'hidden lg:block'}`}
-            >
-              <IfixitGuidesPanel ticket={activeTicket} embedded focusKeyword={guideFocusKeyword} />
-            </ScrollZone>
+          <div className="flex-1 min-h-0 flex court:col-start-2 court:row-start-1 court:row-span-3">
+            {ticketPane === 'ticket-guides' ? (
+              <ScrollZone
+                id="panel-ticket-guides"
+                role="tabpanel"
+                aria-labelledby="tab-ticket-guides"
+                className="flex-1"
+              >
+                <IfixitGuidesPanel ticket={activeTicket} embedded focusKeyword={guideFocusKeyword} />
+              </ScrollZone>
+            ) : (
+              <ScrollZone
+                id="panel-ticket-diagnostic"
+                role="tabpanel"
+                aria-labelledby="tab-ticket-diagnostic"
+                className="flex-1"
+              >
+                <DiagnosticDecisionTree
+                  ticket={activeTicket}
+                  checkedIds={diagnosticChecks}
+                  onToggleCheck={toggleDiagnosticCheck}
+                  onSelectGuideKeyword={(kw) => {
+                    setGuideFocusKeyword(kw);
+                    setTicketPane('ticket-guides');
+                  }}
+                  onSwitchToGuides={() => setTicketPane('ticket-guides')}
+                />
+              </ScrollZone>
+            )}
           </div>
 
-          {/* CLÔTURE : toujours visible en bas de l'écran */}
-          <div className="shrink-0 grid grid-cols-2 sm:flex sm:justify-end gap-2 sm:gap-3 court:col-start-1 court:self-end court:grid!">
-            <button
-              type="button"
-              onClick={handleQuickValidate}
-              aria-label="Valider rapidement (Réparé)"
-              className="min-h-12 sm:min-h-14 court:min-h-11 px-3 sm:px-6 py-2.5 rounded-2xl bg-success/15 border-2 border-success/60 text-success font-display font-black uppercase text-xs sm:text-sm cursor-pointer inline-flex items-center justify-center gap-2"
-            >
-              <Zap size={18} aria-hidden="true" />
-              <span className="sm:hidden court:inline!" aria-hidden="true">Réparé</span>
-              <span className="max-sm:hidden court:hidden!" aria-hidden="true">Valider rapidement (Réparé)</span>
-            </button>
+          {/* CLÔTURE : 1 seul bouton clair pour terminer la réparation */}
+          <div className="shrink-0 flex justify-end court:col-start-1 court:self-end">
             <button
               type="button"
               onClick={() => {
@@ -678,12 +802,11 @@ export default function ReparateurCockpit({
                 setShowReportWizard(true);
               }}
               data-primary-action
-              aria-label="Clôturer et faire le rapport"
-              className="min-h-12 sm:min-h-14 court:min-h-11 px-3 sm:px-7 py-2.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-xs sm:text-sm cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg"
+              aria-label="Terminer la réparation"
+              className="w-full sm:w-auto min-h-12 sm:min-h-14 court:min-h-11 px-6 sm:px-8 py-2.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-xs sm:text-sm cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg"
             >
               <CheckCircle size={18} aria-hidden="true" />
-              <span className="sm:hidden court:inline!" aria-hidden="true">Rapport</span>
-              <span className="max-sm:hidden court:hidden!" aria-hidden="true">Clôturer et faire le rapport</span>
+              <span>Terminer la réparation</span>
             </button>
           </div>
         </>
@@ -711,8 +834,8 @@ export default function ReparateurCockpit({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
                   { id: 'repare' as TicketStatus, label: 'Réparé !' },
-                  { id: 'semi_repare' as TicketStatus, label: 'Semi-réparé' },
-                  { id: 'non_reparable' as TicketStatus, label: 'Non réparable' }
+                  { id: 'semi_repare' as TicketStatus, label: 'Réparable (pièce à commander)' },
+                  { id: 'non_reparable' as TicketStatus, label: 'Irréparable' }
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -746,7 +869,12 @@ export default function ReparateurCockpit({
 
           {reportSubStep === 2 && (
             <div className="space-y-4">
-              <h4 className="text-xl font-display font-bold uppercase text-app-text">Actions réalisées</h4>
+              <div>
+                <h4 className="text-xl font-display font-bold uppercase text-app-text">Actions réalisées</h4>
+                <p className="text-xs text-app-text-muted mt-1">
+                  Faire avec le participant • Si des fichiers temporaires ont été copiés sur un SSD de l’équipe, confirmez leur effacement.
+                </p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {REPAIR_ACTIONS_CATALOG.map((act) => {
                   const selected = reportActions.includes(act);
@@ -803,6 +931,16 @@ export default function ReparateurCockpit({
               <h4 className="text-xl font-display font-bold uppercase text-app-text">
                 Suite proposée au participant
               </h4>
+              {reportStatus === 'repare' && (
+                <p className="text-xs text-primary font-semibold">
+                  Pensez à proposer une photo avec la pancarte « RÉPARÉ ! » (avec l’accord du participant).
+                </p>
+              )}
+              {reportStatus === 'non_reparable' && (
+                <p className="text-xs text-warning font-semibold">
+                  Rappelez au participant qu’il repart avec son appareil (points de dépôt : recyclermeselectroniques.ca).
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {(['aucune', 'piece_rechange', 'boutique_insertech', 'recyclage'] as FollowUpType[]).map((ft) => (
                   <button
@@ -880,11 +1018,6 @@ export default function ReparateurCockpit({
         </div>
         </ScrollZone>
       )}
-
-      {/* Orientation bénévolat : le réparateur réfère vers Accueil, Assistant ou Admin */}
-      <p className="shrink-0 text-center text-xs text-app-text-muted max-lg:hidden">
-        Un visiteur souhaite devenir bénévole ? Orientez-le vers <strong className="text-app-text">l'Accueil</strong>, un <strong className="text-app-text">Assistant</strong> ou un <strong className="text-app-text">Administrateur</strong>.
-      </p>
 
       {/* Modale Lexique & Fiches hors-ligne */}
       <Modal isOpen={showLexicon} onClose={() => setShowLexicon(false)} title="Lexique & Fiches de réparation" icon={BookOpen}>

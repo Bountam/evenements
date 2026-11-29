@@ -1297,7 +1297,7 @@ class P2PNetworkManager {
           try {
             const table = db.table(msg.table);
             const items = Array.isArray(msg.items)
-              ? msg.items.filter((it: any) => !EVENT_TABLES.has(msg.table) || it?.eventId === eventId)
+              ? msg.items.filter((it: any) => !eventId || !EVENT_TABLES.has(msg.table) || it?.eventId === eventId)
               : [];
             if (items.length > 0) {
               await table.bulkPut(items);
@@ -1307,6 +1307,9 @@ class P2PNetworkManager {
                 table: msg.table,
                 items
               });
+              if (msg.table === 'tickets') {
+                void this.pushRelevantGuidesForTickets(items as RepairTicket[]);
+              }
             }
           } catch (e) {
             console.error('Erreur lors de la réplication DB_BATCH_WRITE sur le Master:', e);
@@ -1866,6 +1869,11 @@ class P2PNetworkManager {
     for (const m of this.outbox as any[]) {
       const id = m?.data?.eventId ?? m?.message?.eventId;
       if (typeof id === 'string') enAttente.add(id);
+      if (Array.isArray(m?.items)) {
+        for (const it of m.items) {
+          if (typeof it?.eventId === 'string') enAttente.add(it.eventId);
+        }
+      }
     }
     const { effacer, garder } = evenementsAEffacer(this.readPurgeList(), dateLocale(now), this.readTabletEvent(), enAttente);
     for (const eventId of effacer) {

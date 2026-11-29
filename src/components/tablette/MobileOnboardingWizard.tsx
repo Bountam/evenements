@@ -46,8 +46,8 @@ interface RoleOptionDef {
 function getRolesForEvent(eventType: EventSettings['type']): RoleOptionDef[] {
   if (eventType === 'reparothon') {
     return [
-      { role: 'accueil', description: 'Inscrire les visiteurs et leurs appareils (1 question/écran).', icon: ClipboardList },
-      { role: 'reparateur', description: 'Prendre un appareil, suivre les 4 étapes et consulter le lexique.', icon: Wrench },
+      { role: 'accueil', description: 'Accueillir les participants, faire le triage, attribuer un billet et inscrire les appareils.', icon: ClipboardList },
+      { role: 'reparateur', description: 'Prendre un appareil, faire le diagnostic avec le participant (30–45 min) et clôturer.', icon: Wrench },
       { role: 'assistant', description: "Répondre aux demandes d'aide et orienter les visiteurs.", icon: HandHeart },
       { role: 'kiosque_formulaire', description: 'Tablette libre-service pour les visiteurs (verrouillable PIN).', icon: MonitorSmartphone },
       { role: 'admin', description: 'Contrôle complet, carte des tables et gestion multi-événements (code requis).', icon: ShieldCheck }
