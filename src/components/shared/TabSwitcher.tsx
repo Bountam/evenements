@@ -69,7 +69,7 @@ export default function TabSwitcher({
     return (
       <nav
         aria-label={ariaLabel}
-        className={`shrink-0 z-40 bg-app-header/95 backdrop-blur-xl border-t-2 border-primary/40 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-2xl court:w-20 court:px-1.5 court:py-2 court:border-t-0 court:border-r-2 ${className}`}
+        className={`shrink-0 z-40 bg-app-header/95 backdrop-blur-xl border-t-2 border-primary/40 px-2 pt-1.5 pb-[calc(0.375rem+var(--app-safe-bottom))] shadow-2xl court:w-20 court:px-1.5 court:py-2 court:border-t-0 court:border-r-2 ${className}`}
       >
         {/* Barre du bas (64 px) ; en paysage sur cellulaire, colonne d'icônes à gauche */}
         <div

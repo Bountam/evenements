@@ -193,7 +193,7 @@ export default function MobileOnboardingWizard({
 
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
-      <header className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] court:py-1 border-b-4 border-primary bg-app-header">
+      <header className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] border-b-4 border-primary bg-app-header">
         <button
           type="button"
           onClick={onLeaveSession}

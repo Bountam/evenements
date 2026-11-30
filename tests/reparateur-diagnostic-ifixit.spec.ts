@@ -239,6 +239,85 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
   expect(errors).toEqual([]);
 });
 
+test('Guides : aucun flicker ni perte de défilement ou de fiche ouverte lors d’une synchro en direct', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 412, height: 800 });
+  await page.goto(URL);
+  await page.getByRole('radio', { name: /^Réparothon/ }).click();
+  await page.locator('#eventName').fill('Réparothon Anti-Flicker');
+  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
+  await page.getByRole('button', { name: "Créer l'activité" }).click();
+
+  await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
+  await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Asus' }).click();
+  await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'VivoBook' }).click();
+  await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Logiciel/i }).click();
+  await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Démarrage système \/ Écran bleu/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
+  await page.getByRole('button', { name: /^Continuer/i }).click();
+  await page.getByRole('button', { name: /Inscrire le participant/i }).click();
+
+  await page.locator('#rp-displayName').fill('Camille Gagné');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#rp-phone').fill('514 555-6611');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#rp-consentActivity').check();
+  await page.getByRole('button', { name: /Valider et enregistrer 1 appareil/i }).click();
+  await expect(page.getByText('Appareil enregistré pour Camille Gagné !')).toBeVisible();
+
+  await page.addInitScript(SIMULATE_ANDROID);
+  await page.reload();
+  await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
+  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await page
+    .getByTestId('appareil-en-attente')
+    .filter({ hasText: 'Camille Gagné' })
+    .getByRole('button', { name: /Prendre cet appareil/i })
+    .click();
+
+  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
+
+  // Faire défiler la zone Guides vers le bas
+  const panel = page.locator('#panel-ticket-guides');
+  const scrolled = await panel.evaluate((el) => {
+    const target = Math.min(120, Math.max(0, el.scrollHeight - el.clientHeight));
+    el.scrollTop = target;
+    return el.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(20);
+
+  // Déclencher une écriture sur le ticket (Assistant -> écriture en base + loadData) et une notification BroadcastChannel
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await page.evaluate(() => {
+    const ch = new BroadcastChannel('insertech_db_sync');
+    ch.postMessage({ type: 'sync', ts: Date.now() });
+    ch.close();
+  });
+  await page.waitForTimeout(300);
+
+  // Aucun retour à l'écran de chargement, la liste et la position de défilement restent intactes
+  await expect(page.getByText(/Recherche des guides adaptés en cours/)).toHaveCount(0);
+  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
+  const scrollAfterSync = await panel.evaluate((el) => el.scrollTop);
+  expect(scrollAfterSync).toBeGreaterThan(20);
+
+  // Ouvrir une fiche locale et déclencher à nouveau une synchro : la fiche ouverte ne doit pas se fermer
+  await panel.getByRole('button', { name: /Hors-ligne prêt/i }).first().click();
+  await expect(page.getByText('Fiche Insertech')).toBeVisible();
+  await page.evaluate(() => {
+    const ch = new BroadcastChannel('insertech_db_sync');
+    ch.postMessage({ type: 'sync', ts: Date.now() + 1 });
+    ch.close();
+  });
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Fiche Insertech')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
 test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien vers une fiche locale et cache hors ligne', async ({ page }) => {
   test.setTimeout(60_000);
   const errors: string[] = [];

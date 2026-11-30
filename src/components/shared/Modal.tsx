@@ -91,7 +91,7 @@ function ModalDialog({
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ type: 'spring', damping: 25, stiffness: 350 }}
         // Cellulaire (portrait < 640 px, paysage < 480 px de haut) : feuille plein écran, boutons fixés en bas
-        className={`w-full ${maxWidth} bg-app-card border border-app-card-border p-6 rounded-3xl shadow-2xl flex flex-col max-h-[90dvh] text-app-text overflow-hidden max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+env(safe-area-inset-top,0px))] court:max-w-none court:h-full court:max-h-none court:rounded-none court:p-3`}
+        className={`w-full ${maxWidth} bg-app-card border border-app-card-border p-6 rounded-3xl shadow-2xl flex flex-col max-h-[90dvh] text-app-text overflow-hidden max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+var(--app-safe-top))] court:max-w-none court:h-full court:max-h-none court:rounded-none court:p-3 court:pt-[calc(0.75rem+var(--app-safe-top))]`}
       >
         {/* En-tête */}
         <div className="flex items-center justify-between pb-3.5 border-b border-app-card-border shrink-0">
@@ -118,7 +118,7 @@ function ModalDialog({
 
         {/* Pied de page optionnel */}
         {footer && (
-          <div className="pt-3.5 court:pt-2 border-t border-app-card-border shrink-0 flex flex-wrap items-center justify-end gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+          <div className="pt-3.5 court:pt-2 border-t border-app-card-border shrink-0 flex flex-wrap items-center justify-end gap-3 max-sm:pb-[var(--app-safe-bottom)]">
             {footer}
           </div>
         )}

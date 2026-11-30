@@ -132,3 +132,51 @@ test('Stabilité du défilement en tablette paysage (14 appareils en attente, sa
     expect(Math.abs(apres - cible.top), `Dérive scrollTop en ${vp.width}x${vp.height}`).toBeLessThanOrEqual(2);
   }
 });
+
+test('En-tête mobile : réserve l’espace de la barre d’état Android (--safe-area-inset-top) sans chevauchement', async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(URL);
+  await page.getByRole('radio', { name: /^Réparothon/ }).click();
+  await page.locator('#eventName').fill('Réparothon Safe Area');
+  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
+  await page.getByRole('button', { name: "Créer l'activité" }).click();
+
+  await page.addInitScript(SIMULATE_ANDROID);
+  await page.reload();
+  await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
+  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-area-inset-top', '36px');
+  });
+  await page.waitForTimeout(200);
+
+  const metrics = await page.evaluate(() => {
+    const header = document.querySelector('header');
+    const logoBtn = document.querySelector('header button[aria-label="Menu principal"]');
+    const plusBtn = document.querySelector('header button[aria-label="Plus"]');
+    const wifiBtn = Array.from(document.querySelectorAll('header button')).find((b) =>
+      (b.getAttribute('aria-label') || '').includes('Synchronisation réseau')
+    );
+    return {
+      headerHeight: header ? header.getBoundingClientRect().height : 0,
+      logoTop: logoBtn ? logoBtn.getBoundingClientRect().top : 0,
+      plusTop: plusBtn ? plusBtn.getBoundingClientRect().top : 0,
+      wifiTop: wifiBtn ? wifiBtn.getBoundingClientRect().top : 0
+    };
+  });
+
+  expect(metrics.headerHeight).toBeGreaterThanOrEqual(92);
+  expect(metrics.logoTop).toBeGreaterThanOrEqual(36);
+  expect(metrics.plusTop).toBeGreaterThanOrEqual(36);
+  expect(metrics.wifiTop).toBeGreaterThanOrEqual(36);
+
+  const m = await mesurer(page);
+  expect(m.pageY).toBeLessThanOrEqual(1);
+  expect(m.zonesPage).toEqual([]);
+  expect(m.horsZone).toEqual([]);
+});

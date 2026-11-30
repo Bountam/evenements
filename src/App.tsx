@@ -1835,7 +1835,7 @@ export default function App() {
       ) : null;
 
     return (
-      <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
+      <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
         <ScrollZone as="main" kind="page" className="flex-1 w-full max-w-xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2">
           <div className="flex items-center justify-between gap-3.5">
             <div className="flex items-center gap-3.5">
@@ -1895,7 +1895,7 @@ export default function App() {
 
   // Rendu de la page d'accueil (Sélecteur de matrice et historique)
   return (
-    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
+    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
       <ScrollZone kind="page" className="flex-1 flex flex-col justify-between">
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 lg:p-8 space-y-12">
         {/* En-tête de bienvenue */}

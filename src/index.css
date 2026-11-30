@@ -42,6 +42,12 @@
   --app-rank-1: #fbbf24;
   --app-rank-2: #cbd5e1;
   --app-rank-3: #d97706;
+
+  /* Marges sûres unifiées : env() navigateur + repli --safe-area-inset-* injecté par Capacitor SystemBars */
+  --app-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --app-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --app-safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --app-safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
 }
 
 .light, html.light, body.light {
@@ -434,12 +440,12 @@
   }
 
   /* Encoche en paysage (PWA standalone, APK) : rien ne passe sous la découpe de l'écran.
-     Le haut est géré par les en-têtes, qui ajoutent env(safe-area-inset-top) ; le bas laisse la place
+     Le haut est géré par les en-têtes (.safe-pt / --app-safe-top) ; le bas laisse la place
      à la barre de navigation Android (bord à bord imposé depuis Android 15). */
   body {
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: var(--app-safe-left);
+    padding-right: var(--app-safe-right);
+    padding-bottom: var(--app-safe-bottom);
   }
 
   /* Indicateur de focus visible accessible WCAG 2.4.7 */
@@ -773,4 +779,8 @@ html.a11y-high-contrast :focus-visible {
 }
 .kiosk-form-only .kiosk-hide {
   display: none;
+}
+
+.safe-pt {
+  padding-top: var(--app-safe-top);
 }

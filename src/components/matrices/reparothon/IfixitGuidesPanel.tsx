@@ -62,6 +62,23 @@ function withRelayImages(guide: IfixitGuideDetail, images: Record<string, string
   };
 }
 
+function sameOfflineGuides(a: OfflineRepairGuide[], b: OfflineRepairGuide[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const ga = a[i];
+    const gb = b[i];
+    if (
+      ga.id !== gb.id ||
+      ga.updatedAt !== gb.updatedAt ||
+      (ga.ifixitLinks?.length ?? 0) !== (gb.ifixitLinks?.length ?? 0)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export default function IfixitGuidesPanel({
   ticket,
   embedded = false,
@@ -69,12 +86,36 @@ export default function IfixitGuidesPanel({
   onOpenDiagnostic,
   onOpenLibrary
 }: IfixitGuidesPanelProps) {
-  const initialQueries = useMemo(() => buildIfixitQueries(ticket), [ticket]);
-  const suggestions = useMemo(() => getDiagnosticSuggestions(ticket), [ticket]);
+  const ticketRef = useRef(ticket);
+  ticketRef.current = ticket;
+
+  const symptomsKey = Array.isArray(ticket.extraData?.symptoms)
+    ? ticket.extraData.symptoms.join('|')
+    : '';
+  const triageDetailsKey = Array.isArray(ticket.extraData?.triage?.symptomDetails)
+    ? ticket.extraData.triage.symptomDetails.join('|')
+    : '';
+  const ticketBrandSource = `${ticket.extraData?.brand || ''} ${ticket.objectName || ''}`;
+  const ticketContentKey = [
+    ticket.id,
+    ticket.objectCategory,
+    ticket.operatingSystem,
+    ticket.objectName,
+    ticket.initialDiagnosis,
+    symptomsKey,
+    triageDetailsKey
+  ].join('::');
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initialQueries = useMemo(() => buildIfixitQueries(ticketRef.current), [ticketContentKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const suggestions = useMemo(() => getDiagnosticSuggestions(ticketRef.current), [ticketContentKey]);
   const ticketBrands = useMemo(
-    () => extractBrandTags(`${ticket.extraData?.brand || ''} ${ticket.objectName || ''}`),
-    [ticket]
+    () => extractBrandTags(ticketBrandSource),
+    [ticketBrandSource]
   );
+  const ticketBrandsRef = useRef(ticketBrands);
+  ticketBrandsRef.current = ticketBrands;
 
   const [query, setQuery] = useState(initialQueries.frQuery);
   const [langFilter, setLangFilter] = useState<LangFilter>('all');
@@ -104,34 +145,36 @@ export default function IfixitGuidesPanel({
   // Fiche locale d'où l'article a été ouvert (le retour y ramène)
   const [parentGuide, setParentGuide] = useState<IfixitGuideDetail | null>(null);
   const openSeq = useRef(0);
+  const searchSeq = useRef(0);
+  const lastAutoSearchKeyRef = useRef<string>('');
 
-  const loadRelevantOffline = useCallback(
-    async (manualText?: string) => {
-      const all = await getAllOfflineGuides();
-      if (manualText && manualText.trim()) {
-        const localHits = searchOfflineGuidesLibrary(manualText, all);
-        if (networkManager.role === 'client') {
-          const hostHits = await networkManager.searchHostGuides(manualText, ticket.id);
-          const byId = new Map<string, OfflineRepairGuide>();
-          for (const g of [...hostHits, ...localHits]) byId.set(g.id, g);
-          setOfflineGuides(Array.from(byId.values()));
-          return Array.from(byId.values());
-        }
-        setOfflineGuides(localHits);
-        return localHits;
+  const loadRelevantOffline = useCallback(async (manualText?: string) => {
+    const currentTicket = ticketRef.current;
+    const all = await getAllOfflineGuides();
+    if (manualText && manualText.trim()) {
+      const localHits = searchOfflineGuidesLibrary(manualText, all);
+      if (networkManager.role === 'client') {
+        const hostHits = await networkManager.searchHostGuides(manualText, currentTicket.id);
+        const byId = new Map<string, OfflineRepairGuide>();
+        for (const g of [...hostHits, ...localHits]) byId.set(g.id, g);
+        const merged = Array.from(byId.values());
+        setOfflineGuides((prev) => (sameOfflineGuides(prev, merged) ? prev : merged));
+        return merged;
       }
+      setOfflineGuides((prev) => (sameOfflineGuides(prev, localHits) ? prev : localHits));
+      return localHits;
+    }
 
-      const matched = matchOfflineGuidesForTicket(ticket, all, 6);
-      setOfflineGuides(matched);
-      return matched;
-    },
-    [ticket]
-  );
+    const matched = matchOfflineGuidesForTicket(currentTicket, all, 6);
+    setOfflineGuides((prev) => (sameOfflineGuides(prev, matched) ? prev : matched));
+    return matched;
+  }, []);
 
   const runSearch = useCallback(
     async (searchText: string, enQueryHint?: string, forceRefresh = false, manual = false) => {
       const cleaned = searchText.trim();
       if (!cleaned) return;
+      const seq = ++searchSeq.current;
       setLoadingSearch(true);
       setSearchError(null);
       setDetailError(null);
@@ -144,13 +187,15 @@ export default function IfixitGuidesPanel({
           forceRefresh,
           onThumb: (guideid, lang, dataUrl) => setRelayThumbs((prev) => ({ ...prev, [`${lang}-${guideid}`]: dataUrl }))
         });
+        if (seq !== searchSeq.current) return;
 
         // Exclure aussi côté résultats iFixit les marques manifestement incompatibles si la marque du ticket est connue
+        const activeBrands = ticketBrandsRef.current;
         const brandFiltered =
-          !manual && ticketBrands.length > 0
+          !manual && activeBrands.length > 0
             ? res.results.filter((r) => {
                 const guideBrands = extractBrandTags(`${r.title} ${r.device}`);
-                return guideBrands.length === 0 || guideBrands.some((b) => ticketBrands.includes(b));
+                return guideBrands.length === 0 || guideBrands.some((b) => activeBrands.includes(b));
               })
             : res.results;
 
@@ -160,30 +205,37 @@ export default function IfixitGuidesPanel({
         setUsedFallbackEn(res.usedFallbackEn);
         setSearchError(res.error || null);
       } catch {
+        if (seq !== searchSeq.current) return;
         setResults([]);
         setOfflineState(true);
         setSearchError('Impossible de joindre iFixit.');
       } finally {
-        setLoadingSearch(false);
+        if (seq === searchSeq.current) setLoadingSearch(false);
       }
     },
-    [loadRelevantOffline, ticketBrands]
+    [loadRelevantOffline]
   );
 
   useEffect(() => {
-    setSelectedGuide(null);
-    setParentGuide(null);
+    const autoKey = `${ticket.id}::${initialQueries.frQuery}::${initialQueries.enQuery}`;
+    if (lastAutoSearchKeyRef.current === autoKey) return;
+    const isSameTicket = lastAutoSearchKeyRef.current.startsWith(`${ticket.id}::`);
+    lastAutoSearchKeyRef.current = autoKey;
+    if (!isSameTicket) {
+      setSelectedGuide(null);
+      setParentGuide(null);
+    }
     setQuery(initialQueries.frQuery);
     void runSearch(initialQueries.frQuery, initialQueries.enQuery, false, false);
   }, [ticket.id, initialQueries.frQuery, initialQueries.enQuery, runSearch]);
 
   useEffect(() => {
     if (!focusKeyword || !focusKeyword.trim()) return;
-    const focused = `${ticket.objectName} ${focusKeyword}`.trim();
+    const focused = `${ticketRef.current.objectName} ${focusKeyword}`.trim();
     setSelectedGuide(null);
     setQuery(focused);
     void runSearch(focused, focused, false, true);
-  }, [focusKeyword, ticket.objectName, runSearch]);
+  }, [ticket.id, focusKeyword, runSearch]);
 
   // Se rafraîchit automatiquement dès que le Laptop serveur pousse un guide pertinent via GUIDES_SYNC
   useEffect(() => {
@@ -284,6 +336,12 @@ export default function IfixitGuidesPanel({
             </h4>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {loadingSearch && hasAnyGuides && (
+              <span className="text-micro px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-bold uppercase inline-flex items-center gap-1">
+                <RefreshCw size={11} className="animate-spin" aria-hidden="true" />
+                <span>Recherche…</span>
+              </span>
+            )}
             {fromCache && results.length > 0 && (
               <span className="text-micro px-2.5 py-1 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase inline-flex items-center gap-1">
                 <Database size={11} aria-hidden="true" />
@@ -509,8 +567,8 @@ export default function IfixitGuidesPanel({
         </div>
       )}
 
-      {/* État chargement */}
-      {loadingSearch && (
+      {/* État chargement initial (uniquement si aucun guide affiché) */}
+      {loadingSearch && !hasAnyGuides && (
         <div className="bg-app-card border border-app-card-border p-8 rounded-3xl text-center text-sm text-app-text-muted">
           Recherche des guides adaptés en cours…
         </div>
@@ -563,7 +621,7 @@ export default function IfixitGuidesPanel({
       )}
 
       {/* Guides hors-ligne pertinents (distribués avec le participant + fiches maison ciblées) */}
-      {!loadingSearch && filteredOffline.length > 0 && (
+      {filteredOffline.length > 0 && (
         <div className="space-y-2.5">
           <p className="text-micro font-display font-black uppercase tracking-wider text-primary px-1">
             Guides disponibles hors-ligne pour ce ticket ({filteredOffline.length})
@@ -612,7 +670,7 @@ export default function IfixitGuidesPanel({
       )}
 
       {/* Liste des guides iFixit en ligne / cache navigateur */}
-      {!loadingSearch && filteredOnline.length > 0 && (
+      {filteredOnline.length > 0 && (
         <div className="space-y-3">
           {offlineState && (
             <div className="bg-warning/15 border border-warning/40 px-4 py-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-app-text">

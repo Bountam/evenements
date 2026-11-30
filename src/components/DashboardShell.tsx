@@ -444,7 +444,8 @@ export default function DashboardShell({
   if (isKioskFormView) {
     return (
       <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-300 relative z-10">
-        <header className="z-40 shrink-0 h-14 min-h-14 court:h-11 court:min-h-11 bg-app-header border-b-2 border-primary px-2.5 sm:px-4 flex items-center justify-between gap-2 shadow-lg backdrop-blur-xl">
+        <header className="z-40 shrink-0 bg-app-header border-b-2 border-primary shadow-lg backdrop-blur-xl safe-pt">
+          <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {hideNavigation ? (
             <div className="flex items-center gap-2">
               <BrandLogo size="md" alt="Insertech" />
@@ -482,6 +483,7 @@ export default function DashboardShell({
             {modeControls}
             {!hideNavigation && renderMoreMenu()}
           </div>
+          </div>
         </header>
         <ScrollZone as="main" kind="page" className="flex-1 w-full px-3 sm:px-6 py-3 sm:py-6 court:py-2">
           {children}
@@ -498,7 +500,7 @@ export default function DashboardShell({
       {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque immersif et épuré) */}
       {/* ==================================================================== */}
       {isPublicView ? (
-        <header className="shrink-0 bg-app-header border-b-2 border-primary/40 px-4 sm:px-6 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] flex items-center justify-between gap-4 shadow-lg backdrop-blur-xl z-40">
+        <header className="shrink-0 bg-app-header border-b-2 border-primary/40 px-4 sm:px-6 pb-2.5 pt-[calc(0.625rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-lg backdrop-blur-xl z-40">
           {/* Logo Insertech officiel & Titre adaptatif */}
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <BrandLogo size="lg" />
@@ -606,8 +608,9 @@ export default function DashboardShell({
         /* ==================================================================== */
         <header
           ref={adminHeaderRef}
-          className="z-40 shrink-0 h-14 min-h-14 court:h-11 court:min-h-11 bg-app-header border-b-2 border-primary px-2.5 sm:px-4 flex items-center justify-between gap-2 shadow-lg backdrop-blur-xl transition-colors duration-300"
+          className="z-40 shrink-0 bg-app-header border-b-2 border-primary shadow-lg backdrop-blur-xl transition-colors duration-300 safe-pt"
         >
+          <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {/* Logo Insertech (Menu principal) + Titre court cliquable sur Laptop */}
           <div className="flex items-center gap-2 shrink">
             {hideNavigation ? (
@@ -706,6 +709,7 @@ export default function DashboardShell({
             )}
 
             {renderMoreMenu()}
+          </div>
           </div>
         </header>
       )}
