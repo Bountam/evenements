@@ -4,6 +4,21 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.3] — 2026-11-29
+
+### Corrigé
+- **Flicker dans la liste des guides (`src/components/matrices/reparothon/IfixitGuidesPanel.tsx`) :**
+  - Stabilisation des dépendances (`ticketRef`, clés primitives `ticketContentKey` et `ticketBrandSource`, comparaison `sameOfflineGuides`, garde `lastAutoSearchKeyRef` et compteur `searchSeq`) afin qu'une synchronisation ou mise à jour de billet en arrière-plan ne réinitialise plus la recherche ni le guide ouvert.
+  - Maintien de la liste des guides affichée (et conservation de la position de défilement) pendant une recherche lorsqu'il existe déjà des guides à l'écran, avec un simple indicateur `Recherche…` dans l'en-tête.
+- **Espace de la barre d'état mobile dans les en-têtes (`src/index.css`, `src/components/DashboardShell.tsx`, `src/components/tablette/MobileOnboardingWizard.tsx`, `src/components/tablette/ModePicker.tsx`, `src/components/shared/Modal.tsx`, `src/components/shared/TabSwitcher.tsx`, `src/App.tsx`) :**
+  - Définition des variables CSS unifiées `--app-safe-top`, `--app-safe-bottom`, `--app-safe-left` et `--app-safe-right` (combinant `env(safe-area-inset-*)` et `--safe-area-inset-*` injecté par Capacitor `SystemBars`) et de la classe utilitaire `.safe-pt`.
+  - Ajout de `.safe-pt` / `var(--app-safe-top)` sur les en-têtes mobiles (dont mode paysage `court:`) et les écrans d'accueil afin que l'heure et les icônes système Android ne masquent plus le logo ni les boutons de l'application.
+
+### Tests
+- Ajout du test anti-flicker lors d'une synchro en direct dans `tests/reparateur-diagnostic-ifixit.spec.ts` et du test de non-chevauchement `--safe-area-inset-top` dans `tests/zero-defilement.spec.ts` (70/70 tests Playwright réussis).
+
+---
+
 ## [1.9.2] — 2026-11-29
 
 ### Ajouté
