@@ -1,525 +1,746 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Stethoscope,
-  CheckCircle,
-  XCircle,
-  RotateCcw,
-  ArrowLeft,
-  BookOpenCheck,
-  ChevronDown,
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpenCheck,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Compass,
   ListChecks,
-  Compass
+  RotateCcw,
+  ShieldAlert,
+  Stethoscope,
+  Wrench
 } from 'lucide-react';
-import type { RepairTicket, TriageDetails } from '../../../types';
+import Card from '../../shared/Card';
+import Button from '../../shared/Button';
+import Badge, { type BadgeTone } from '../../shared/Badge';
+import type {
+  DiagnosticSavedResult,
+  DiagnosticTrailEntry,
+  RepairTicket,
+  TriageDetails
+} from '../../../types';
 import {
+  DIAGNOSTIC_DECISION_TREES,
   getDiagnosticSuggestions,
   getRecommendedTreesForTicket,
   resolveInitialNodeForTree,
+  type DiagnosticChoice,
+  type DiagnosticDecisionNode,
   type DiagnosticDecisionTreeDef
 } from '../../../utils/repairLexicon';
+import { GUIDES_LOCAUX } from '../../../data/guidesLocaux';
 
 interface DiagnosticDecisionTreeProps {
   ticket: RepairTicket;
   checkedIds: string[];
   onToggleCheck: (id: string) => void | Promise<void>;
   onSelectGuideKeyword?: (keyword: string) => void;
+  onOpenGuide?: (guideId: string) => void;
+  onOpenTool?: (tab: 'bios' | 'commands' | 'errors', query?: string) => void;
+  onSaveDiagnosticState?: (patch: {
+    diagnosticTrail?: DiagnosticTrailEntry[];
+    diagnosticResult?: DiagnosticSavedResult | null;
+  }) => void | Promise<void>;
   onSwitchToGuides?: () => void;
 }
 
-// Diagnostic interactif Oui / Non ou checklist guidée selon la piste et la catégorie d'appareil
+const TOOL_LABELS: Record<'bios' | 'commands' | 'errors', string> = {
+  bios: 'Touches BIOS',
+  commands: 'Commandes',
+  errors: "Codes d'erreur"
+};
+
+const CHOICE_TONE_CLASSES: Record<'neutral' | 'success' | 'warning' | 'danger', string> = {
+  neutral:
+    'bg-app-surface-subtle hover:bg-app-primary-soft border-app-card-border hover:border-app-primary-soft-border text-app-text',
+  success:
+    'bg-success-soft hover:bg-app-card border-success-border text-app-text',
+  warning:
+    'bg-warning-soft hover:bg-app-card border-warning-border text-app-text',
+  danger:
+    'bg-danger-soft hover:bg-app-card border-danger-border text-app-text'
+};
+
+function buildSavedResult(
+  treeId: string,
+  leaf: Extract<DiagnosticDecisionNode, { type: 'leaf' }>
+): DiagnosticSavedResult {
+  const preset = leaf.reportPreset;
+  return {
+    treeId,
+    leafId: leaf.id,
+    cause: leaf.cause,
+    statusSuggestion: preset?.status,
+    actions: preset?.actions,
+    followUpType: preset?.followUpType,
+    followUpPart: preset?.followUpPart
+  };
+}
+
+function resolveInitialPosition(
+  ticket: RepairTicket,
+  trees: DiagnosticDecisionTreeDef[],
+  recommendedTreeId: string
+): {
+  treeId: string;
+  nodeId: string;
+  trail: DiagnosticTrailEntry[];
+  skippedReason?: string;
+} {
+  const triage = ticket.extraData?.triage as TriageDetails | undefined;
+  const savedTrail = Array.isArray(ticket.extraData?.diagnosticTrail)
+    ? ticket.extraData!.diagnosticTrail!
+    : [];
+  const savedResult = ticket.extraData?.diagnosticResult as DiagnosticSavedResult | null | undefined;
+
+  if (savedResult && savedResult.treeId && savedResult.leafId) {
+    const targetTree =
+      DIAGNOSTIC_DECISION_TREES.find((t) => t.id === savedResult.treeId) ||
+      trees.find((t) => t.id === recommendedTreeId) ||
+      trees[0];
+    if (targetTree && targetTree.nodes[savedResult.leafId]) {
+      return {
+        treeId: targetTree.id,
+        nodeId: savedResult.leafId,
+        trail: savedTrail
+      };
+    }
+  }
+
+  if (savedTrail.length > 0) {
+    const last = savedTrail[savedTrail.length - 1];
+    const lastTree = DIAGNOSTIC_DECISION_TREES.find((t) => t.id === last.treeId);
+    const lastNode = lastTree?.nodes[last.nodeId];
+    if (lastTree && lastNode && lastNode.type === 'question') {
+      const matchedChoice = lastNode.choices.find((c) => c.label === last.choiceLabel);
+      if (matchedChoice?.jumpToTreeId) {
+        const jumpTree = DIAGNOSTIC_DECISION_TREES.find((t) => t.id === matchedChoice.jumpToTreeId);
+        if (jumpTree) {
+          const jumpNode =
+            matchedChoice.jumpNodeId || resolveInitialNodeForTree(jumpTree, ticket).nodeId;
+          return {
+            treeId: jumpTree.id,
+            nodeId: jumpNode,
+            trail: savedTrail
+          };
+        }
+      } else if (matchedChoice?.nextNodeId && lastTree.nodes[matchedChoice.nextNodeId]) {
+        return {
+          treeId: lastTree.id,
+          nodeId: matchedChoice.nextNodeId,
+          trail: savedTrail
+        };
+      }
+    }
+  }
+
+  const initialTree = trees.find((t) => t.id === recommendedTreeId) || trees[0];
+  if (!initialTree) {
+    return { treeId: '', nodeId: '', trail: [] };
+  }
+  const resolved = resolveInitialNodeForTree(initialTree, ticket);
+  return {
+    treeId: initialTree.id,
+    nodeId: resolved.nodeId,
+    trail: [],
+    skippedReason: resolved.skippedReason
+  };
+}
+
+/**
+ * Arbre de diagnostic interactif multi-choix avec fil d'Ariane cliquable,
+ * ponts inter-arbres, persistance sur le ticket et liens directs vers fiches et outils.
+ */
 export default function DiagnosticDecisionTree({
   ticket,
   checkedIds,
   onToggleCheck,
   onSelectGuideKeyword,
+  onOpenGuide,
+  onOpenTool,
+  onSaveDiagnosticState,
   onSwitchToGuides
 }: DiagnosticDecisionTreeProps) {
   const { trees, recommendedTreeId } = useMemo(() => getRecommendedTreesForTicket(ticket), [ticket]);
   const suggestions = useMemo(() => getDiagnosticSuggestions(ticket), [ticket]);
   const triage = ticket.extraData?.triage as TriageDetails | undefined;
 
-  const [selectedTreeId, setSelectedTreeId] = useState<string>(recommendedTreeId);
-  const [history, setHistory] = useState<string[]>([]);
-  const [currentNodeId, setCurrentNodeId] = useState<string>('');
-  const [skippedReason, setSkippedReason] = useState<string | undefined>(undefined);
-  const [freeMode, setFreeMode] = useState<boolean>(false);
-  const [showAllTrees, setShowAllTrees] = useState<boolean>(false);
+  const [selectedTreeId, setSelectedTreeId] = useState<string>(() =>
+    resolveInitialPosition(ticket, trees, recommendedTreeId).treeId
+  );
+  const [currentNodeId, setCurrentNodeId] = useState<string>(() =>
+    resolveInitialPosition(ticket, trees, recommendedTreeId).nodeId
+  );
+  const [trail, setTrail] = useState<DiagnosticTrailEntry[]>(() =>
+    resolveInitialPosition(ticket, trees, recommendedTreeId).trail
+  );
+  const [skippedReason, setSkippedReason] = useState<string | undefined>(() =>
+    resolveInitialPosition(ticket, trees, recommendedTreeId).skippedReason
+  );
+  const [showAllTrees, setShowAllTrees] = useState(false);
   const [showExtraChecks, setShowExtraChecks] = useState(false);
 
-  const activeTree: DiagnosticDecisionTreeDef = useMemo(
-    () => trees.find((t) => t.id === selectedTreeId) || trees[0],
-    [trees, selectedTreeId]
-  );
+  const guideTitleById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const g of GUIDES_LOCAUX) map.set(g.id, g.title);
+    return map;
+  }, []);
 
-  // Réinitialise l'arbre uniquement quand l'identifiant du ticket actif change
+  // Synchroniser uniquement lorsque l'on change d'appareil (changement d'ID de ticket)
   useEffect(() => {
-    setSelectedTreeId(recommendedTreeId);
-    const first = trees.find((t) => t.id === recommendedTreeId) || trees[0];
-    const resolved = resolveInitialNodeForTree(first, ticket);
-    setCurrentNodeId(resolved.nodeId);
-    setSkippedReason(resolved.skippedReason);
-    setHistory([]);
-    setFreeMode(false);
+    const pos = resolveInitialPosition(ticket, trees, recommendedTreeId);
+    setSelectedTreeId(pos.treeId);
+    setCurrentNodeId(pos.nodeId);
+    setTrail(pos.trail);
+    setSkippedReason(pos.skippedReason);
     setShowAllTrees(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket.id]);
 
-  const switchTree = (treeId: string) => {
-    const found = trees.find((t) => t.id === treeId);
-    if (!found) return;
-    const resolved = resolveInitialNodeForTree(found, ticket);
-    setSelectedTreeId(treeId);
+  const activeTree: DiagnosticDecisionTreeDef | undefined = useMemo(
+    () =>
+      DIAGNOSTIC_DECISION_TREES.find((t) => t.id === selectedTreeId) ||
+      trees.find((t) => t.id === selectedTreeId) ||
+      trees[0],
+    [selectedTreeId, trees]
+  );
+
+  const currentNode = activeTree?.nodes[currentNodeId];
+
+  const handleSelectTree = (treeId: string) => {
+    const nextTree =
+      DIAGNOSTIC_DECISION_TREES.find((t) => t.id === treeId) ||
+      trees.find((t) => t.id === treeId);
+    if (!nextTree) return;
+    const resolved = resolveInitialNodeForTree(nextTree, ticket);
+    setSelectedTreeId(nextTree.id);
     setCurrentNodeId(resolved.nodeId);
+    setTrail([]);
     setSkippedReason(resolved.skippedReason);
-    setHistory([]);
-    setFreeMode(false);
     setShowAllTrees(false);
+    void onSaveDiagnosticState?.({ diagnosticTrail: [], diagnosticResult: null });
   };
 
-  const node = activeTree.nodes[currentNodeId] || activeTree.nodes[activeTree.startNodeId];
+  const handleChoose = (choice: DiagnosticChoice) => {
+    if (!activeTree || !currentNode || currentNode.type !== 'question') return;
 
-  const handleAnswer = (answer: 'yes' | 'no') => {
-    if (!node || node.type !== 'question') return;
-    const nextId = answer === 'yes' ? node.yesNextId : node.noNextId;
-    setHistory((prev) => [...prev, node.id]);
-    setCurrentNodeId(nextId);
+    const entry: DiagnosticTrailEntry = {
+      treeId: activeTree.id,
+      nodeId: currentNode.id,
+      prompt: currentNode.prompt,
+      choiceLabel: choice.label,
+      timestamp: Date.now()
+    };
+    const nextTrail = [...trail, entry];
+
+    if (choice.jumpToTreeId) {
+      const targetTree = DIAGNOSTIC_DECISION_TREES.find((t) => t.id === choice.jumpToTreeId);
+      if (targetTree) {
+        const targetNodeId =
+          choice.jumpNodeId || resolveInitialNodeForTree(targetTree, ticket).nodeId;
+        const targetNode = targetTree.nodes[targetNodeId];
+        setSelectedTreeId(targetTree.id);
+        setCurrentNodeId(targetNodeId);
+        setTrail(nextTrail);
+        setSkippedReason(undefined);
+        const result =
+          targetNode?.type === 'leaf' ? buildSavedResult(targetTree.id, targetNode) : null;
+        void onSaveDiagnosticState?.({ diagnosticTrail: nextTrail, diagnosticResult: result });
+        return;
+      }
+    }
+
+    if (choice.nextNodeId && activeTree.nodes[choice.nextNodeId]) {
+      const nextNode = activeTree.nodes[choice.nextNodeId];
+      setCurrentNodeId(choice.nextNodeId);
+      setTrail(nextTrail);
+      const result = nextNode.type === 'leaf' ? buildSavedResult(activeTree.id, nextNode) : null;
+      void onSaveDiagnosticState?.({ diagnosticTrail: nextTrail, diagnosticResult: result });
+    }
+  };
+
+  const handleRewindTo = (index: number) => {
+    const target = trail[index];
+    if (!target) return;
+    const nextTrail = trail.slice(0, index);
+    setSelectedTreeId(target.treeId);
+    setCurrentNodeId(target.nodeId);
+    setTrail(nextTrail);
+    void onSaveDiagnosticState?.({ diagnosticTrail: nextTrail, diagnosticResult: null });
   };
 
   const handleStepBack = () => {
-    setHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const copy = [...prev];
-      const previousId = copy.pop()!;
-      setCurrentNodeId(previousId);
-      return copy;
-    });
+    if (trail.length === 0) return;
+    handleRewindTo(trail.length - 1);
   };
 
-  const handleRestartFromBeginning = () => {
-    setHistory([]);
-    setSkippedReason(undefined);
-    setCurrentNodeId(activeTree.startNodeId);
+  const handleRestart = () => {
+    if (!activeTree) return;
+    const resolved = resolveInitialNodeForTree(activeTree, ticket);
+    setCurrentNodeId(resolved.nodeId);
+    setTrail([]);
+    setSkippedReason(resolved.skippedReason);
+    void onSaveDiagnosticState?.({ diagnosticTrail: [], diagnosticResult: null });
   };
 
-  const handleEnterFreeMode = () => {
-    setFreeMode(true);
-    onSwitchToGuides?.();
+  const handleBridgeToTree = (bridgeTreeId: string) => {
+    const targetTree = DIAGNOSTIC_DECISION_TREES.find((t) => t.id === bridgeTreeId);
+    if (!targetTree) return;
+    const resolved = resolveInitialNodeForTree(targetTree, ticket);
+    setSelectedTreeId(targetTree.id);
+    setCurrentNodeId(resolved.nodeId);
+    setSkippedReason(resolved.skippedReason);
+    void onSaveDiagnosticState?.({ diagnosticTrail: trail, diagnosticResult: null });
   };
 
-  const extraItems = useMemo(
-    () => [
-      ...suggestions.questions.map((q) => ({ id: q.id, label: q.label, tip: q.tip })),
-      ...suggestions.quickChecks.map((c) => ({
-        id: c.id,
-        label: c.label,
-        tip: c.category === 'securite' ? 'Sécurité' : c.category === 'materiel' ? 'Matériel' : 'Logiciel'
-      }))
-    ],
-    [suggestions]
-  );
-  const extraDoneCount = extraItems.filter((item) => checkedIds.includes(item.id)).length;
-
-  const checklistSteps = activeTree.checklistSteps || [];
-  const checklistDoneCount = checklistSteps.filter((step) => checkedIds.includes(step.id)).length;
+  const quickChecks = suggestions.quickChecks || [];
+  const checkedCount = quickChecks.filter((s) => checkedIds.includes(s.id)).length;
 
   return (
-    <section
-      aria-label="Diagnostic guidé interactif"
-      className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-4"
-    >
-      {/* Choix de la piste de panne (piste recommandée en premier) */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm sm:text-base font-display font-bold uppercase text-app-text flex items-center gap-2">
-            <Stethoscope size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
-            <span>Diagnostic pas à pas</span>
-          </h4>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {!freeMode && (
-              <button
-                type="button"
-                onClick={handleEnterFreeMode}
-                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary/60 cursor-pointer inline-flex items-center gap-1"
-              >
-                <Compass size={13} aria-hidden="true" />
-                <span>Passer au diagnostic libre / Guides</span>
-              </button>
-            )}
-
-            {activeTree.mode === 'tree' && (history.length > 0 || skippedReason) && !freeMode && (
-              <button
-                type="button"
-                onClick={handleRestartFromBeginning}
-                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-micro font-display font-bold uppercase text-app-text-muted hover:text-app-text cursor-pointer inline-flex items-center gap-1"
-              >
-                <RotateCcw size={12} aria-hidden="true" />
-                <span>Recommencer</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              data-testid="piste-active-badge"
-              className="min-h-9 px-3 py-1 rounded-xl bg-primary text-secondary text-xs font-display font-black uppercase inline-flex items-center gap-1.5"
-            >
-              {activeTree.mode === 'checklist' && (
-                <ListChecks size={13} className="shrink-0" aria-hidden="true" />
+    <div role="region" aria-label="Diagnostic guidé interactif" className="space-y-3">
+      {/* En-tête compact de piste + sélecteur d'autre piste */}
+      <Card variant="subtle" padding="sm" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
+              {activeTree?.mode === 'checklist' ? (
+                <ListChecks className="w-4 h-4" />
+              ) : (
+                <Stethoscope className="w-4 h-4" />
               )}
-              <span>{activeTree.title}</span>
-              {activeTree.id === recommendedTreeId && (
-                <span className="px-1.5 py-0.5 rounded-full bg-secondary/20 text-secondary text-micro font-black">
-                  Conseillé
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span data-testid="piste-active-badge" className="text-sm font-bold text-app-text">
+                  {activeTree ? activeTree.title : 'Diagnostic guidé'}
                 </span>
-              )}
-            </span>
+                {activeTree?.id === recommendedTreeId && (
+                  <Badge tone="primary">Piste recommandée</Badge>
+                )}
+              </div>
+              <p className="text-xs text-app-text-muted">
+                {activeTree?.mode === 'checklist'
+                  ? 'Liste ordonnée pour cette catégorie'
+                  : 'Choisis ce que tu observes pour isoler la cause'}
+              </p>
+            </div>
+          </div>
 
-            {trees.length > 1 && (
-              <button
-                type="button"
-                aria-expanded={showAllTrees}
-                onClick={() => setShowAllTrees((prev) => !prev)}
-                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text-muted hover:text-app-primary-ink hover:border-primary/50 cursor-pointer inline-flex items-center gap-1"
-              >
-                <span>{showAllTrees ? 'Masquer les pistes' : 'Autre piste'}</span>
-                <ChevronDown
-                  size={13}
-                  className={`transition-transform ${showAllTrees ? 'rotate-180' : ''}`}
-                  aria-hidden="true"
-                />
-              </button>
+          <div className="flex items-center gap-1.5">
+            {trail.length > 0 && (
+              <Button variant="subtle" size="sm" onClick={handleStepBack} aria-label="Revenir d'une étape">
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Retour
+              </Button>
             )}
+            <Button
+              variant="subtle"
+              size="sm"
+              onClick={() => setShowAllTrees((v) => !v)}
+              aria-expanded={showAllTrees}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              Autre piste
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                  showAllTrees ? 'rotate-180' : ''
+                }`}
+              />
+            </Button>
           </div>
         </div>
 
         {showAllTrees && (
-          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Pistes de panne">
-            {trees.map((tree) => {
-              const active = tree.id === activeTree.id;
-              const recommended = tree.id === recommendedTreeId;
+          <div
+            role="group"
+            aria-label="Pistes de panne"
+            className="pt-2 border-t border-app-card-border flex flex-wrap gap-1.5"
+          >
+            {trees.map((t) => {
+              const selected = t.id === activeTree?.id;
               return (
                 <button
-                  key={tree.id}
+                  key={t.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => switchTree(tree.id)}
-                  className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1.5 transition ${
-                    active
-                      ? 'bg-primary text-secondary border-primary font-black shadow-sm'
-                      : 'bg-app-input text-app-text border-app-card-border hover:border-primary/50'
+                  onClick={() => handleSelectTree(t.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors min-h-[36px] ${
+                    selected
+                      ? 'bg-primary text-secondary border-primary'
+                      : 'bg-app-card text-app-text border-app-card-border hover:bg-app-surface-subtle'
                   }`}
                 >
-                  {tree.mode === 'checklist' && (
-                    <ListChecks size={13} className="shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{tree.title}</span>
-                  {recommended && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-micro font-black ${
-                        active ? 'bg-secondary/20 text-secondary' : 'bg-app-primary-soft text-app-primary-ink'
-                      }`}
-                    >
-                      Conseillé
-                    </span>
-                  )}
+                  {t.title}
                 </button>
               );
             })}
           </div>
         )}
-      </div>
 
-      {triage?.liquidOrDrop && (
-        <div
-          role="note"
-          className="p-3 rounded-xl bg-danger/10 border border-danger/40 flex items-start gap-2 text-xs font-semibold text-danger"
-        >
-          <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            Attention : chute ou liquide signalé à l&apos;accueil — inspecter toute trace d&apos;oxydation avant de remettre sous tension.
-          </span>
-        </div>
-      )}
-
-      {freeMode ? (
-        <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-app-primary-soft-border space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink block">
-                Diagnostic libre actif
-              </span>
-              <p className="text-sm font-semibold text-app-text mt-0.5">
-                Utilisez directement les guides locaux et articles iFixit ci-contre ou les points de contrôle ci-dessous.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFreeMode(false)}
-              className="min-h-10 px-3.5 py-2 rounded-xl bg-primary text-secondary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Stethoscope size={14} aria-hidden="true" />
-              <span>Rouvrir le diagnostic guidé</span>
-            </button>
+        {skippedReason && trail.length === 0 && (
+          <div className="rounded-lg bg-info-soft border border-info-border px-3 py-1.5 text-xs text-info font-medium flex items-center gap-2">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Déjà vérifié au pré-triage : {skippedReason}</span>
           </div>
-        </div>
-      ) : activeTree.mode === 'checklist' ? (
-        <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-primary/40 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink block">
-                Étapes guidées · {activeTree.title}
-              </span>
-              <p className="text-xs text-app-text-muted mt-0.5">
-                Cochez chaque étape effectuée avec le participant.
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-app-primary-soft text-app-primary-ink text-micro font-mono font-black">
-              {checklistDoneCount}/{checklistSteps.length} faites
+        )}
+
+        {/* Fil d'Ariane cliquable du parcours */}
+        {trail.length > 0 && (
+          <div
+            className="pt-2 border-t border-app-card-border flex flex-wrap items-center gap-1.5"
+            aria-label="Fil du diagnostic"
+          >
+            {trail.map((step, idx) => (
+              <React.Fragment key={`${step.treeId}-${step.nodeId}-${idx}`}>
+                <button
+                  type="button"
+                  onClick={() => handleRewindTo(idx)}
+                  title={`Revenir à : ${step.prompt}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border hover:border-app-primary-soft-border text-xs font-medium text-app-text transition-colors"
+                >
+                  <span className="font-bold text-app-primary-ink">{idx + 1}.</span>
+                  <span className="truncate max-w-[180px]">{step.choiceLabel}</span>
+                </button>
+                {idx < trail.length - 1 && (
+                  <ChevronRight className="w-3.5 h-3.5 text-app-text-muted shrink-0" />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Carte active : Mode checklist OU Question multi-choix OU Feuille de conclusion */}
+      {activeTree?.mode === 'checklist' && activeTree.checklistSteps ? (
+        <Card padding="md" className="space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-app-primary-ink">
+              Étapes guidées · {activeTree.title}
             </span>
+            <Badge tone="neutral">
+              {activeTree.checklistSteps.filter((s) => checkedIds.includes(s.id)).length}/
+              {activeTree.checklistSteps.length} faites
+            </Badge>
           </div>
-
           {activeTree.checklistSafetyBanner && (
-            <div className="p-3 rounded-xl bg-warning/15 border border-warning/40 flex items-start gap-2 text-xs font-semibold text-warning">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="rounded-xl bg-warning-soft border border-warning-border px-3 py-2 text-xs text-warning font-semibold flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{activeTree.checklistSafetyBanner}</span>
             </div>
           )}
 
-          <div className="space-y-2" role="group" aria-label={`Étapes guidées ${activeTree.title}`}>
-            {checklistSteps.map((step) => {
+          <div className="space-y-2">
+            {activeTree.checklistSteps.map((step, idx) => {
               const checked = checkedIds.includes(step.id);
               return (
-                <button
+                <div
                   key={step.id}
-                  type="button"
-                  aria-pressed={checked}
-                  onClick={() => void onToggleCheck(step.id)}
-                  className={`w-full min-h-14 p-3 rounded-xl border-2 text-left cursor-pointer flex items-start justify-between gap-3 transition ${
+                  className={`rounded-xl border transition-colors p-3 ${
                     checked
-                      ? 'bg-primary text-secondary border-primary'
-                      : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
+                      ? 'bg-success-soft border-success-border'
+                      : 'bg-app-surface-subtle border-app-card-border'
                   }`}
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <span className="text-xs sm:text-sm font-display font-bold block leading-snug">
-                      {step.title}
-                    </span>
-                    <span className={`text-xs block ${checked ? 'text-secondary/90' : 'text-app-text-muted'}`}>
-                      {step.detail}
-                    </span>
-                    {step.safetyWarning && (
-                      <span className={`text-micro font-bold block mt-1 ${checked ? 'text-secondary' : 'text-warning'}`}>
-                        Sécurité : {step.safetyWarning}
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
-                      checked ? 'bg-secondary text-app-primary-ink border-secondary' : 'border-app-card-border'
-                    }`}
+                  <button
+                    type="button"
+                    aria-pressed={checked}
+                    onClick={() => void onToggleCheck(step.id)}
+                    className="w-full text-left flex items-start gap-3"
                   >
-                    {checked && <Check size={14} aria-hidden="true" />}
-                  </span>
-                </button>
+                    <span
+                      className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                        checked
+                          ? 'bg-success text-white border-success'
+                          : 'bg-app-card text-app-text-muted border-app-card-border'
+                      }`}
+                    >
+                      {checked ? <Check className="w-3.5 h-3.5" /> : <span className="text-xs font-bold">{idx + 1}</span>}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm font-bold ${checked ? 'line-through text-app-text-muted' : 'text-app-text'}`}>
+                        {step.title}
+                      </p>
+                      <p className="text-xs text-app-text-muted mt-0.5">{step.detail}</p>
+                      {step.safetyWarning && (
+                        <p className="text-xs text-warning font-semibold mt-1 flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{step.safetyWarning}</span>
+                        </p>
+                      )}
+                    </div>
+                  </button>
+
+                  {step.recommendedGuideId && onOpenGuide && (
+                    <div className="mt-2 pl-9">
+                      <Button
+                        variant="subtle"
+                        size="sm"
+                        onClick={() => onOpenGuide(step.recommendedGuideId!)}
+                      >
+                        <BookOpenCheck className="w-3.5 h-3.5" />
+                        Ouvrir la fiche : {guideTitleById.get(step.recommendedGuideId) || 'Guide associé'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
 
-          {activeTree.checklistGuideKeyword && onSelectGuideKeyword && (
-            <button
-              type="button"
-              onClick={() => onSelectGuideKeyword(activeTree.checklistGuideKeyword!)}
-              className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-app-primary-ink font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-app-primary-soft"
-            >
-              <BookOpenCheck size={15} aria-hidden="true" />
-              <span>Cibler les guides ({activeTree.checklistGuideKeyword})</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          {skippedReason && history.length === 0 && (
-            <div className="px-3 py-2 rounded-xl bg-app-primary-soft border border-app-primary-soft-border flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-app-primary-ink font-semibold">
-                Pré-rempli depuis l&apos;accueil : {skippedReason}
-              </span>
-              <button
-                type="button"
-                onClick={handleRestartFromBeginning}
-                className="text-micro font-display font-bold uppercase text-app-text underline cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {(activeTree.checklistGuideIds || []).map((gId) => (
+              <Button
+                key={gId}
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenGuide?.(gId)}
               >
-                Tout reprendre
-              </button>
-            </div>
-          )}
-
-          {node && node.type === 'question' ? (
-            <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-primary/40 space-y-4">
-              <div className="space-y-1.5">
-                <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink block" aria-live="polite">
-                  Question {history.length + 1} · {activeTree.title}
-                </span>
-                <p className="text-base sm:text-lg font-display font-bold text-app-text leading-snug">
-                  {node.prompt}
-                </p>
-                <p className="text-xs sm:text-sm text-app-text-muted">{node.falcTip}</p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+                <BookOpenCheck className="w-3.5 h-3.5" />
+                {guideTitleById.get(gId) || 'Ouvrir la fiche'}
+              </Button>
+            ))}
+            {(!activeTree.checklistGuideIds || activeTree.checklistGuideIds.length === 0) &&
+              activeTree.checklistGuideKeyword &&
+              (onSelectGuideKeyword || onSwitchToGuides) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onSelectGuideKeyword?.(activeTree.checklistGuideKeyword!);
+                    onSwitchToGuides?.();
+                  }}
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  Chercher les fiches liées
+                </Button>
+              )}
+          </div>
+        </Card>
+      ) : currentNode?.type === 'question' ? (
+        <Card padding="md" className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Badge tone="primary">Question {trail.length + 1}</Badge>
+              {trail.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleAnswer('yes')}
-                  className="min-h-14 px-4 py-3 rounded-2xl bg-success/15 border-2 border-success/60 hover:bg-success/25 text-success font-display font-black uppercase text-base cursor-pointer inline-flex items-center justify-center gap-2 transition active:scale-95"
+                  onClick={handleRestart}
+                  className="text-xs font-semibold text-app-text-muted hover:text-app-text inline-flex items-center gap-1"
                 >
-                  <CheckCircle size={20} aria-hidden="true" />
-                  <span>Oui</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAnswer('no')}
-                  className="min-h-14 px-4 py-3 rounded-2xl bg-danger/15 border-2 border-danger/60 hover:bg-danger/25 text-danger font-display font-black uppercase text-base cursor-pointer inline-flex items-center justify-center gap-2 transition active:scale-95"
-                >
-                  <XCircle size={20} aria-hidden="true" />
-                  <span>Non</span>
-                </button>
-              </div>
-
-              {history.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleStepBack}
-                  className="min-h-10 px-3 py-1.5 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text-muted hover:text-app-text cursor-pointer inline-flex items-center gap-1.5"
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />
-                  <span>Question précédente</span>
+                  <RotateCcw className="w-3 h-3" />
+                  Recommencer
                 </button>
               )}
             </div>
-          ) : (
-            node &&
-            node.type === 'leaf' && (
-              <div
-                className="p-4 sm:p-5 rounded-2xl bg-app-primary-soft border-2 border-primary space-y-3.5"
-                aria-live="polite"
-              >
-                <div className="space-y-1">
-                  <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink block">
-                    Piste identifiée
-                  </span>
-                  <h5 className="text-base sm:text-lg font-display font-bold text-app-text">
-                    {node.cause}
-                  </h5>
-                  <p className="text-xs sm:text-sm text-app-text">{node.action}</p>
-                </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-app-text leading-snug">
+              {currentNode.prompt}
+            </h3>
+            <p className="text-xs sm:text-sm text-app-text-muted leading-relaxed">
+              {currentNode.falcTip}
+            </p>
+          </div>
 
-                <div className="p-3 rounded-xl bg-warning/15 border border-warning/40 flex items-start gap-2 text-xs font-semibold text-warning">
-                  <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Sécurité : {node.safetyWarning}</span>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {currentNode.choices.map((choice) => {
+              const tone = choice.tone || 'neutral';
+              const isUnknown = choice.id === 'unknown' || choice.label.toLowerCase().includes('ne sais pas');
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => handleChoose(choice)}
+                  className={`text-left rounded-xl border p-3.5 min-h-[52px] transition-colors flex items-center justify-between gap-3 ${
+                    isUnknown
+                      ? 'bg-app-card hover:bg-app-surface-subtle border-dashed border-app-card-border text-app-text-muted sm:col-span-2'
+                      : CHOICE_TONE_CLASSES[tone]
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold leading-snug">{choice.label}</div>
+                    {choice.hint && (
+                      <div className="text-xs text-app-text-muted mt-0.5 leading-snug">
+                        {choice.hint}
+                      </div>
+                    )}
+                  </div>
+                  <ArrowRight className="w-4 h-4 shrink-0 text-app-text-muted" />
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      ) : currentNode?.type === 'leaf' ? (
+        <Card variant="highlight" padding="md" className="space-y-3.5">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
+            <div className="space-y-1 min-w-0">
+              <Badge tone="success">Piste identifiée</Badge>
+              <h3 className="text-base sm:text-lg font-extrabold text-app-text leading-snug">
+                {currentNode.cause}
+              </h3>
+            </div>
+            <Button variant="subtle" size="sm" onClick={handleRestart}>
+              <RotateCcw className="w-3.5 h-3.5" />
+              Recommencer
+            </Button>
+          </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {(() => {
-                    const checkKey = node.quickCheckId || node.id;
-                    const isChecked = checkedIds.includes(checkKey);
-                    return (
-                      <button
-                        type="button"
-                        aria-pressed={isChecked}
-                        onClick={() => void onToggleCheck(checkKey)}
-                        className={`min-h-12 px-4 py-2 rounded-xl border-2 font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 transition ${
-                          isChecked
-                            ? 'bg-primary text-secondary border-primary font-black'
-                            : 'bg-app-card text-app-text border-app-card-border hover:border-primary'
-                        }`}
-                      >
-                        <Check size={15} aria-hidden="true" />
-                        <span>{isChecked ? 'Vérification faite' : 'Marquer cette action faite'}</span>
-                      </button>
-                    );
-                  })()}
+          <div className="rounded-xl bg-app-card border border-app-card-border p-3.5 space-y-2">
+            <p className="text-xs font-bold text-app-primary-ink">Action recommandée</p>
+            <p className="text-sm text-app-text leading-relaxed">{currentNode.action}</p>
+          </div>
 
-                  {node.guideKeyword && onSelectGuideKeyword && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectGuideKeyword(node.guideKeyword!)}
-                      className="min-h-12 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-app-primary-ink font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-app-primary-soft"
-                    >
-                      <BookOpenCheck size={15} aria-hidden="true" />
-                      <span>Cibler les guides ({node.guideKeyword})</span>
-                    </button>
-                  )}
-
-                  {history.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleStepBack}
-                      className="min-h-12 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text-muted hover:text-app-text cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <ArrowLeft size={14} aria-hidden="true" />
-                      <span>Retour</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
+          {currentNode.safetyWarning && (
+            <div className="rounded-xl bg-warning-soft border border-warning-border px-3.5 py-2.5 text-xs text-warning font-semibold flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{currentNode.safetyWarning}</span>
+            </div>
           )}
-        </>
-      )}
 
-      {/* Liste repliable des vérifications complémentaires hors-ligne */}
-      {extraItems.length > 0 && (
-        <div className="border-t border-app-card-border pt-3">
+          {/* Liens directs actionnables : fiches, boîte à outils, validation, pont vers autre arbre */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {currentNode.quickCheckId && (
+              <Button
+                variant={checkedIds.includes(currentNode.quickCheckId) ? 'secondary' : 'primary'}
+                size="sm"
+                aria-pressed={checkedIds.includes(currentNode.quickCheckId)}
+                onClick={() => void onToggleCheck(currentNode.quickCheckId!)}
+              >
+                <Check className="w-3.5 h-3.5" />
+                {checkedIds.includes(currentNode.quickCheckId)
+                  ? 'Point validé'
+                  : 'Marquer ce point vérifié'}
+              </Button>
+            )}
+
+            {currentNode.recommendedGuideIds?.map((guideId) => (
+              <Button
+                key={guideId}
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenGuide?.(guideId)}
+              >
+                <BookOpenCheck className="w-3.5 h-3.5" />
+                Ouvrir la fiche : {guideTitleById.get(guideId) || guideId}
+              </Button>
+            ))}
+
+            {(!currentNode.recommendedGuideIds || currentNode.recommendedGuideIds.length === 0) &&
+              currentNode.guideKeyword &&
+              (onSelectGuideKeyword || onSwitchToGuides) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onSelectGuideKeyword?.(currentNode.guideKeyword!);
+                    onSwitchToGuides?.();
+                  }}
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  Chercher dans l’encyclopédie
+                </Button>
+              )}
+
+            {currentNode.recommendedTool && onOpenTool && (
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() =>
+                  onOpenTool(currentNode.recommendedTool!.tab, currentNode.recommendedTool!.query)
+                }
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                Outil : {TOOL_LABELS[currentNode.recommendedTool.tab]}
+              </Button>
+            )}
+
+            {currentNode.nextTreeBridge && (
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => handleBridgeToTree(currentNode.nextTreeBridge!.treeId)}
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                {currentNode.nextTreeBridge.label}
+              </Button>
+            )}
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Tiroir repliable : vérifications complémentaires générales */}
+      {quickChecks.length > 0 && (
+        <Card variant="subtle" padding="none" className="overflow-hidden">
           <button
             type="button"
+            onClick={() => setShowExtraChecks((v) => !v)}
             aria-expanded={showExtraChecks}
-            onClick={() => setShowExtraChecks((prev) => !prev)}
-            className="w-full min-h-11 px-3 py-2 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text flex items-center justify-between gap-2 cursor-pointer hover:border-primary/50"
+            className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-app-text-muted hover:text-app-text hover:bg-app-card transition-colors"
           >
-            <span>
-              Points de contrôle complémentaires ({extraDoneCount}/{extraItems.length})
+            <span className="inline-flex items-center gap-2">
+              <ListChecks className="w-3.5 h-3.5" />
+              Points de contrôle complémentaires ({checkedCount}/{quickChecks.length})
             </span>
             <ChevronDown
-              size={15}
-              className={`transition-transform ${showExtraChecks ? 'rotate-180' : ''}`}
-              aria-hidden="true"
+              className={`w-4 h-4 transition-transform duration-150 ${
+                showExtraChecks ? 'rotate-180' : ''
+              }`}
             />
           </button>
 
           {showExtraChecks && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3">
-              {extraItems.map((item) => {
+            <div className="p-3 pt-0 space-y-1.5 border-t border-app-card-border">
+              {quickChecks.map((item) => {
                 const checked = checkedIds.includes(item.id);
+                const categoryTone: BadgeTone =
+                  item.category === 'securite'
+                    ? 'danger'
+                    : item.category === 'materiel'
+                      ? 'info'
+                      : 'neutral';
+                const categoryLabel =
+                  item.category === 'securite'
+                    ? 'Sécurité'
+                    : item.category === 'materiel'
+                      ? 'Matériel'
+                      : 'Logiciel';
                 return (
                   <button
                     key={item.id}
                     type="button"
                     aria-pressed={checked}
                     onClick={() => void onToggleCheck(item.id)}
-                    className={`min-h-12 p-3 rounded-xl border-2 text-left cursor-pointer flex items-start justify-between gap-2 transition ${
+                    className={`w-full text-left px-3 py-2 rounded-lg border flex items-start gap-2.5 transition-colors ${
                       checked
-                        ? 'bg-primary text-secondary border-primary'
-                        : 'bg-app-input text-app-text border-app-card-border hover:border-primary/50'
+                        ? 'bg-success-soft border-success-border'
+                        : 'bg-app-card border-app-card-border hover:bg-app-surface-subtle'
                     }`}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <span className="text-xs font-bold block">{item.label}</span>
-                      <span className={`text-micro block ${checked ? 'text-secondary/90' : 'text-app-text-muted'}`}>
-                        {item.tip}
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 mt-0.5 ${
+                        checked
+                          ? 'bg-success text-white border-success'
+                          : 'border-app-card-border bg-app-surface-subtle'
+                      }`}
+                    >
+                      {checked && <Check className="w-3 h-3" />}
+                    </span>
+                    <div className="min-w-0 flex-1 flex items-center justify-between gap-2 flex-wrap">
+                      <span className={`text-xs font-bold ${checked ? 'line-through text-app-text-muted' : 'text-app-text'}`}>
+                        {item.label}
                       </span>
+                      <Badge tone={categoryTone}>{categoryLabel}</Badge>
                     </div>
-                    {checked && <Check size={15} className="shrink-0 mt-0.5" aria-hidden="true" />}
                   </button>
                 );
               })}
             </div>
           )}
-        </div>
+        </Card>
       )}
-    </section>
+    </div>
   );
 }

@@ -4,6 +4,28 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.5] — 2026-12-01
+
+### Ajouté
+- **Encyclopédie hors-ligne unifiée (`src/data/encyclopedie/`, `src/utils/encyclopedieSearch.ts`, `src/components/matrices/reparothon/RepairDiagrams.tsx`) :**
+  - 53 fiches complètes matérielles et logicielles (portables, PC tour, Windows, Linux, macOS, données/réseau, mobiles), avec 5 schémas vectoriels SVG consultables en plein écran, recherche floue FR/EN tolérante aux fautes de frappe et expansion par synonymes/BSOD.
+- **Boîte à outils 3 secondes (`src/data/boiteAOutils.ts`, `src/components/matrices/reparothon/RepairToolboxPanel.tsx`) :**
+  - Catalogue BIOS/UEFI de 17 marques (détection automatique depuis l'appareil du ticket), 35 commandes prêtes à copier ou agrandir en plein écran (`Agrandir`) et 36 codes d'erreur (BSOD, SMART, GRUB, macOS) liés aux fiches.
+- **Serveur local Kiwix `.zim` & relais LAN chiffré (`launcher/KiwixCompanion.cs`, `launcher/StorageCompanion.cs`, `src/services/zimService.ts`, `src/network.ts`) :**
+  - Gestion de `kiwix-serve` sur le PC hôte, empaquetage dans les installeurs NSIS/`.deb` (`.github/workflows/build.yml`) et protocole réseau `ZIM_REQUEST` / `ZIM_RESULT` / `ZIM_IMAGE` pour relayer archives `.zim` et images compressées aux tablettes sans Internet.
+- **Notes d'atelier partagées, retours qualité & éditeur Markdown (`src/db.ts`, `src/utils/sqliteBackup.ts`, `src/utils/guideMarkdown.ts`, `src/components/shared/OfflineGuidesLibraryModal.tsx`) :**
+  - Passage à Dexie v4 (`workshopNotes`, `guideFeedback`) avec sauvegarde SQLite et synchro en direct, éditeur Markdown avec aperçu temps réel (`IfixitGuideViewer`) et promotion directe d'une note d'atelier en fiche officielle.
+
+### Amélioré
+- **Arbres de diagnostic multi-choix & cockpit réparateur 3 onglets (`src/data/arbresDiagnostic.ts`, `src/components/matrices/reparothon/DiagnosticDecisionTree.tsx`, `src/components/matrices/reparothon/ReparateurCockpit.tsx`, `src/components/matrices/reparothon/IfixitGuideViewer.tsx`) :**
+  - Parcours à 3–5 choix concrets (`Je ne sais pas` inclus), fil d'Ariane cliquable persisté, ponts inter-arbres et pré-remplissage du rapport final.
+  - Bandeau compact sur 2 lignes avec pilule BIOS cliquable et tiroir `Pré-triage` dépliable, ouverture adaptative sur 3 onglets (`Diagnostic`, `Encyclopédie`, `Boîte à outils`) et lecteur hybride (`Vue liste` / `Mode Focus`).
+
+### Tests
+- Ajout de `tests/encyclopedie-complete.spec.ts` et validation complète de la suite Playwright (incluant `tests/zero-defilement.spec.ts`).
+
+---
+
 ## [1.9.3] — 2026-11-29
 
 ### Corrigé

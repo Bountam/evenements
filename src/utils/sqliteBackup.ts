@@ -9,7 +9,17 @@ import { db, onDatabaseMutation } from '../db';
 
 export type SqliteBackupStatus = 'unavailable' | 'pending' | 'ok' | 'error';
 
-const TABLES = ['events', 'tickets', 'technicians', 'participants', 'attendees'] as const;
+const TABLES = [
+  'events',
+  'tickets',
+  'technicians',
+  'participants',
+  'attendees',
+  'repairGuides',
+  'workshopNotes',
+  'guideFeedback'
+] as const;
+const KNOWLEDGE_TABLES = ['repairGuides', 'workshopNotes', 'guideFeedback'] as const;
 const PARAMS_KEY = 'insertech_stockage';
 const FLUSH_DELAY_MS = 1500;
 const RETRY_MS = 10000;
@@ -124,19 +134,38 @@ let startupChecked = false;
 export async function restoreFromSqliteIfEmpty(): Promise<number> {
   if (!backend) return 0;
   try {
-    if ((await db.events.count()) > 0) {
+    const eventsCount = await db.events.count();
+    const snapshot = await backend.load();
+    if (!snapshot) {
+      if (eventsCount > 0) startupChecked = true;
+      return 0;
+    }
+
+    // Toujours restaurer la base de connaissances (guides, notes d'atelier, retours) si vide localement
+    await db.transaction(
+      'rw',
+      [db.repairGuides, db.workshopNotes, db.guideFeedback],
+      async () => {
+        for (const kTable of KNOWLEDGE_TABLES) {
+          const rows = snapshot.tables?.[kTable];
+          if (Array.isArray(rows) && rows.length > 0 && (await db.table(kTable).count()) === 0) {
+            await db.table(kTable).bulkPut(rows);
+          }
+        }
+      }
+    );
+
+    if (eventsCount > 0) {
       startupChecked = true;
       return 0;
     }
-    const snapshot = await backend.load();
-    if (!snapshot) return 0;
     const events = snapshot.tables?.events ?? [];
     if (events.length === 0) {
       startupChecked = true;
       return 0;
     }
     await db.transaction('rw', [db.events, db.tickets, db.technicians, db.participants, db.attendees], async () => {
-      for (const name of TABLES) {
+      for (const name of ['events', 'tickets', 'technicians', 'participants', 'attendees'] as const) {
         const rows = snapshot!.tables[name];
         if (Array.isArray(rows) && rows.length > 0) await db.table(name).bulkPut(rows);
       }

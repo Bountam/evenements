@@ -127,7 +127,8 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  // Filtrage strict : le guide Lenovo Linux Lenteur est affiché directement, le guide Dell Batterie N'APPARAÎT JAMAIS
+  // Ouvrir l'onglet Encyclopédie : filtrage strict (Lenovo Linux affiché, Dell Batterie exclu)
+  await page.getByRole('tab', { name: 'Encyclopédie' }).click();
   const relevantGuideCard = page.getByRole('button', {
     name: /Lenovo ThinkPad sous Linux : diagnostic disque lent/i
   });
@@ -146,7 +147,7 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   });
 
   await relevantGuideCard.click();
-  await expect(page.getByText('Étape 1 / 1')).toBeVisible();
+  await expect(page.getByText('Vérifier l’espace et la santé SMART')).toBeVisible();
   const imgBtn = page.getByRole('button', { name: "Afficher l'image en pleine résolution" });
   await expect(imgBtn).toBeVisible();
 
@@ -154,7 +155,7 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   const hdDialog = page.getByRole('dialog', { name: 'Image étape en pleine résolution' });
   await expect(hdDialog).toBeVisible();
   await expect(hdDialog.locator('img')).toHaveAttribute('src', /^data:image\//);
-  await hdDialog.getByRole('button', { name: 'Fermer' }).click();
+  await hdDialog.getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(hdDialog).toHaveCount(0);
   expect(ifixitRequests).toEqual([]);
 

@@ -58,12 +58,12 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  // Piste Temps Réel unifiée : Appel Table + Lexique + Demander Assistant
+  // Piste Temps Réel unifiée : Appel Table + Assistant + Boîte à outils 3 secondes
   await page.getByRole('button', { name: /Appeler Table/i }).click();
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await page.getByRole('button', { name: 'Lexique', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Lexique & Fiches/i })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Boîte à outils' }).click();
+  await expect(page.getByText('Boîte à outils 3 secondes')).toBeVisible();
+  await page.getByRole('tab', { name: 'Diagnostic' }).click();
 
   // Changer de rôle via le bouton unique d'en-tête -> Animateur Assistant -> identification rapide en 1 champ -> Cockpit Assistant
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
@@ -86,7 +86,7 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.getByRole('button', { name: /^Continuer/i }).click();
   await page.getByRole('button', { name: /Pièce de rechange à commander/i }).click();
   await page.getByRole('button', { name: 'Enregistrer le rapport' }).click();
-  await expect(page.getByText('Rapport de réparation enregistré !')).toBeVisible();
+  await expect(page.getByText('Rapport de réparation enregistré.')).toBeVisible();
 
   // Repasser en vue Laptop (sans androidBridge) pour vérifier l'Écran Public anonymisé Loi 25
   await page.evaluate(() => {

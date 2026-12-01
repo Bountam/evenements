@@ -227,13 +227,30 @@ jobs:
       - name: Installer NSIS
         run: sudo apt-get update -q && sudo apt-get install -y -q nsis
 
+      - name: Télécharger kiwix-serve (moteur d'archives .zim hors-ligne)
+        run: |
+          KIWIX_VER="3.7.0"
+          mkdir -p "$RUNNER_TEMP/kiwix"
+          if curl -fsSL "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_linux-x86_64-${KIWIX_VER}.tar.gz" -o "$RUNNER_TEMP/kiwix/linux.tar.gz"; then
+            tar -xzf "$RUNNER_TEMP/kiwix/linux.tar.gz" -C "$RUNNER_TEMP/kiwix"
+            find "$RUNNER_TEMP/kiwix" -type f -name 'kiwix-serve' -exec cp {} bin/kiwix-serve \; || true
+          fi
+          if curl -fsSL "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-${KIWIX_VER}.zip" -o "$RUNNER_TEMP/kiwix/win.zip"; then
+            unzip -q -o "$RUNNER_TEMP/kiwix/win.zip" -d "$RUNNER_TEMP/kiwix/win"
+            find "$RUNNER_TEMP/kiwix/win" -type f -name 'kiwix-serve.exe' -exec cp {} bin/kiwix-serve.exe \; || true
+          fi
+
       - name: Construire le .deb et l'installeur Windows
         run: |
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p installers
-          packaging/linux/build-deb.sh "$VERSION" bin/InsertechEvenements-linux-x64 installers
+          packaging/linux/build-deb.sh "$VERSION" bin/InsertechEvenements-linux-x64 installers "${PWD}/bin/kiwix-serve"
+          KIWIX_FLAG=""
+          if [ -f "$PWD/bin/kiwix-serve.exe" ]; then
+            KIWIX_FLAG="-DKIWIX=$PWD/bin/kiwix-serve.exe"
+          fi
           makensis -V2 -DVERSION="$VERSION" -DEXE="$PWD/bin/InsertechEvenements.exe" \
-            -DOUTFILE="$PWD/installers/InsertechEvenements-Setup-$VERSION.exe" packaging/windows/installer.nsi
+            $KIWIX_FLAG -DOUTFILE="$PWD/installers/InsertechEvenements-Setup-$VERSION.exe" packaging/windows/installer.nsi
           ls -la installers/
 
       - uses: actions/upload-artifact@v4

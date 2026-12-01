@@ -20,7 +20,17 @@ namespace InsertechEvenements
     // passée dans l'adresse de la page, empêche tout autre site ouvert sur le PC de lire ou d'écrire.
     sealed class StorageCompanion : IDisposable
     {
-        static readonly string[] Tables = { "events", "tickets", "technicians", "participants", "attendees" };
+        static readonly string[] Tables =
+        {
+            "events",
+            "tickets",
+            "technicians",
+            "participants",
+            "attendees",
+            "repairGuides",
+            "workshopNotes",
+            "guideFeedback"
+        };
         const int PreferredPort = 47615;
         const int MaxBodyBytes = 128 * 1024 * 1024;
         const int MaxImageBytes = 8 * 1024 * 1024;
@@ -36,6 +46,7 @@ namespace InsertechEvenements
         // Tablettes du réseau local trouvées par balayage sortant (voir TabletDiscovery.cs)
         readonly TabletDiscovery discovery = new TabletDiscovery();
         readonly ApkDistributionServer apkServer = new ApkDistributionServer();
+        readonly KiwixCompanion kiwix;
         TcpListener listener;
         public int Port { get; private set; }
         public string Token { get; private set; }
@@ -45,6 +56,7 @@ namespace InsertechEvenements
         {
             dbPath = Path.Combine(appDataDir, "insertech.db");
             apkCacheDir = Path.Combine(appDataDir, "apk");
+            kiwix = new KiwixCompanion(appDataDir);
         }
 
         static HttpClient CreateGithubHttpClient()
@@ -61,6 +73,7 @@ namespace InsertechEvenements
             SQLitePCL.Batteries_V2.Init();
             InitDatabase();
             BackupOnStart();
+            kiwix.Start();
 
             Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             for (int port = PreferredPort; port < PreferredPort + 10 && listener == null; port++)
@@ -206,6 +219,35 @@ namespace InsertechEvenements
                     {
                         apkServer.Stop();
                         await Write(stream, 200, BuildApkStatusJson());
+                    }
+                    else if (path == "/encyclopedie/statut" && method == "GET")
+                    {
+                        await Write(stream, 200, kiwix.BuildStatusJson());
+                    }
+                    else if (path == "/encyclopedie/rescan" && method == "POST")
+                    {
+                        await Write(stream, 200, kiwix.RescanAndRestart());
+                    }
+                    else if (path == "/encyclopedie/ouvrir-dossier" && method == "POST")
+                    {
+                        await Write(stream, 200, kiwix.OpenFolderJson());
+                    }
+                    else if (path == "/encyclopedie/recherche" && method == "GET")
+                    {
+                        string qParam = QueryParam(query, "q");
+                        string catParam = QueryParam(query, "category");
+                        await Write(stream, 200, await kiwix.SearchJsonAsync(qParam, catParam));
+                    }
+                    else if (path == "/encyclopedie/article" && method == "GET")
+                    {
+                        var (artStatus, artJson) = await kiwix.GetArticleJsonAsync(QueryParam(query, "zim"), QueryParam(query, "path"));
+                        await Write(stream, artStatus, artJson);
+                    }
+                    else if (path == "/encyclopedie/media" && method == "GET")
+                    {
+                        var (ok, ct, bytes) = await kiwix.GetMediaAsync(QueryParam(query, "zim"), QueryParam(query, "path"));
+                        if (ok) await WriteBytes(stream, 200, ct, bytes);
+                        else await Write(stream, 404, "{\"ok\":false}");
                     }
                     else
                         await Write(stream, 404, "{\"ok\":false}");
@@ -683,6 +725,7 @@ namespace InsertechEvenements
         public void Dispose()
         {
             try { listener?.Stop(); } catch { }
+            kiwix.Dispose();
             apkServer.Dispose();
             discovery.Dispose();
         }

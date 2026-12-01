@@ -1,37 +1,70 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Clock,
-  Gauge,
-  Wrench,
-  Package,
-  AlertTriangle,
-  Info,
   BellRing,
-  ImageOff,
+  Check,
+  ChevronDown,
+  Clock,
+  Copy,
   Database,
-  ZoomIn,
-  X,
-  Loader2,
   ExternalLink,
+  FileText,
+  Gauge,
+  ImageOff,
+  Info,
+  Layers,
+  ListChecks,
+  Loader2,
+  Maximize2,
+  MessageSquarePlus,
+  Package,
   Search,
-  FileText
+  StickyNote,
+  Terminal,
+  ThumbsDown,
+  ThumbsUp,
+  Wrench,
+  ZoomIn
 } from 'lucide-react';
-import type { IfixitArticleLink } from '../../../types';
-import { IFIXIT_LICENSE_LABEL, isIfixitRelayed, type IfixitGuideDetail } from '../../../services/ifixitService';
+import Card from '../../shared/Card';
+import Button from '../../shared/Button';
+import Badge, { type BadgeTone } from '../../shared/Badge';
+import Modal from '../../shared/Modal';
+import type {
+  GuideCommand,
+  GuideFeedback,
+  GuideFeedbackReason,
+  IfixitArticleLink,
+  WorkshopNote
+} from '../../../types';
+import {
+  IFIXIT_LICENSE_LABEL,
+  isIfixitRelayed,
+  type IfixitGuideDetail,
+  type IfixitGuideStep
+} from '../../../services/ifixitService';
+import RepairDiagrams from './RepairDiagrams';
+import { db, registerSyncListener } from '../../../db';
+import { networkManager } from '../../../network';
+import { normalizeSearchText } from '../../../utils/encyclopedieSearch';
 
 interface IfixitGuideViewerProps {
   guide: IfixitGuideDetail;
   onBack: () => void;
   backLabel?: string;
-  // Fiche locale : ouvrir un article iFixit lié, ou chercher l'article avec les termes proposés
+  offlineGuideId?: string;
+  techName?: string;
+  brand?: string;
+  model?: string;
   onOpenArticle?: (link: IfixitArticleLink) => void;
   onSearchIfixit?: (terms: string) => void;
   openingArticleId?: number | null;
+  hideBackButton?: boolean;
+  hideFeedback?: boolean;
 }
 
-// Sur tablette, aucune image distante : seules les images reçues du PC hôte (data:) sont affichées
 function pickImage(allowRemote: boolean, ...urls: (string | undefined)[]): string {
   for (const url of urls) {
     if (!url) continue;
@@ -40,513 +73,1038 @@ function pickImage(allowRemote: boolean, ...urls: (string | undefined)[]): strin
   return '';
 }
 
-interface BulletStyle {
-  label: string;
-  containerCls: string;
-  badgeCls: string;
-  kind: 'caution' | 'reminder' | 'note' | 'default';
-}
-
-const BULLET_STYLES: Record<string, BulletStyle> = {
-  icon_caution: {
-    label: 'Attention',
-    containerCls: 'bg-danger/15 border-danger/40 text-app-text',
-    badgeCls: 'text-danger',
-    kind: 'caution'
-  },
-  red: {
-    label: 'Attention',
-    containerCls: 'bg-danger/15 border-danger/40 text-app-text',
-    badgeCls: 'text-danger',
-    kind: 'caution'
-  },
-  icon_reminder: {
-    label: 'Rappel',
-    containerCls: 'bg-warning/15 border-warning/40 text-app-text',
-    badgeCls: 'text-warning',
-    kind: 'reminder'
-  },
-  orange: {
-    label: 'Rappel',
-    containerCls: 'bg-warning/15 border-warning/40 text-app-text',
-    badgeCls: 'text-warning',
-    kind: 'reminder'
-  },
-  yellow: {
-    label: 'Rappel',
-    containerCls: 'bg-warning/15 border-warning/40 text-app-text',
-    badgeCls: 'text-warning',
-    kind: 'reminder'
-  },
-  icon_note: {
-    label: 'Note',
-    containerCls: 'bg-info/15 border-info/40 text-app-text',
-    badgeCls: 'text-info',
-    kind: 'note'
-  },
-  blue: {
-    label: 'Note',
-    containerCls: 'bg-info/15 border-info/40 text-app-text',
-    badgeCls: 'text-info',
-    kind: 'note'
-  }
+const RISK_META: Record<GuideCommand['risk'], { label: string; tone: BadgeTone }> = {
+  lecture: { label: 'Lecture seule', tone: 'info' },
+  modification: { label: 'Modifie le système', tone: 'warning' },
+  destructif: { label: 'Action risquée', tone: 'danger' }
 };
 
+const FEEDBACK_REASONS: { id: GuideFeedbackReason; label: string }[] = [
+  { id: 'trop_vague', label: 'Trop vague' },
+  { id: 'manque_etape', label: 'Manque une étape' },
+  { id: 'obsolete', label: 'Obsolète' },
+  { id: 'erreur', label: 'Erreur technique' },
+  { id: 'autre', label: 'Autre' }
+];
+
+function getBulletMeta(bullet: string): {
+  label: string;
+  containerCls: string;
+  badgeTone: BadgeTone;
+  kind: 'caution' | 'reminder' | 'note' | 'default';
+} {
+  if (bullet === 'icon_caution' || bullet === 'red') {
+    return {
+      label: 'Attention',
+      containerCls: 'bg-danger-soft border-danger-border text-app-text',
+      badgeTone: 'danger',
+      kind: 'caution'
+    };
+  }
+  if (bullet === 'icon_reminder' || bullet === 'orange' || bullet === 'yellow') {
+    return {
+      label: 'Rappel',
+      containerCls: 'bg-warning-soft border-warning-border text-app-text',
+      badgeTone: 'warning',
+      kind: 'reminder'
+    };
+  }
+  if (bullet === 'icon_note' || bullet === 'blue') {
+    return {
+      label: 'Note',
+      containerCls: 'bg-info-soft border-info-border text-app-text',
+      badgeTone: 'info',
+      kind: 'note'
+    };
+  }
+  return {
+    label: '',
+    containerCls: '',
+    badgeTone: 'neutral',
+    kind: 'default'
+  };
+}
+
+interface StepBodyProps {
+  step: IfixitGuideStep;
+  copiedCmdId: string | null;
+  onCopyCommand: (id: string, cmd: string) => void;
+  onZoomCommand: (cmd: GuideCommand) => void;
+}
+
+function GuideStepBody({
+  step,
+  copiedCmdId,
+  onCopyCommand,
+  onZoomCommand
+}: StepBodyProps) {
+  const [showDetail, setShowDetail] = useState(false);
+
+  return (
+    <div className="space-y-2.5">
+      <ul className="space-y-2">
+        {step.lines.map((line, lIdx) => {
+          const meta = getBulletMeta(line.bullet);
+          const indentClass = line.level >= 2 ? 'ml-6' : line.level === 1 ? 'ml-3' : '';
+
+          if (meta.kind !== 'default') {
+            return (
+              <li
+                key={`${step.stepid}-${lIdx}`}
+                className={`${indentClass} rounded-xl border p-3 text-sm leading-relaxed ${meta.containerCls}`}
+              >
+                <div className="flex items-start gap-2">
+                  {meta.kind === 'caution' ? (
+                    <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+                  ) : meta.kind === 'reminder' ? (
+                    <BellRing className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="w-4 h-4 text-info shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="text-xs font-extrabold">{meta.label} : </span>
+                    <span className="text-sm font-medium">{line.text}</span>
+                  </div>
+                </div>
+              </li>
+            );
+          }
+
+          return (
+            <li
+              key={`${step.stepid}-${lIdx}`}
+              className={`${indentClass} flex items-start gap-2 text-sm text-app-text leading-relaxed`}
+            >
+              <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2" />
+              <span className="min-w-0">{line.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Tiroir repliable d'explication / piège à éviter */}
+      {step.detail && (
+        <div className="rounded-xl bg-app-surface-subtle border border-app-card-border overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowDetail((v) => !v)}
+            aria-expanded={showDetail}
+            className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-app-primary-ink hover:bg-app-card transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5" />
+              Voir l’explication / le piège
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                showDetail ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          {showDetail && (
+            <div className="px-3 pb-3 pt-1 text-xs sm:text-sm text-app-text-muted leading-relaxed border-t border-app-card-border">
+              {step.detail}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Commandes prêtes à copier / agrandir */}
+      {step.commands && step.commands.length > 0 && (
+        <div className="space-y-2">
+          {step.commands.map((cmd) => {
+            const riskMeta = RISK_META[cmd.risk];
+            const isCopied = copiedCmdId === cmd.id;
+            return (
+              <div
+                key={cmd.id}
+                className="rounded-xl bg-app-surface-subtle border border-app-card-border p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge tone="neutral">{cmd.os.toUpperCase()}</Badge>
+                    <Badge tone={riskMeta.tone}>{riskMeta.label}</Badge>
+                    <span className="text-xs font-bold text-app-text">{cmd.label}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      onClick={() => onCopyCommand(cmd.id, cmd.command)}
+                    >
+                      {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {isCopied ? 'Copié' : 'Copier'}
+                    </Button>
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      onClick={() => onZoomCommand(cmd)}
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      Agrandir
+                    </Button>
+                  </div>
+                </div>
+                <code className="block font-mono text-xs sm:text-sm bg-app-card border border-app-card-border rounded-lg px-2.5 py-2 text-app-text whitespace-pre-wrap break-all select-all">
+                  {cmd.command}
+                </code>
+                {cmd.explanation && (
+                  <p className="text-xs text-app-text-muted">{cmd.explanation}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Schéma vectoriel technique */}
+      {step.diagramId && <RepairDiagrams id={step.diagramId} />}
+    </div>
+  );
+}
+
+/**
+ * Lecteur hybride de guides de réparation :
+ * - Fiches Insertech et docs OS : vue verticale scannable avec cases à cocher (+ bascule Mode Focus).
+ * - Démontages illustrés iFixit : mode Focus 1 étape + grande photo (+ bascule Vue liste).
+ */
 export default function IfixitGuideViewer({
   guide,
   onBack,
-  backLabel = 'Retour aux guides',
+  backLabel = 'Retour aux fiches',
+  offlineGuideId,
+  techName = 'Technicien',
+  brand = '',
+  model = '',
   onOpenArticle,
   onSearchIfixit,
-  openingArticleId = null
+  openingArticleId,
+  hideBackButton = false,
+  hideFeedback = false
 }: IfixitGuideViewerProps) {
-  const allowRemote = !isIfixitRelayed();
+  const allowRemoteImages = !isIfixitRelayed();
   const isLocal = Boolean(guide.localGuideId);
-  const links = guide.ifixitLinks ?? [];
+  const hasSteps = guide.steps && guide.steps.length > 0;
+  const hasIllustratedPhotos =
+    !isLocal && Boolean(guide.steps?.some((s) => (s.images || []).length > 0));
+
+  const [viewMode, setViewMode] = useState<'list' | 'focus'>(() =>
+    hasIllustratedPhotos ? 'focus' : 'list'
+  );
   const [stepIndex, setStepIndex] = useState(0);
-  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [fullResOverlayUrl, setFullResOverlayUrl] = useState<string | null>(null);
-  const [loadingFullRes, setLoadingFullRes] = useState(false);
+  const [imgIndex, setImgIndex] = useState(0);
+  const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => new Set());
+  const [zoomImgUrl, setZoomImgUrl] = useState<string | null>(null);
+  const [zoomCommand, setZoomCommand] = useState<GuideCommand | null>(null);
+  const [copiedCmdId, setCopiedCmdId] = useState<string | null>(null);
+
+  // Notes d'atelier et retour qualité
+  const [showNoteForm, setShowNoteForm] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteSavedMsg, setNoteSavedMsg] = useState(false);
+  const [feedbackVote, setFeedbackVote] = useState<'utile' | 'a_ameliorer' | null>(null);
+  const [feedbackReason, setFeedbackReason] = useState<GuideFeedbackReason>('trop_vague');
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackSent, setFeedbackSent] = useState(false);
+
+  const effectiveGuideId = offlineGuideId || guide.localGuideId || guide.zimPath || `ifixit-${guide.guideid}`;
+
+  const [matchingNotes, setMatchingNotes] = useState<WorkshopNote[]>([]);
 
   useEffect(() => {
-    setStepIndex(0);
-    setSelectedImageIdx(0);
-    setFullResOverlayUrl(null);
-    setLoadingFullRes(false);
-  }, [guide.guideid, guide.lang]);
-
-  useEffect(() => {
-    setSelectedImageIdx(0);
-    setFullResOverlayUrl(null);
-    setLoadingFullRes(false);
-  }, [stepIndex]);
-
-  useEffect(() => {
-    if (!fullResOverlayUrl) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFullResOverlayUrl(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fullResOverlayUrl]);
-
-  const totalSteps = guide.steps.length;
-  const activeStep = guide.steps[stepIndex] || null;
-  const activeImage = activeStep?.images[selectedImageIdx] || activeStep?.images[0] || null;
-  const activeImageUrl = activeImage
-    ? pickImage(allowRemote, activeImage.embeddedDataUrl, activeImage.medium, activeImage.standard, activeImage.thumbnail)
-    : '';
-  // Tablette : l'agrandissement montre l'image déjà reçue ; le PC hôte peut charger la haute résolution
-  const fullResUrl = activeImage
-    ? allowRemote
-      ? activeImage.original || activeImage.standard || activeImage.medium || ''
-      : activeImageUrl
-    : '';
-  const stepPct = totalSteps > 0 ? Math.round(((stepIndex + 1) / totalSteps) * 100) : 0;
-
-  // Au clic sur la miniature : tenter le chargement pleine résolution depuis l'API si disponible ;
-  // en cas d'échec ou hors-ligne, laisser l'image affichée telle quelle sans message d'erreur.
-  const handleImageClick = () => {
-    if (!fullResUrl || loadingFullRes) return;
-    if (!allowRemote) {
-      // Tablette : agrandir l'image déjà présente, sans aucune requête
-      setFullResOverlayUrl(fullResUrl);
+    if (hideFeedback) {
+      setMatchingNotes([]);
       return;
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    if (failedImages[fullResUrl]) return;
+    let active = true;
+    const loadNotes = async () => {
+      const all = await db.workshopNotes.toArray().catch(() => [] as WorkshopNote[]);
+      if (!active) return;
+      const normBrand = normalizeSearchText(brand);
+      const normModel = normalizeSearchText(model);
+      const filtered = all
+        .filter((n) => {
+          if (n.guideId && n.guideId === effectiveGuideId) return true;
+          const nb = normalizeSearchText(n.brand);
+          const nm = normalizeSearchText(n.modelKey);
+          if (normBrand && nb && (nb.includes(normBrand) || normBrand.includes(nb))) return true;
+          if (normModel && nm && (nm.includes(normModel) || normModel.includes(nm))) return true;
+          return false;
+        })
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      setMatchingNotes(filtered);
+    };
+    void loadNotes();
+    const unsub = registerSyncListener(() => {
+      void loadNotes();
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [effectiveGuideId, brand, model, hideFeedback]);
 
-    setLoadingFullRes(true);
-    const probe = new Image();
-    probe.onload = () => {
-      setLoadingFullRes(false);
-      setFullResOverlayUrl(fullResUrl);
-    };
-    probe.onerror = () => {
-      setLoadingFullRes(false);
-    };
-    probe.src = fullResUrl;
+  useEffect(() => {
+    setViewMode(hasIllustratedPhotos ? 'focus' : 'list');
+    setStepIndex(0);
+    setImgIndex(0);
+    setCheckedSteps(new Set());
+    setZoomImgUrl(null);
+    setFeedbackVote(null);
+    setFeedbackSent(false);
+  }, [guide.guideid, guide.localGuideId, guide.zimPath, hasIllustratedPhotos]);
+
+  useEffect(() => {
+    setImgIndex(0);
+  }, [stepIndex]);
+
+  const safeStepIndex = Math.min(Math.max(stepIndex, 0), Math.max((guide.steps?.length || 1) - 1, 0));
+  const currentStep = guide.steps[safeStepIndex];
+  const currentImages = currentStep?.images || [];
+  const activeImg = currentImages[Math.min(imgIndex, Math.max(currentImages.length - 1, 0))];
+  const mainImgUrl = pickImage(
+    allowRemoteImages,
+    activeImg?.embeddedDataUrl,
+    activeImg?.standard,
+    activeImg?.medium,
+    activeImg?.thumbnail
+  );
+  const fullImgUrl = pickImage(
+    allowRemoteImages,
+    activeImg?.embeddedDataUrl,
+    activeImg?.original,
+    activeImg?.standard,
+    activeImg?.medium
+  );
+
+  const handleCopyCommand = async (id: string, command: string) => {
+    try {
+      await navigator.clipboard?.writeText(command);
+    } catch {
+      // Clipboard bloqué
+    }
+    setCopiedCmdId(id);
+    window.setTimeout(() => {
+      setCopiedCmdId((prev) => (prev === id ? null : prev));
+    }, 1800);
   };
 
+  const toggleStepChecked = (stepId: number) => {
+    setCheckedSteps((prev) => {
+      const next = new Set(prev);
+      if (next.has(stepId)) next.delete(stepId);
+      else next.add(stepId);
+      return next;
+    });
+  };
+
+  const handleSaveWorkshopNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = noteText.trim();
+    if (!cleaned) return;
+    const now = Date.now();
+    const note: WorkshopNote = {
+      id: `note-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      brand: brand || guide.device || 'Générique',
+      modelKey: model || guide.title,
+      deviceLabel: [brand, model].filter(Boolean).join(' ') || guide.device,
+      text: cleaned,
+      author: techName || 'Technicien',
+      guideId: effectiveGuideId,
+      createdAt: now,
+      updatedAt: now
+    };
+    await networkManager.writeToDatabase('workshopNotes', 'put', note);
+    setNoteText('');
+    setShowNoteForm(false);
+    setNoteSavedMsg(true);
+    window.setTimeout(() => setNoteSavedMsg(false), 2200);
+  };
+
+  const handleSubmitVote = async (
+    vote: 'utile' | 'a_ameliorer',
+    reason?: GuideFeedbackReason,
+    comment?: string
+  ) => {
+    const now = Date.now();
+    const entry: GuideFeedback = {
+      id: `fb-${effectiveGuideId}-${now}`,
+      guideId: effectiveGuideId,
+      guideTitle: guide.title,
+      vote,
+      reason: vote === 'a_ameliorer' ? reason : undefined,
+      comment: comment?.trim() || undefined,
+      author: techName || 'Technicien',
+      resolved: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    await networkManager.writeToDatabase('guideFeedback', 'put', entry);
+    setFeedbackVote(vote);
+    setFeedbackSent(true);
+  };
+
+  const attributionText = useMemo(() => {
+    if (guide.attribution) return guide.attribution;
+    if (!isLocal && guide.guideid > 0) {
+      return `Article iFixit (${IFIXIT_LICENSE_LABEL})${guide.author ? ` — Auteur : ${guide.author}` : ''}`;
+    }
+    return '';
+  }, [guide.attribution, guide.author, guide.guideid, isLocal]);
+
   return (
-    <div className="space-y-4">
-      {/* En-tête du guide intégré */}
-      <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5 hover:border-primary/60"
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span>{backLabel}</span>
-          </button>
+    <div className="space-y-3">
+      {/* Barre de navigation supérieure + bascule Vue liste / Mode Focus */}
+      {(!hideBackButton || hasSteps) && (
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          {!hideBackButton ? (
+            <Button variant="subtle" size="sm" onClick={onBack}>
+              <ArrowLeft className="w-4 h-4" />
+              {backLabel}
+            </Button>
+          ) : (
+            <span />
+          )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-micro px-2.5 py-1 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
-              {guide.lang.toUpperCase()}
-            </span>
-            {isLocal && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-app-input border border-app-card-border text-app-text font-bold uppercase">
-                Fiche Insertech
-              </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {guide.fromCache && !isLocal && (
+              <Badge tone={guide.staleCache ? 'warning' : 'success'}>
+                <Database className="w-3 h-3" />
+                {guide.staleCache ? 'Cache local (> 7 j)' : 'Disponible hors-ligne'}
+              </Badge>
             )}
-            {isLocal && guide.brouillon && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-warning/15 border border-warning/40 text-warning font-bold uppercase">
-                Brouillon à relire
-              </span>
-            )}
-            {!isLocal && guide.fromCache && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase inline-flex items-center gap-1">
-                <Database size={11} aria-hidden="true" />
-                <span>En cache</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          {guide.device && (
-            <span className="text-micro uppercase font-bold text-app-primary-ink block">{guide.device}</span>
-          )}
-          <h4 className="text-lg sm:text-xl font-display font-bold text-app-text leading-snug">
-            {guide.title}
-          </h4>
-          {guide.introduction && (
-            <p className="text-xs sm:text-sm text-app-text-muted leading-relaxed">{guide.introduction}</p>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          {guide.difficulty && (
-            <span className="text-xs px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-app-text font-semibold inline-flex items-center gap-1.5">
-              <Gauge size={14} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Difficulté : {guide.difficulty}</span>
-            </span>
-          )}
-          {guide.timeRequired && (
-            <span className="text-xs px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-app-text font-semibold inline-flex items-center gap-1.5">
-              <Clock size={14} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Durée : {guide.timeRequired}</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Article iFixit : attribution exigée par la licence CC BY-NC-SA */}
-      {!isLocal && (
-        <div
-          data-testid="attribution-ifixit"
-          className="bg-app-card border border-app-card-border px-4 py-3 rounded-2xl text-xs text-app-text-muted flex flex-wrap items-center gap-x-2 gap-y-1"
-        >
-          <span className="font-bold text-app-text">Article iFixit</span>
-          {guide.author && <span>par {guide.author}</span>}
-          <span>• {IFIXIT_LICENSE_LABEL}</span>
-          {guide.url &&
-            (allowRemote ? (
-              <a
-                href={guide.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-app-primary-ink font-bold underline inline-flex items-center gap-1"
+            {hasSteps && (
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => setViewMode((m) => (m === 'list' ? 'focus' : 'list'))}
               >
-                <span>Voir sur iFixit</span>
-                <ExternalLink size={12} aria-hidden="true" />
-              </a>
+                {viewMode === 'list' ? (
+                  <>
+                    <Layers className="w-3.5 h-3.5" />
+                    Mode Focus
+                  </>
+                ) : (
+                  <>
+                    <ListChecks className="w-3.5 h-3.5" />
+                    Vue liste
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* En-tête synthétique de la fiche */}
+      <Card padding="md" className="space-y-3">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isLocal ? (
+              <Badge tone="primary">Fiche Insertech</Badge>
+            ) : guide.zimId ? (
+              <Badge tone="info">{guide.archiveName || 'Archive locale'}</Badge>
             ) : (
-              <span className="font-mono break-all">{guide.url}</span>
-            ))}
-        </div>
-      )}
-
-      {/* Fiche locale : articles iFixit complets liés (ouverts via le PC hôte) */}
-      {isLocal && (links.length > 0 || (guide.ifixitRecherche && onSearchIfixit)) && (
-        <div
-          role="region"
-          aria-label="Articles iFixit liés"
-          className="bg-app-card border border-app-card-border p-4 rounded-2xl space-y-2"
-        >
-          <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
-            <FileText size={14} aria-hidden="true" />
-            <span>Article complet iFixit</span>
-          </div>
-          {links.length > 0 && onOpenArticle && (
-            <div className="flex flex-col gap-2">
-              {links.map((link) => (
-                <button
-                  key={`${link.lang}-${link.guideId}`}
-                  type="button"
-                  disabled={openingArticleId === link.guideId}
-                  onClick={() => onOpenArticle(link)}
-                  className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border hover:border-primary/60 text-left text-sm text-app-text font-semibold cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
-                >
-                  {openingArticleId === link.guideId ? (
-                    <Loader2 size={15} className="animate-spin text-app-primary-ink shrink-0" aria-hidden="true" />
-                  ) : (
-                    <FileText size={15} className="text-app-primary-ink shrink-0" aria-hidden="true" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{link.title}</span>
-                  <span className="text-micro font-black uppercase text-app-primary-ink">{link.lang.toUpperCase()}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {links.length === 0 && guide.ifixitRecherche && onSearchIfixit && (
-            <button
-              type="button"
-              onClick={() => onSearchIfixit(guide.ifixitRecherche || '')}
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border hover:border-primary/60 text-sm text-app-text font-semibold cursor-pointer inline-flex items-center gap-2"
-            >
-              <Search size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Chercher l&apos;article iFixit</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Outils & pièces */}
-      {(guide.tools.length > 0 || guide.parts.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {guide.tools.length > 0 && (
-            <div className="bg-app-card border border-app-card-border p-4 rounded-2xl shadow-sm space-y-2">
-              <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
-                <Wrench size={14} aria-hidden="true" />
-                <span>Outils requis ({guide.tools.length})</span>
-              </div>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-app-text">
-                {guide.tools.map((tool, i) => (
-                  <li key={`${tool}-${i}`}>{tool}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {guide.parts.length > 0 && (
-            <div className="bg-app-card border border-app-card-border p-4 rounded-2xl shadow-sm space-y-2">
-              <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
-                <Package size={14} aria-hidden="true" />
-                <span>Pièces ({guide.parts.length})</span>
-              </div>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-app-text">
-                {guide.parts.map((part, i) => (
-                  <li key={`${part}-${i}`}>{part}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Navigation pas à pas */}
-      {totalSteps === 0 ? (
-        <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center text-sm text-app-text-muted">
-          Ce guide ne contient aucune étape détaillée.
-        </div>
-      ) : (
-        <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-display font-black uppercase text-app-primary-ink">
-                Étape {stepIndex + 1} / {totalSteps}
-              </span>
-              <span className="text-xs font-bold text-app-text-muted">{activeStep?.title}</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-app-input border border-app-card-border overflow-hidden">
-              <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${stepPct}%` }} />
-            </div>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {guide.steps.map((st, idx) => (
-                <button
-                  key={st.stepid}
-                  type="button"
-                  onClick={() => setStepIndex(idx)}
-                  aria-current={idx === stepIndex ? 'step' : undefined}
-                  className={`min-h-9 min-w-9 px-2.5 py-1 rounded-xl border text-xs font-display font-bold cursor-pointer ${
-                    idx === stepIndex
-                      ? 'bg-primary text-secondary border-primary'
-                      : 'bg-app-input text-app-text-muted border-app-card-border hover:border-primary/50'
-                  }`}
-                >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
+              <Badge tone="info">Guide iFixit ({guide.lang.toUpperCase()})</Badge>
+            )}
+            {guide.device && <Badge tone="neutral">{guide.device}</Badge>}
+            {guide.difficulty && (
+              <Badge tone="neutral">
+                <Gauge className="w-3 h-3" />
+                {guide.difficulty}
+              </Badge>
+            )}
+            {guide.timeRequired && (
+              <Badge tone="neutral">
+                <Clock className="w-3 h-3" />
+                {guide.timeRequired}
+              </Badge>
+            )}
           </div>
 
-          {activeStep && (
-            <div className="space-y-4">
-              {/* Photos de l'étape (clic pour charger l'image pleine résolution si disponible) */}
-              {activeStep.images.length > 0 && (
-                <div className="space-y-2">
-                  <div className="relative rounded-2xl overflow-hidden bg-app-input border border-app-card-border aspect-video flex items-center justify-center">
-                    {activeImageUrl && !failedImages[activeImageUrl] ? (
-                      <button
-                        type="button"
-                        onClick={handleImageClick}
-                        aria-label="Afficher l'image en pleine résolution"
-                        title={fullResUrl ? 'Cliquer pour tenter l’affichage pleine résolution' : undefined}
-                        className="relative w-full h-full flex items-center justify-center cursor-pointer group"
+          <h2 className="text-lg sm:text-xl font-extrabold text-app-text leading-snug">
+            {guide.title}
+          </h2>
+
+          {guide.introduction && (
+            <p className="text-sm text-app-text-muted leading-relaxed">{guide.introduction}</p>
+          )}
+        </div>
+
+        {(guide.tools.length > 0 || guide.parts.length > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-app-card-border">
+            {guide.tools.length > 0 && (
+              <div className="rounded-xl bg-app-surface-subtle border border-app-card-border p-3 space-y-1">
+                <p className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
+                  <Wrench className="w-3.5 h-3.5 text-app-primary-ink" />
+                  Outils requis
+                </p>
+                <p className="text-xs text-app-text-muted leading-relaxed">
+                  {guide.tools.join(' · ')}
+                </p>
+              </div>
+            )}
+            {guide.parts.length > 0 && (
+              <div className="rounded-xl bg-app-surface-subtle border border-app-card-border p-3 space-y-1">
+                <p className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-app-primary-ink" />
+                  Pièces ou composants
+                </p>
+                <p className="text-xs text-app-text-muted leading-relaxed">
+                  {guide.parts.join(' · ')}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* Sections documentaires Kiwix (Ubuntu-fr, SuperUser, ArchWiki) */}
+      {guide.sections && guide.sections.length > 0 && (
+        <div className="space-y-2.5">
+          {guide.sections.map((sec, idx) => (
+            <Card key={`${sec.heading}-${idx}`} padding="md" className="space-y-2.5">
+              <h3 className="text-sm sm:text-base font-extrabold text-app-text">{sec.heading}</h3>
+              {sec.warnings.map((w, wIdx) => (
+                <div
+                  key={wIdx}
+                  className="rounded-xl bg-warning-soft border border-warning-border px-3 py-2 text-xs text-warning font-semibold flex items-start gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{w}</span>
+                </div>
+              ))}
+              {sec.paragraphs.map((p, pIdx) => (
+                <p key={pIdx} className="text-sm text-app-text leading-relaxed">
+                  {p}
+                </p>
+              ))}
+              {sec.codeBlocks.map((code, cIdx) => {
+                const cmdObj: GuideCommand = {
+                  id: `sec-cmd-${idx}-${cIdx}`,
+                  os: 'linux',
+                  label: sec.heading,
+                  command: code,
+                  explanation: '',
+                  risk: 'lecture'
+                };
+                return (
+                  <div
+                    key={cIdx}
+                    className="rounded-xl bg-app-surface-subtle border border-app-card-border p-2.5 space-y-1.5"
+                  >
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        variant="subtle"
+                        size="sm"
+                        onClick={() => void handleCopyCommand(cmdObj.id, code)}
                       >
-                        <img
-                          src={activeImageUrl}
-                          alt={`${guide.title} - Étape ${stepIndex + 1}`}
-                          loading="lazy"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [activeImageUrl]: true }))
-                          }
-                          className="w-full h-full object-contain"
-                        />
-                        {fullResUrl && (
-                          <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-app-header/90 border border-app-card-border text-micro font-display font-bold uppercase text-app-text inline-flex items-center gap-1 shadow-sm">
-                            {loadingFullRes ? (
-                              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-                            ) : (
-                              <ZoomIn size={12} className="text-app-primary-ink" aria-hidden="true" />
-                            )}
-                            <span>HD</span>
+                        {copiedCmdId === cmdObj.id ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedCmdId === cmdObj.id ? 'Copié' : 'Copier'}
+                      </Button>
+                      <Button variant="subtle" size="sm" onClick={() => setZoomCommand(cmdObj)}>
+                        <Maximize2 className="w-3.5 h-3.5" />
+                        Agrandir
+                      </Button>
+                    </div>
+                    <code className="block font-mono text-xs text-app-text whitespace-pre-wrap break-all select-all">
+                      {code}
+                    </code>
+                  </div>
+                );
+              })}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* MODE FOCUS (1 étape + grande photo) */}
+      {hasSteps && viewMode === 'focus' && currentStep && (
+        <Card padding="md" className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Badge tone="primary">
+                  Étape {safeStepIndex + 1} / {guide.steps.length}
+                </Badge>
+                {currentStep.title && (
+                  <h3 className="text-sm sm:text-base font-bold text-app-text">
+                    {currentStep.title}
+                  </h3>
+                )}
+              </div>
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => toggleStepChecked(currentStep.stepid)}
+              >
+                <Check className="w-3.5 h-3.5" />
+                {checkedSteps.has(currentStep.stepid) ? 'Étape faite' : 'Marquer faite'}
+              </Button>
+            </div>
+
+            {/* Barre de progression GPU-only (scaleX) */}
+            <div className="h-1.5 rounded-full bg-app-surface-subtle overflow-hidden">
+              <div
+                className="h-full w-full rounded-full bg-primary origin-left transition-transform duration-200"
+                style={{
+                  transform: `scaleX(${(safeStepIndex + 1) / Math.max(guide.steps.length, 1)})`
+                }}
+              />
+            </div>
+          </div>
+
+          {currentImages.length > 0 && (
+            <div className="space-y-2">
+              <div className="relative rounded-xl bg-app-surface-subtle border border-app-card-border overflow-hidden aspect-[4/3] max-h-[340px] flex items-center justify-center">
+                {mainImgUrl ? (
+                  <>
+                    <img
+                      src={mainImgUrl}
+                      alt={`Étape ${safeStepIndex + 1}`}
+                      className="w-full h-full object-contain"
+                    />
+                    {fullImgUrl && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Afficher l'image en pleine résolution"
+                        onClick={() => setZoomImgUrl(fullImgUrl)}
+                        className="absolute bottom-2.5 right-2.5"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                        Zoom HD
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center gap-1.5 text-app-text-muted p-6 text-center">
+                    <ImageOff className="w-7 h-7 opacity-60" />
+                    <span className="text-xs">Photo indisponible hors connexion sur cet appareil</span>
+                  </div>
+                )}
+              </div>
+
+              {currentImages.length > 1 && (
+                <div className="flex flex-wrap gap-2">
+                  {currentImages.map((img, i) => {
+                    const thumb = pickImage(allowRemoteImages, img.embeddedDataUrl, img.thumbnail, img.medium);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setImgIndex(i)}
+                        className={`w-16 h-12 rounded-lg overflow-hidden border-2 shrink-0 transition-colors ${
+                          i === imgIndex ? 'border-primary' : 'border-app-card-border opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        {thumb ? (
+                          <img src={thumb} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="w-full h-full bg-app-surface-subtle flex items-center justify-center text-xs text-app-text-muted">
+                            {i + 1}
                           </span>
                         )}
                       </button>
-                    ) : (
-                      <div className="p-6 text-center text-app-text-muted space-y-1.5">
-                        <ImageOff size={24} className="mx-auto opacity-60" aria-hidden="true" />
-                        <p className="text-xs">{allowRemote ? 'Image indisponible hors-ligne' : 'Image en chargement ou indisponible'}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {activeStep.images.length > 1 && (
-                    <div className="flex flex-wrap gap-2">
-                      {activeStep.images.map((img, idx) => {
-                        const thumbUrl = pickImage(allowRemote, img.embeddedDataUrl, img.thumbnail, img.medium, img.standard);
-                        return (
-                          <button
-                            key={`${thumbUrl}-${idx}`}
-                            type="button"
-                            onClick={() => setSelectedImageIdx(idx)}
-                            aria-label={`Photo ${idx + 1} de l'étape ${stepIndex + 1}`}
-                            className={`w-16 h-12 rounded-xl overflow-hidden border-2 cursor-pointer bg-app-input ${
-                              idx === selectedImageIdx ? 'border-primary' : 'border-app-card-border opacity-75'
-                            }`}
-                          >
-                            {!failedImages[thumbUrl] ? (
-                              <img
-                                src={thumbUrl}
-                                alt=""
-                                loading="lazy"
-                                onError={() =>
-                                  setFailedImages((prev) => ({ ...prev, [thumbUrl]: true }))
-                                }
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-app-text-muted">
-                                <ImageOff size={14} aria-hidden="true" />
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
               )}
-
-              {/* Instructions numérotées + alertes caution / reminder / note */}
-              <ol className="space-y-2.5">
-                {activeStep.lines.map((line, idx) => {
-                  const style = BULLET_STYLES[line.bullet];
-                  if (style) {
-                    const IconComp =
-                      style.kind === 'caution'
-                        ? AlertTriangle
-                        : style.kind === 'reminder'
-                          ? BellRing
-                          : Info;
-                    return (
-                      <li
-                        key={`${idx}-${line.bullet}`}
-                        className={`p-3.5 rounded-2xl border flex items-start gap-2.5 text-sm ${style.containerCls}`}
-                      >
-                        <IconComp size={17} className={`${style.badgeCls} shrink-0 mt-0.5`} aria-hidden="true" />
-                        <div className="space-y-0.5 min-w-0">
-                          <span className={`text-micro font-black uppercase tracking-wider block ${style.badgeCls}`}>
-                            {style.label}
-                          </span>
-                          <span className="leading-snug">{line.text}</span>
-                        </div>
-                      </li>
-                    );
-                  }
-
-                  return (
-                    <li
-                      key={`${idx}-${line.bullet}`}
-                      className="p-3.5 rounded-2xl bg-app-input border border-app-card-border flex items-start gap-3 text-sm text-app-text"
-                    >
-                      <span className="w-6 h-6 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <span className="leading-snug">{line.text}</span>
-                    </li>
-                  );
-                })}
-              </ol>
             </div>
           )}
 
-          {/* Boutons Précédent / Suivant */}
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-app-card-border">
-            <button
-              type="button"
-              disabled={stepIndex === 0}
-              onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
-              className="min-h-12 px-4 py-2 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
+          <GuideStepBody
+            step={currentStep}
+            copiedCmdId={copiedCmdId}
+            onCopyCommand={handleCopyCommand}
+            onZoomCommand={setZoomCommand}
+          />
+
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-app-card-border">
+            <Button
+              variant="subtle"
+              size="md"
+              onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+              disabled={safeStepIndex === 0}
             >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Précédent</span>
-            </button>
-            <button
-              type="button"
-              disabled={stepIndex >= totalSteps - 1}
-              onClick={() => setStepIndex((prev) => Math.min(totalSteps - 1, prev + 1))}
-              className="min-h-12 px-5 py-2.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
+              <ArrowLeft className="w-4 h-4" />
+              Précédente
+            </Button>
+
+            <span className="text-xs font-semibold text-app-text-muted">
+              {safeStepIndex + 1} / {guide.steps.length}
+            </span>
+
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setStepIndex((i) => Math.min(guide.steps.length - 1, i + 1))}
+              disabled={safeStepIndex >= guide.steps.length - 1}
             >
-              <span>Suivant</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
+              Suivante
+              <ArrowRight className="w-4 h-4" />
+            </Button>
           </div>
+        </Card>
+      )}
+
+      {/* VUE LISTE SCANNABLE (fiches Insertech & mode checklist) */}
+      {hasSteps && viewMode === 'list' && (
+        <div className="space-y-2.5">
+          {guide.steps.map((step, idx) => {
+            const done = checkedSteps.has(step.stepid);
+            const firstImg = step.images?.[0];
+            const stepThumb = firstImg
+              ? pickImage(allowRemoteImages, firstImg.embeddedDataUrl, firstImg.medium, firstImg.thumbnail)
+              : '';
+            return (
+              <Card
+                key={step.stepid}
+                variant={done ? 'subtle' : 'default'}
+                padding="md"
+                className="space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleStepChecked(step.stepid)}
+                    className="flex items-start gap-3 text-left min-w-0 flex-1"
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                        done
+                          ? 'bg-success text-white border-success'
+                          : 'bg-app-primary-soft border-app-primary-soft-border text-app-primary-ink'
+                      }`}
+                    >
+                      {done ? <Check className="w-4 h-4" /> : <span className="text-xs font-extrabold">{idx + 1}</span>}
+                    </span>
+                    <div className="min-w-0">
+                      <h3
+                        className={`text-sm sm:text-base font-extrabold leading-snug ${
+                          done ? 'line-through text-app-text-muted' : 'text-app-text'
+                        }`}
+                      >
+                        {step.title || `Étape ${idx + 1}`}
+                      </h3>
+                    </div>
+                  </button>
+                  <Badge tone={done ? 'success' : 'neutral'}>
+                    {idx + 1}/{guide.steps.length}
+                  </Badge>
+                </div>
+
+                {stepThumb && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      aria-label="Afficher l'image en pleine résolution"
+                      onClick={() => setZoomImgUrl(stepThumb)}
+                      className="rounded-xl overflow-hidden border border-app-card-border w-32 h-24 shrink-0 relative group cursor-pointer"
+                    >
+                      <img src={stepThumb} alt={step.title} className="w-full h-full object-cover" />
+                    </button>
+                  </div>
+                )}
+
+                <GuideStepBody
+                  step={step}
+                  copiedCmdId={copiedCmdId}
+                  onCopyCommand={handleCopyCommand}
+                  onZoomCommand={setZoomCommand}
+                />
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Visionneuse pleine résolution (ouverte uniquement si l'image HD s'est chargée avec succès) */}
-      {fullResOverlayUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Image étape en pleine résolution"
-          onClick={() => setFullResOverlayUrl(null)}
-          className="fixed inset-0 z-50 bg-app-bg/95 p-4 flex flex-col items-center justify-center gap-3"
-        >
-          <div className="w-full max-w-5xl flex justify-end">
-            <button
-              type="button"
-              onClick={() => setFullResOverlayUrl(null)}
-              className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <X size={16} aria-hidden="true" />
-              <span>Fermer</span>
-            </button>
+      {/* Critères d'arrêt clairs */}
+      {guide.stopCriteria && (
+        <Card variant="subtle" padding="md" className="space-y-2.5">
+          <h3 className="text-sm font-extrabold text-app-text">Quand passer au bilan final ?</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="rounded-xl bg-success-soft border border-success-border p-2.5">
+              <p className="font-bold text-success">Réparé</p>
+              <p className="text-app-text mt-0.5">{guide.stopCriteria.repare}</p>
+            </div>
+            <div className="rounded-xl bg-info-soft border border-info-border p-2.5">
+              <p className="font-bold text-info">Pièce à commander</p>
+              <p className="text-app-text mt-0.5">{guide.stopCriteria.pieceACommander}</p>
+            </div>
+            <div className="rounded-xl bg-warning-soft border border-warning-border p-2.5">
+              <p className="font-bold text-warning">Boutique Insertech</p>
+              <p className="text-app-text mt-0.5">{guide.stopCriteria.boutiqueInsertech}</p>
+            </div>
+            <div className="rounded-xl bg-danger-soft border border-danger-border p-2.5">
+              <p className="font-bold text-danger">Irréparable</p>
+              <p className="text-app-text mt-0.5">{guide.stopCriteria.irreparable}</p>
+            </div>
           </div>
-          <img
-            src={fullResOverlayUrl}
-            alt={`${guide.title} - Pleine résolution`}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[82dvh] max-w-full object-contain rounded-2xl border border-app-card-border bg-app-card shadow-2xl"
-          />
+        </Card>
+      )}
+
+      {/* Articles iFixit associés (sur une fiche locale) */}
+      {((guide.ifixitLinks && guide.ifixitLinks.length > 0) || guide.ifixitRecherche) && (
+        <Card variant="subtle" padding="sm" className="space-y-2">
+          <p className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-app-primary-ink" />
+            Articles iFixit associés (démontage en images)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {guide.ifixitLinks?.map((link) => {
+              const isLoading = openingArticleId === link.guideId;
+              return (
+                <Button
+                  key={`${link.lang}-${link.guideId}`}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onOpenArticle?.(link)}
+                  disabled={openingArticleId != null}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  )}
+                  {link.title} ({link.lang.toUpperCase()})
+                </Button>
+              );
+            })}
+            {guide.ifixitRecherche && onSearchIfixit && (
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => onSearchIfixit(guide.ifixitRecherche!)}
+              >
+                <Search className="w-3.5 h-3.5" />
+                Chercher sur iFixit ({guide.ifixitRecherche})
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Notes d'atelier + vote Utile / À améliorer */}
+      {!hideFeedback && (
+        <Card variant="subtle" padding="sm" className="space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <StickyNote className="w-4 h-4 text-app-primary-ink" />
+              <span className="text-xs font-bold text-app-text">
+                Notes d’atelier ({matchingNotes.length})
+              </span>
+            </div>
+            <Button
+              variant="subtle"
+              size="sm"
+              onClick={() => setShowNoteForm((v) => !v)}
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5" />
+              Ajouter une note
+            </Button>
+          </div>
+
+          {noteSavedMsg && (
+            <p className="text-xs font-semibold text-success">
+              Note partagée en direct avec toute l’équipe !
+            </p>
+          )}
+
+          {showNoteForm && (
+            <form onSubmit={(e) => void handleSaveWorkshopNote(e)} className="space-y-2">
+              <textarea
+                rows={2}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder="Ex. Attention à la nappe trackpad sous la batterie sur ce modèle…"
+                className="w-full rounded-xl bg-app-card border border-app-card-border p-2.5 text-sm text-app-text placeholder:text-app-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setShowNoteForm(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={!noteText.trim()}>
+                  Publier pour l’équipe
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {matchingNotes.length > 0 && (
+            <div className="space-y-1.5">
+              {matchingNotes.slice(0, 4).map((note) => (
+                <div
+                  key={note.id}
+                  className="rounded-xl bg-app-card border border-app-card-border p-2.5 text-xs space-y-1"
+                >
+                  <p className="text-app-text font-medium">{note.text}</p>
+                  <p className="text-app-text-muted">
+                    Par {note.author} · {note.deviceLabel} ·{' '}
+                    {new Date(note.createdAt).toLocaleDateString('fr-CA')}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-app-card-border space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-app-text-muted">
+                Cette fiche t’a aidé ?
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={feedbackVote === 'utile' ? 'primary' : 'subtle'}
+                  size="sm"
+                  onClick={() => void handleSubmitVote('utile')}
+                >
+                  <ThumbsUp className="w-3.5 h-3.5" />
+                  Utile
+                </Button>
+                <Button
+                  variant={feedbackVote === 'a_ameliorer' ? 'danger' : 'subtle'}
+                  size="sm"
+                  onClick={() => {
+                    setFeedbackVote('a_ameliorer');
+                    setFeedbackSent(false);
+                  }}
+                >
+                  <ThumbsDown className="w-3.5 h-3.5" />
+                  À améliorer
+                </Button>
+              </div>
+            </div>
+
+            {feedbackVote === 'a_ameliorer' && !feedbackSent && (
+              <div className="rounded-xl bg-app-card border border-app-card-border p-3 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {FEEDBACK_REASONS.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setFeedbackReason(r.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                        feedbackReason === r.id
+                          ? 'bg-app-primary-soft border-app-primary-soft-border text-app-primary-ink'
+                          : 'bg-app-surface-subtle border-app-card-border text-app-text-muted'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={feedbackComment}
+                  onChange={(e) => setFeedbackComment(e.target.value)}
+                  placeholder="Précision rapide (optionnel)…"
+                  className="w-full h-9 px-3 rounded-lg bg-app-surface-subtle border border-app-card-border text-xs text-app-text"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void handleSubmitVote('a_ameliorer', feedbackReason, feedbackComment)}
+                  >
+                    Envoyer le retour
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {feedbackSent && (
+              <p className="text-xs font-semibold text-success">
+                Merci ! Ton retour a été enregistré pour améliorer l’encyclopédie.
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {attributionText && (
+        <div
+          data-testid="attribution-ifixit"
+          className="text-xs text-app-text-muted text-center px-2 flex flex-wrap items-center justify-center gap-2"
+        >
+          <span>{attributionText}</span>
+          {allowRemoteImages && guide.url && (
+            <a
+              href={guide.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-app-primary-ink underline"
+            >
+              Voir sur iFixit
+            </a>
+          )}
         </div>
       )}
+
+      {/* Modale Zoom photo HD */}
+      <Modal
+        isOpen={Boolean(zoomImgUrl)}
+        onClose={() => setZoomImgUrl(null)}
+        title="Image étape en pleine résolution"
+        icon={ZoomIn}
+        maxWidth="max-w-4xl"
+      >
+        {zoomImgUrl && (
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src={zoomImgUrl}
+              alt="Vue agrandie"
+              className="max-h-[70dvh] w-auto object-contain rounded-xl"
+            />
+            <Button variant="primary" size="md" onClick={() => setZoomImgUrl(null)}>
+              Fermer
+            </Button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modale commande plein écran lisible à 1 mètre */}
+      <Modal
+        isOpen={Boolean(zoomCommand)}
+        onClose={() => setZoomCommand(null)}
+        title={zoomCommand?.label || 'Commande à recopier'}
+        icon={Terminal}
+        maxWidth="max-w-3xl"
+      >
+        {zoomCommand && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-app-surface-subtle border-2 border-app-primary-soft-border p-5">
+              <code className="block font-mono text-xl sm:text-2xl font-bold text-app-text whitespace-pre-wrap break-all leading-relaxed select-all">
+                {zoomCommand.command}
+              </code>
+            </div>
+            {zoomCommand.explanation && (
+              <p className="text-sm text-app-text-muted">{zoomCommand.explanation}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => void handleCopyCommand(zoomCommand.id, zoomCommand.command)}
+              >
+                {copiedCmdId === zoomCommand.id ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                {copiedCmdId === zoomCommand.id ? 'Copié' : 'Copier'}
+              </Button>
+              <Button variant="primary" size="md" onClick={() => setZoomCommand(null)}>
+                Fermer
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

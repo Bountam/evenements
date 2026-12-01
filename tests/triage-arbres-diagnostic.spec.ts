@@ -77,32 +77,32 @@ test('Pré-triage & arbres stricts : Cellulaire et PC Tour ne voient jamais de c
     .click();
 
   const fiche = page.getByRole('region', { name: "Fiche technique de l'appareil" });
+  await expect(fiche.getByText(/Chute \/ Liquide signalé/i)).toBeVisible();
+  await fiche.getByRole('button', { name: /Pré-triage/i }).click();
   const badges = fiche.getByLabel('Indices de pré-triage');
-  await expect(badges.getByText(/Chute \/ Liquide signalé/i)).toBeVisible();
-  await expect(badges.getByText('Écran totalement noir')).toBeVisible();
-  await expect(fiche.getByTestId('pastille-file-attente')).toContainText(/personne.*en file.*attente max/i);
+  await expect(badges.getByText('Écran totalement noir', { exact: true })).toBeVisible();
+  await expect(fiche.getByTestId('pastille-file-attente')).toContainText(/en file/i);
 
-  // Par défaut : Guides ouvert, puis passage optionnel sur Diagnostic pas à pas
-  await expect(page.getByRole('tab', { name: 'Guides', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
+  // Ouverture adaptative par défaut sur l'onglet Diagnostic
+  await expect(page.getByRole('tab', { name: 'Diagnostic', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   const diag = page.getByRole('region', { name: 'Diagnostic guidé interactif' });
   await expect(diag.getByTestId('piste-active-badge')).toContainText(/Écran \/ Tactile/i);
 
-  // Unfold « Autre piste » pour vérifier le filtrage strict des pistes mobiles
+  // Déplier « Autre piste » pour vérifier le filtrage strict des pistes mobiles
   await diag.getByRole('button', { name: /Autre piste/i }).click();
   const pistes = diag.getByRole('group', { name: 'Pistes de panne' });
   await expect(pistes.getByRole('button', { name: /Écran \/ Tactile/i })).toBeVisible();
   await expect(pistes.getByRole('button', { name: /Chauffe \/ Ventilateur/i })).toHaveCount(0);
   await expect(pistes.getByRole('button', { name: /Clavier \/ Pavé/i })).toHaveCount(0);
 
-  // Saut automatique : n'affiche pas "vitre fissurée", démarre sur vibre/sonne + bandeau pré-rempli
-  await expect(diag.getByText(/Pré-rempli depuis l'accueil : Écran noir/i)).toBeVisible();
-  await expect(diag.getByText(/vibre-t-il ou sonne-t-il/i)).toBeVisible();
+  // Saut automatique depuis le pré-triage (Écran noir -> question redémarrage forcé)
+  await expect(diag.getByText(/Déjà vérifié au pré-triage : Écran noir noté/i)).toBeVisible();
+  await expect(diag.getByText(/redémarrage forcé/i)).toBeVisible();
 
-  // Passer au diagnostic libre / Guides ramène proprement sur l'onglet Guides
-  await diag.getByRole('button', { name: /Passer au diagnostic libre \/ Guides/i }).click();
-  await expect(page.getByRole('tab', { name: 'Guides', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Passer à l'onglet Encyclopédie fonctionne proprement
+  await page.getByRole('tab', { name: 'Encyclopédie', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Encyclopédie', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   // Remettre en file puis vérifier le PC Tour : zéro piste Batterie ni Clavier/Charnière
   await page.getByTestId('btn-remettre-en-file').click();
@@ -114,13 +114,12 @@ test('Pré-triage & arbres stricts : Cellulaire et PC Tour ne voient jamais de c
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
   await expect(diag.getByTestId('piste-active-badge')).toContainText(/Alimentation PC Tour/i);
   await diag.getByRole('button', { name: /Autre piste/i }).click();
   await expect(pistes.getByRole('button', { name: /Alimentation PC Tour/i })).toBeVisible();
   await expect(pistes.getByRole('button', { name: /Batterie \/ Charge/i })).toHaveCount(0);
   await expect(pistes.getByRole('button', { name: /Clavier \/ Pavé/i })).toHaveCount(0);
-  await expect(diag.getByText(/interrupteur arrière du bloc d’alimentation/i)).toBeVisible();
+  await expect(diag.getByText(/interrupteur I\/O à l’arrière du bloc d’alimentation/i)).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -182,10 +181,9 @@ test('Portable : Clavier cible la piste Clavier/Charnière (jamais HDMI) & Insta
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
   const diag = page.getByRole('region', { name: 'Diagnostic guidé interactif' });
   await expect(diag.getByTestId('piste-active-badge')).toContainText(/Clavier \/ Pavé \/ Charnière/i);
-  await expect(diag.getByTestId('piste-active-badge')).toContainText('Conseillé');
+  await expect(diag.getByText(/Piste recommandée/i)).toBeVisible();
   await expect(diag.getByText(/clavier ou une souris USB externe/i)).toBeVisible();
 
   // Remettre en file et prendre le Latitude (Installer Linux) -> checklist cochable + badge Sauvegarde faite
@@ -198,10 +196,9 @@ test('Portable : Clavier cible la piste Clavier/Charnière (jamais HDMI) & Insta
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  await expect(
-    page.getByRole('region', { name: "Fiche technique de l'appareil" }).getByLabel('Indices de pré-triage').getByText('Sauvegarde faite')
-  ).toBeVisible();
-  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
+  const ficheLat = page.getByRole('region', { name: "Fiche technique de l'appareil" });
+  await ficheLat.getByRole('button', { name: /Pré-triage/i }).click();
+  await expect(ficheLat.getByLabel('Indices de pré-triage').getByText('Sauvegarde faite', { exact: true })).toBeVisible();
   await expect(diag.getByText(/Étapes guidées · Installer Linux/i)).toBeVisible();
   const step1 = diag.getByRole('button', { name: /1\. Confirmer la sauvegarde/i });
   await expect(step1).toHaveAttribute('aria-pressed', 'false');

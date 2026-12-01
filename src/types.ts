@@ -199,6 +199,44 @@ export interface TriageDetails {
   liquidOrDrop?: boolean;
 }
 
+export type GuideCommandRisk = 'lecture' | 'modification' | 'destructif';
+
+export interface GuideCommand {
+  id: string;
+  os: 'windows' | 'linux' | 'mac' | 'bios';
+  label: string;
+  command: string;
+  explanation: string;
+  risk: GuideCommandRisk;
+}
+
+export type GuideDiagramId = 'm2-keys' | 'ddr-notches' | 'atx-24pin' | 'zif-edp' | 'multimeter-rails';
+
+export interface GuideStopCriteria {
+  repare: string;
+  pieceACommander: string;
+  boutiqueInsertech: string;
+  irreparable: string;
+}
+
+export interface DiagnosticTrailEntry {
+  treeId: string;
+  nodeId: string;
+  prompt: string;
+  choiceLabel: string;
+  timestamp: number;
+}
+
+export interface DiagnosticSavedResult {
+  treeId: string;
+  leafId: string;
+  cause: string;
+  statusSuggestion?: TicketStatus;
+  actions?: string[];
+  followUpType?: FollowUpType;
+  followUpPart?: string;
+}
+
 export interface RepairTicketExtraData {
   contact?: ContactInfo;
   consentContact?: boolean;
@@ -218,6 +256,9 @@ export interface RepairTicketExtraData {
   repairStage?: RepairStage;
   checkedDiagSteps?: string[];
   diagnosticChecks?: string[];
+  diagnosticTrail?: DiagnosticTrailEntry[];
+  diagnosticResult?: DiagnosticSavedResult | null;
+  consultedGuideIds?: string[];
   actionsPerformed?: string[];
   followUpType?: FollowUpType;
   followUpPart?: string;
@@ -327,6 +368,9 @@ export interface OfflineGuideStep {
   title: string;
   images: OfflineGuideImage[];
   lines: { text: string; bullet: string; level: number }[];
+  detail?: string;
+  commands?: GuideCommand[];
+  diagramId?: GuideDiagramId;
 }
 
 // Article iFixit complet lié à une fiche locale : s'ouvre dans l'application via la clé du PC hôte
@@ -363,4 +407,93 @@ export interface OfflineRepairGuide {
   // Nom de la personne qui a relu la fiche ; chaîne vide = brouillon à relire
   reluPar?: string;
   version?: number;
+  stopCriteria?: GuideStopCriteria;
+  suggestedActions?: string[];
+  suggestedPart?: string;
+  keywords?: string[];
+  markdownBody?: string;
+}
+
+export interface WorkshopNote {
+  id: string;
+  brand: string;
+  modelKey: string;
+  deviceLabel: string;
+  text: string;
+  author: string;
+  guideId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type GuideFeedbackReason = 'trop_vague' | 'obsolete' | 'manque_etape' | 'erreur' | 'autre';
+
+export interface GuideFeedback {
+  id: string;
+  guideId: string;
+  guideTitle: string;
+  vote: 'utile' | 'a_ameliorer';
+  reason?: GuideFeedbackReason;
+  comment?: string;
+  author?: string;
+  resolved?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type ZimCategory = 'ifixit' | 'docs_os' | 'qa' | 'autre';
+
+export interface ZimArchiveInfo {
+  id: string;
+  fileName: string;
+  name: string;
+  category: ZimCategory;
+  lang: 'fr' | 'en' | 'multi';
+  sizeBytes: number;
+}
+
+export interface ZimStatus {
+  engineAvailable: boolean;
+  running: boolean;
+  dir: string;
+  archives: ZimArchiveInfo[];
+  error?: string;
+}
+
+export interface ZimSearchHit {
+  zimId: string;
+  path: string;
+  title: string;
+  snippet: string;
+  category: ZimCategory;
+  lang: 'fr' | 'en' | 'multi';
+  archiveName: string;
+}
+
+export interface ZimArticleSection {
+  heading: string;
+  paragraphs: string[];
+  codeBlocks: string[];
+  warnings: string[];
+}
+
+export interface ZimArticleDetail {
+  zimId: string;
+  path: string;
+  title: string;
+  category: ZimCategory;
+  lang: 'fr' | 'en' | 'multi';
+  archiveName: string;
+  attribution: string;
+  tools: string[];
+  parts: string[];
+  introduction: string;
+  steps: {
+    stepid: number;
+    orderby: number;
+    title: string;
+    lines: { text: string; bullet: string; level: number }[];
+    images: { path: string; embeddedDataUrl?: string }[];
+  }[];
+  sections: ZimArticleSection[];
 }

@@ -1,21 +1,40 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search,
-  BookOpen,
-  WifiOff,
-  RefreshCw,
-  Database,
   ArrowRight,
+  BookOpen,
+  Database,
+  FileCode2,
+  HardDrive,
   ImageOff,
-  Stethoscope,
   KeyRound,
-  Library
+  Library,
+  Loader2,
+  MessageSquarePlus,
+  RefreshCw,
+  Search,
+  StickyNote,
+  Stethoscope,
+  WifiOff,
+  Wrench
 } from 'lucide-react';
-import type { IfixitArticleLink, OfflineRepairGuide, RepairTicket } from '../../../types';
-import { registerSyncListener } from '../../../db';
+import Card from '../../shared/Card';
+import Button from '../../shared/Button';
+import Badge from '../../shared/Badge';
+import EmptyState from '../../shared/EmptyState';
+import type {
+  IfixitArticleLink,
+  OfflineRepairGuide,
+  RepairTicket,
+  WorkshopNote,
+  ZimSearchHit,
+  ZimStatus
+} from '../../../types';
+import { db, registerSyncListener } from '../../../db';
 import { networkManager } from '../../../network';
 import { buildIfixitQueries, getDiagnosticSuggestions } from '../../../utils/repairLexicon';
+import { normalizeSearchText, scoreFuzzyMatch } from '../../../utils/encyclopedieSearch';
 import {
+  BUILTIN_REPAIR_GUIDES,
   extractBrandTags,
   getAllOfflineGuides,
   matchOfflineGuidesForTicket,
@@ -34,22 +53,33 @@ import {
   type IfixitGuideSummary,
   type IfixitLang
 } from '../../../services/ifixitService';
+import {
+  getZimArticle,
+  getZimStatus,
+  searchZimLibrary,
+  zimArticleToViewerDetail
+} from '../../../services/zimService';
 import IfixitGuideViewer from './IfixitGuideViewer';
+
+export type EncyclopedieSourceFilter = 'all' | 'insertech' | 'ifixit' | 'docs';
 
 interface IfixitGuidesPanelProps {
   ticket: RepairTicket;
   embedded?: boolean;
   focusKeyword?: string | null;
+  openGuideId?: string | null;
+  onClearOpenGuideId?: () => void;
+  onConsultGuide?: (guideId: string) => void;
+  techName?: string;
   onOpenDiagnostic?: () => void;
   onOpenLibrary?: () => void;
 }
 
-type LangFilter = 'all' | 'fr' | 'en';
-
-// Photos d'un article relayé par le PC hôte, arrivées après le texte
 function withRelayImages(guide: IfixitGuideDetail, images: Record<string, string>): IfixitGuideDetail {
   if (guide.localGuideId || Object.keys(images).length === 0) return guide;
-  const prefix = `${guide.lang}-${guide.guideid}-`;
+  const prefix = guide.zimPath
+    ? `zim-${guide.zimId || ''}-${guide.zimPath}-`
+    : `${guide.lang}-${guide.guideid}-`;
   return {
     ...guide,
     steps: guide.steps.map((step, si) => ({
@@ -83,670 +113,747 @@ export default function IfixitGuidesPanel({
   ticket,
   embedded = false,
   focusKeyword = null,
+  openGuideId = null,
+  onClearOpenGuideId,
+  onConsultGuide,
+  techName = 'Technicien',
   onOpenDiagnostic,
   onOpenLibrary
 }: IfixitGuidesPanelProps) {
   const ticketRef = useRef(ticket);
   ticketRef.current = ticket;
 
-  const symptomsKey = Array.isArray(ticket.extraData?.symptoms)
-    ? ticket.extraData.symptoms.join('|')
-    : '';
-  const triageDetailsKey = Array.isArray(ticket.extraData?.triage?.symptomDetails)
-    ? ticket.extraData.triage.symptomDetails.join('|')
-    : '';
-  const ticketBrandSource = `${ticket.extraData?.brand || ''} ${ticket.objectName || ''}`;
-  const ticketContentKey = [
-    ticket.id,
-    ticket.objectCategory,
-    ticket.operatingSystem,
-    ticket.objectName,
-    ticket.initialDiagnosis,
-    symptomsKey,
-    triageDetailsKey
-  ].join('::');
+  const isTabletRelayed = isIfixitRelayed();
+  const brand = String(ticket.extraData?.brand || '');
+  const model = String(ticket.extraData?.model || '');
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const initialQueries = useMemo(() => buildIfixitQueries(ticketRef.current), [ticketContentKey]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const suggestions = useMemo(() => getDiagnosticSuggestions(ticketRef.current), [ticketContentKey]);
-  const ticketBrands = useMemo(
-    () => extractBrandTags(ticketBrandSource),
-    [ticketBrandSource]
+  const [sourceFilter, setSourceFilter] = useState<EncyclopedieSourceFilter>('all');
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [allGuides, setAllGuides] = useState<OfflineRepairGuide[]>([]);
+  const [matchedLocalGuides, setMatchedLocalGuides] = useState<OfflineRepairGuide[]>([]);
+  const [localReady, setLocalReady] = useState(false);
+
+  // Archives Kiwix (.zim) & iFixit
+  const [zimStatus, setZimStatus] = useState<ZimStatus>({
+    engineAvailable: false,
+    running: false,
+    dir: '',
+    archives: []
+  });
+  const [zimHits, setZimHits] = useState<ZimSearchHit[]>([]);
+  const [zimLoading, setZimLoading] = useState(false);
+
+  const [ifixitResults, setIfixitResults] = useState<IfixitGuideSummary[]>([]);
+  const [ifixitLoading, setIfixitLoading] = useState(false);
+  const [ifixitError, setIfixitError] = useState<string | null>(null);
+  const [hasSearchedRemote, setHasSearchedRemote] = useState(false);
+
+  // Lecteur actif (fiche locale, ZIM ou iFixit) : ouverture synchrone dès le 1er rendu si openGuideId correspond
+  const [activeGuide, setActiveGuide] = useState<IfixitGuideDetail | null>(() => {
+    if (!openGuideId) return null;
+    const initialFound = BUILTIN_REPAIR_GUIDES.find((g) => g.id === openGuideId);
+    return initialFound ? offlineGuideToViewerDetail(initialFound) : null;
+  });
+  const [activeOfflineId, setActiveOfflineId] = useState<string | undefined>(() =>
+    openGuideId && BUILTIN_REPAIR_GUIDES.some((g) => g.id === openGuideId) ? openGuideId : undefined
   );
-  const ticketBrandsRef = useRef(ticketBrands);
-  ticketBrandsRef.current = ticketBrands;
-
-  const [query, setQuery] = useState(initialQueries.frQuery);
-  const [langFilter, setLangFilter] = useState<LangFilter>('all');
-  const [offlineGuides, setOfflineGuides] = useState<OfflineRepairGuide[]>([]);
-  const [results, setResults] = useState<IfixitGuideSummary[]>([]);
-  const [loadingSearch, setLoadingSearch] = useState(false);
-  const [fromCache, setFromCache] = useState(false);
-  const [offlineState, setOfflineState] = useState(false);
-  const [usedFallbackEn, setUsedFallbackEn] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-
-  const [selectedGuide, setSelectedGuide] = useState<IfixitGuideDetail | null>(null);
-  const [loadingGuideId, setLoadingGuideId] = useState<number | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
-  const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredIfixitApiKey());
-  const [apiKeyConfigured, setApiKeyConfigured] = useState(() => hasIfixitApiKey());
-  const [isManualQuery, setIsManualQuery] = useState(false);
-  const [showManualSearch, setShowManualSearch] = useState(!embedded);
-  // Tablette : les articles passent par le PC hôte, qui seul détient la clé
-  const relayed = isIfixitRelayed();
-  const [keyTest, setKeyTest] = useState<{ ok: boolean; message: string } | null>(null);
-  const [testingKey, setTestingKey] = useState(false);
-  const [relayThumbs, setRelayThumbs] = useState<Record<string, string>>({});
+  const prevTicketIdRef = useRef<string>(ticket.id);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [openingArticleId, setOpeningArticleId] = useState<number | null>(null);
   const [relayImages, setRelayImages] = useState<Record<string, string>>({});
-  // Fiche locale d'où l'article a été ouvert (le retour y ramène)
-  const [parentGuide, setParentGuide] = useState<IfixitGuideDetail | null>(null);
-  const openSeq = useRef(0);
-  const searchSeq = useRef(0);
-  const lastAutoSearchKeyRef = useRef<string>('');
+  const [relayThumbs, setRelayThumbs] = useState<Record<string, string>>({});
 
-  const loadRelevantOffline = useCallback(async (manualText?: string) => {
-    const currentTicket = ticketRef.current;
-    const all = await getAllOfflineGuides();
-    if (manualText && manualText.trim()) {
-      const localHits = searchOfflineGuidesLibrary(manualText, all);
-      if (networkManager.role === 'client') {
-        const hostHits = await networkManager.searchHostGuides(manualText, currentTicket.id);
-        const byId = new Map<string, OfflineRepairGuide>();
-        for (const g of [...hostHits, ...localHits]) byId.set(g.id, g);
-        const merged = Array.from(byId.values());
-        setOfflineGuides((prev) => (sameOfflineGuides(prev, merged) ? prev : merged));
-        return merged;
-      }
-      setOfflineGuides((prev) => (sameOfflineGuides(prev, localHits) ? prev : localHits));
-      return localHits;
+  // Clé API iFixit inline (PC hôte uniquement)
+  const [showKeyForm, setShowKeyForm] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState(() => getStoredIfixitApiKey());
+  const [keyStatusMsg, setKeyStatusMsg] = useState<string | null>(null);
+
+  // Ajout rapide de note d'atelier
+  const [showQuickNote, setShowQuickNote] = useState(false);
+  const [quickNoteText, setQuickNoteText] = useState('');
+
+  const [allNotes, setAllNotes] = useState<WorkshopNote[]>([]);
+
+  const suggestedQueries = useMemo(() => {
+    const built = buildIfixitQueries(ticket);
+    const sug = getDiagnosticSuggestions(ticket);
+    const pills = [built.frQuery, ...sug.suggestedKeywords.fr.slice(0, 3)].filter(Boolean);
+    return Array.from(new Set(pills)).slice(0, 4);
+  }, [ticket]);
+
+  const loadLocalLibrary = useCallback(async () => {
+    try {
+      const [all, notes] = await Promise.all([
+        getAllOfflineGuides(),
+        db.workshopNotes.toArray().catch(() => [] as WorkshopNote[])
+      ]);
+      const matched = matchOfflineGuidesForTicket(ticketRef.current, all);
+      setAllGuides((prev) => (sameOfflineGuides(prev, all) ? prev : all));
+      setMatchedLocalGuides((prev) => (sameOfflineGuides(prev, matched) ? prev : matched));
+      setAllNotes(notes);
+      setLocalReady(true);
+    } catch {
+      setLocalReady(true);
     }
-
-    const matched = matchOfflineGuidesForTicket(currentTicket, all, 6);
-    setOfflineGuides((prev) => (sameOfflineGuides(prev, matched) ? prev : matched));
-    return matched;
   }, []);
 
-  const runSearch = useCallback(
-    async (searchText: string, enQueryHint?: string, forceRefresh = false, manual = false) => {
-      const cleaned = searchText.trim();
-      if (!cleaned) return;
-      const seq = ++searchSeq.current;
-      setLoadingSearch(true);
-      setSearchError(null);
-      setDetailError(null);
-      setIsManualQuery(manual);
-
-      try {
-        await loadRelevantOffline(manual ? cleaned : undefined);
-        const res = await searchIfixitGuides(cleaned, {
-          enQuery: enQueryHint || cleaned,
-          forceRefresh,
-          onThumb: (guideid, lang, dataUrl) => setRelayThumbs((prev) => ({ ...prev, [`${lang}-${guideid}`]: dataUrl }))
-        });
-        if (seq !== searchSeq.current) return;
-
-        // Exclure aussi côté résultats iFixit les marques manifestement incompatibles si la marque du ticket est connue
-        const activeBrands = ticketBrandsRef.current;
-        const brandFiltered =
-          !manual && activeBrands.length > 0
-            ? res.results.filter((r) => {
-                const guideBrands = extractBrandTags(`${r.title} ${r.device}`);
-                return guideBrands.length === 0 || guideBrands.some((b) => activeBrands.includes(b));
-              })
-            : res.results;
-
-        setResults(brandFiltered);
-        setFromCache(res.fromCache);
-        setOfflineState(res.offline);
-        setUsedFallbackEn(res.usedFallbackEn);
-        setSearchError(res.error || null);
-      } catch {
-        if (seq !== searchSeq.current) return;
-        setResults([]);
-        setOfflineState(true);
-        setSearchError('Impossible de joindre iFixit.');
-      } finally {
-        if (seq === searchSeq.current) setLoadingSearch(false);
-      }
-    },
-    [loadRelevantOffline]
-  );
-
   useEffect(() => {
-    const autoKey = `${ticket.id}::${initialQueries.frQuery}::${initialQueries.enQuery}`;
-    if (lastAutoSearchKeyRef.current === autoKey) return;
-    const isSameTicket = lastAutoSearchKeyRef.current.startsWith(`${ticket.id}::`);
-    lastAutoSearchKeyRef.current = autoKey;
-    if (!isSameTicket) {
-      setSelectedGuide(null);
-      setParentGuide(null);
-    }
-    setQuery(initialQueries.frQuery);
-    void runSearch(initialQueries.frQuery, initialQueries.enQuery, false, false);
-  }, [ticket.id, initialQueries.frQuery, initialQueries.enQuery, runSearch]);
-
-  useEffect(() => {
-    if (!focusKeyword || !focusKeyword.trim()) return;
-    const focused = `${ticketRef.current.objectName} ${focusKeyword}`.trim();
-    setSelectedGuide(null);
-    setQuery(focused);
-    void runSearch(focused, focused, false, true);
-  }, [ticket.id, focusKeyword, runSearch]);
-
-  // Se rafraîchit automatiquement dès que le Laptop serveur pousse un guide pertinent via GUIDES_SYNC
-  useEffect(() => {
-    const unsub = registerSyncListener(() => {
-      if (!isManualQuery) {
-        void loadRelevantOffline();
-      }
+    void loadLocalLibrary();
+    return registerSyncListener(() => {
+      void loadLocalLibrary();
     });
-    return unsub;
-  }, [isManualQuery, loadRelevantOffline]);
+  }, [loadLocalLibrary, ticket.id]);
 
-  const openArticle = async (guideid: number, lang: IfixitLang, from: IfixitGuideDetail | null = null) => {
-    const seq = ++openSeq.current;
-    setLoadingGuideId(guideid);
-    setDetailError(null);
+  // Statut initial Kiwix .zim
+  useEffect(() => {
+    let active = true;
+    getZimStatus()
+      .then((s) => {
+        if (active) setZimStatus(s);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ticket.id]);
+
+  // Réinitialiser uniquement lors d'un vrai changement d'appareil (jamais au montage initial)
+  useEffect(() => {
+    if (prevTicketIdRef.current === ticket.id) return;
+    prevTicketIdRef.current = ticket.id;
+    setActiveGuide(null);
+    setActiveOfflineId(undefined);
+    setSearchInput('');
+    setIfixitResults([]);
+    setZimHits([]);
+    setHasSearchedRemote(false);
+    setIfixitError(null);
+  }, [ticket.id]);
+
+  // Réagir à un focusKeyword venant du diagnostic
+  useEffect(() => {
+    if (focusKeyword && focusKeyword.trim()) {
+      setSearchInput(focusKeyword.trim());
+      setActiveGuide(null);
+    }
+  }, [focusKeyword]);
+
+  // Ouvrir directement une fiche ciblée (ex. depuis Diagnostic ou Boîte à outils)
+  useEffect(() => {
+    if (!openGuideId) return;
+    const pool = allGuides.length > 0 ? allGuides : BUILTIN_REPAIR_GUIDES;
+    const found = pool.find((g) => g.id === openGuideId);
+    if (found) {
+      setActiveGuide(offlineGuideToViewerDetail(found));
+      setActiveOfflineId(found.id);
+      onConsultGuide?.(found.id);
+      onClearOpenGuideId?.();
+    }
+  }, [openGuideId, allGuides, onConsultGuide, onClearOpenGuideId]);
+
+  // Filtrage + recherche floue sur les notes d'atelier
+  const matchingNotes = useMemo(() => {
+    const q = searchInput.trim();
+    const normBrand = normalizeSearchText(brand);
+    const normModel = normalizeSearchText(model);
+    const normObj = normalizeSearchText(ticket.objectName || '');
+
+    return allNotes
+      .filter((note) => {
+        if (q) {
+          return (
+            scoreFuzzyMatch(q, {
+              title: note.deviceLabel,
+              keywords: `${note.brand} ${note.modelKey} ${note.author}`,
+              body: note.text
+            }) > 0
+          );
+        }
+        const nb = normalizeSearchText(note.brand);
+        const nm = normalizeSearchText(note.modelKey);
+        if (normBrand && nb && (nb.includes(normBrand) || normBrand.includes(nb))) return true;
+        if (normModel && nm && (nm.includes(normModel) || normModel.includes(nm))) return true;
+        if (normObj && nm && normObj.includes(nm)) return true;
+        return false;
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [allNotes, searchInput, brand, model, ticket.objectName]);
+
+  // Fiches Insertech affichées (recommandées si recherche vide, fuzzy sinon)
+  const displayedLocalGuides = useMemo(() => {
+    const q = searchInput.trim();
+    if (!q) return matchedLocalGuides;
+    return searchOfflineGuidesLibrary(q, allGuides);
+  }, [searchInput, matchedLocalGuides, allGuides]);
+
+  // Lancer la recherche Kiwix .zim dès que la requête change et qu'une archive est active
+  useEffect(() => {
+    const q = searchInput.trim();
+    if (q.length < 2 || (!zimStatus.running && zimStatus.archives.length === 0)) {
+      if (q.length < 2) setZimHits([]);
+      return;
+    }
+    let cancelled = false;
+    const cat =
+      sourceFilter === 'ifixit'
+        ? 'ifixit'
+        : sourceFilter === 'docs'
+          ? 'docs_os'
+          : 'all';
+    const timer = window.setTimeout(async () => {
+      setZimLoading(true);
+      try {
+        const hits = await searchZimLibrary(q, cat);
+        if (!cancelled) setZimHits(hits);
+      } finally {
+        if (!cancelled) setZimLoading(false);
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchInput, sourceFilter, zimStatus.running, zimStatus.archives.length]);
+
+  const handleOpenLocalGuide = (guide: OfflineRepairGuide) => {
+    setActiveGuide(offlineGuideToViewerDetail(guide));
+    setActiveOfflineId(guide.id);
+    onConsultGuide?.(guide.id);
+  };
+
+  const handleOpenZimHit = async (hit: ZimSearchHit) => {
+    const hitKey = `${hit.zimId}:${hit.path}`;
+    setOpeningId(hitKey);
     try {
-      const detail = await getIfixitGuideDetail(guideid, lang, {
-        onImage: (si, ii, dataUrl) =>
-          setRelayImages((prev) => ({ ...prev, [`${lang}-${guideid}-${si}-${ii}`]: dataUrl }))
+      const article = await getZimArticle(hit.zimId, hit.path, (si, ii, dataUrl) => {
+        setRelayImages((prev) => ({
+          ...prev,
+          [`zim-${hit.zimId}-${hit.path}-${si}-${ii}`]: dataUrl
+        }));
       });
-      if (seq !== openSeq.current) return;
-      setResults((prev) =>
-        prev.map((item) =>
-          item.guideid === guideid && item.lang === lang ? { ...item, isCachedDetail: true } : item
-        )
-      );
-      setParentGuide(from);
-      setSelectedGuide(detail);
-    } catch (err) {
-      if (seq !== openSeq.current) return;
-      const message = err instanceof Error ? err.message : "Impossible d'ouvrir ce guide en mode hors-ligne.";
-      // Depuis une fiche locale : revenir à la liste pour afficher le message
-      if (from) setSelectedGuide(null);
-      setDetailError(message);
+      setActiveGuide(zimArticleToViewerDetail(article));
+      setActiveOfflineId(undefined);
+      onConsultGuide?.(hitKey);
+    } catch (e) {
+      setIfixitError(e instanceof Error ? e.message : 'Impossible d’ouvrir cet article hors-ligne.');
     } finally {
-      if (seq === openSeq.current) setLoadingGuideId(null);
+      setOpeningId(null);
     }
   };
 
-  const handleOpenGuide = (summary: IfixitGuideSummary) => openArticle(summary.guideid, summary.lang);
+  const handleSearchArchives = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? searchInput).trim() || buildIfixitQueries(ticket).frQuery;
+    if (!q) return;
+    setIfixitError(null);
+    setHasSearchedRemote(true);
 
-  if (selectedGuide) {
-    const isArticleFromLocal = Boolean(parentGuide) && !selectedGuide.localGuideId;
+    if (zimStatus.running || zimStatus.archives.length > 0) {
+      setZimLoading(true);
+      try {
+        const hits = await searchZimLibrary(
+          q,
+          sourceFilter === 'ifixit' ? 'ifixit' : sourceFilter === 'docs' ? 'docs_os' : 'all'
+        );
+        setZimHits(hits);
+      } finally {
+        setZimLoading(false);
+      }
+    }
+
+    if (sourceFilter !== 'docs') {
+      setIfixitLoading(true);
+      try {
+        const built = buildIfixitQueries(ticket);
+        const resp = await searchIfixitGuides(q, {
+          enQuery: built.enQuery,
+          onThumb: (guideid, lang, dataUrl) => {
+            setRelayThumbs((prev) => ({ ...prev, [`${lang}-${guideid}`]: dataUrl }));
+          }
+        });
+        setIfixitResults(resp.results || []);
+        if (resp.error) setIfixitError(resp.error);
+      } catch (e) {
+        setIfixitError(
+          e instanceof Error ? e.message : 'Recherche dans les archives iFixit indisponible.'
+        );
+      } finally {
+        setIfixitLoading(false);
+      }
+    }
+  };
+
+  const handleOpenIfixitGuide = async (guideid: number, lang: IfixitLang) => {
+    setOpeningArticleId(guideid);
+    setIfixitError(null);
+    try {
+      const detail = await getIfixitGuideDetail(guideid, lang, {
+        onImage: (si, ii, dataUrl) => {
+          setRelayImages((prev) => ({ ...prev, [`${lang}-${guideid}-${si}-${ii}`]: dataUrl }));
+        }
+      });
+      setActiveGuide(detail);
+      setActiveOfflineId(undefined);
+      onConsultGuide?.(`ifixit-${guideid}`);
+    } catch (e) {
+      setIfixitError(
+        e instanceof Error ? e.message : 'Impossible de charger cet article iFixit.'
+      );
+    } finally {
+      setOpeningArticleId(null);
+    }
+  };
+
+  const handleOpenLinkedArticle = async (link: IfixitArticleLink) => {
+    await handleOpenIfixitGuide(link.guideId, link.lang);
+  };
+
+  const handleSaveQuickNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickNoteText.trim();
+    if (!cleaned) return;
+    const now = Date.now();
+    const note: WorkshopNote = {
+      id: `note-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      brand: brand || extractBrandTags(ticket.objectName)[0] || 'Générique',
+      modelKey: model || ticket.objectName,
+      deviceLabel: ticket.objectName,
+      text: cleaned,
+      author: techName || 'Technicien',
+      createdAt: now,
+      updatedAt: now
+    };
+    await networkManager.writeToDatabase('workshopNotes', 'put', note);
+    setQuickNoteText('');
+    setShowQuickNote(false);
+  };
+
+  const handleSaveHostKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIfixitApiKey(apiKeyDraft);
+    const res = await testIfixitApiKey();
+    setKeyStatusMsg(res.message);
+    if (res.ok) {
+      setShowKeyForm(false);
+      void handleSearchArchives();
+    }
+  };
+
+  // Si un guide est ouvert, afficher directement le lecteur hybride
+  if (activeGuide) {
+    const renderedGuide = withRelayImages(activeGuide, relayImages);
     return (
       <IfixitGuideViewer
-        guide={withRelayImages(selectedGuide, relayImages)}
-        backLabel={isArticleFromLocal ? 'Retour à la fiche' : 'Retour aux guides'}
-        openingArticleId={loadingGuideId}
+        guide={renderedGuide}
+        offlineGuideId={activeOfflineId}
+        techName={techName}
+        brand={brand || ticket.objectName}
+        model={model}
         onBack={() => {
-          if (isArticleFromLocal) {
-            setSelectedGuide(parentGuide);
-            setParentGuide(null);
-          } else {
-            setSelectedGuide(null);
-          }
+          setActiveGuide(null);
+          setActiveOfflineId(undefined);
         }}
-        onOpenArticle={(link: IfixitArticleLink) => void openArticle(link.guideId, link.lang, selectedGuide)}
+        onOpenArticle={(link) => void handleOpenLinkedArticle(link)}
         onSearchIfixit={(terms) => {
-          setSelectedGuide(null);
-          setParentGuide(null);
-          setQuery(terms);
-          void runSearch(terms, terms, false, true);
+          setActiveGuide(null);
+          setActiveOfflineId(undefined);
+          setSearchInput(terms);
+          setSourceFilter('ifixit');
+          void handleSearchArchives(terms);
         }}
+        openingArticleId={openingArticleId}
       />
     );
   }
 
-  const filteredOffline =
-    langFilter === 'all'
-      ? offlineGuides
-      : offlineGuides.filter((g) => g.lang === langFilter);
+  // Séparer les résultats Kiwix selon le filtre source
+  const filteredZimHits = zimHits.filter((h) => {
+    if (sourceFilter === 'ifixit') return h.category === 'ifixit';
+    if (sourceFilter === 'docs') return h.category !== 'ifixit';
+    return true;
+  });
 
-  // Éviter les doublons si un guide iFixit téléchargé hors-ligne est aussi dans les résultats en ligne
-  const offlineIfixitIds = new Set(
-    filteredOffline.map((g) => g.ifixitGuideId).filter((id): id is number => typeof id === 'number')
-  );
-  const filteredOnline = (
-    langFilter === 'all' ? results : results.filter((r) => r.lang === langFilter)
-  ).filter((r) => !offlineIfixitIds.has(r.guideid));
-
-  const hasAnyGuides = filteredOffline.length > 0 || filteredOnline.length > 0;
-
-  const quickTags = Array.from(
-    new Set([...suggestions.suggestedKeywords.fr, ...suggestions.suggestedKeywords.en])
-  ).slice(0, 5);
+  const showInsertechBlock = sourceFilter === 'all' || sourceFilter === 'insertech';
+  const showArchiveBlock = sourceFilter !== 'insertech';
 
   return (
-    <div className="space-y-4">
-      {/* Barre de recherche iFixit + Bibliothèque hors-ligne + filtre langue */}
-      <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-micro uppercase font-black text-app-primary-ink block">
-              Guides ciblés selon l&apos;inscription • Hors-ligne + iFixit
-            </span>
-            <h4 className="text-base font-display font-bold uppercase text-app-text">
-              Guides adaptés à {ticket.objectName}
-            </h4>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {loadingSearch && hasAnyGuides && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-bold uppercase inline-flex items-center gap-1">
-                <RefreshCw size={11} className="animate-spin" aria-hidden="true" />
-                <span>Recherche…</span>
-              </span>
-            )}
-            {fromCache && results.length > 0 && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase inline-flex items-center gap-1">
-                <Database size={11} aria-hidden="true" />
-                <span>En cache</span>
-              </span>
-            )}
-            {embedded && (
-              <button
-                type="button"
-                aria-expanded={showManualSearch}
-                aria-label="Recherche manuelle"
-                title="Recherche manuelle et filtres iFixit"
-                onClick={() => setShowManualSearch((prev) => !prev)}
-                className={`min-h-9 px-3 py-1 rounded-full border text-micro font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1.5 ${
-                  showManualSearch
-                    ? 'bg-primary text-secondary border-primary'
-                    : 'bg-app-input border-app-card-border text-app-text hover:border-primary/50'
-                }`}
-              >
-                <Search size={12} aria-hidden="true" />
-                <span>Rechercher</span>
-              </button>
-            )}
-            {onOpenLibrary && (
-              <button
-                type="button"
-                onClick={onOpenLibrary}
-                className="min-h-9 px-2.5 py-1 rounded-full border bg-app-primary-soft border-primary/40 text-app-primary-ink text-micro font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1"
-              >
-                <Library size={12} aria-hidden="true" />
-                <span>Bibliothèque</span>
-              </button>
-            )}
-            {showManualSearch && !relayed && (
-              <button
-                type="button"
-                aria-expanded={showKeyConfig}
-                onClick={() => setShowKeyConfig((prev) => !prev)}
-                className={`min-h-9 px-2.5 py-1 rounded-full border text-micro font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1 ${
-                  apiKeyConfigured
-                    ? 'bg-success/15 border-success/40 text-success'
-                    : 'bg-app-input border-app-card-border text-app-text-muted hover:border-primary/50'
-                }`}
-              >
-                <KeyRound size={12} aria-hidden="true" />
-                <span>Clé API</span>
-              </button>
+    <div className="space-y-3">
+      {/* Barre de recherche floue permanente + 4 filtres de sources */}
+      <Card variant="subtle" padding="sm" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-app-primary-ink" />
+            <h3 className="text-sm font-bold text-app-text">Encyclopédie de réparation</h3>
+            <Badge tone="neutral">{allGuides.length} fiches Insertech</Badge>
+            {zimStatus.archives.length > 0 && (
+              <Badge tone="success">{zimStatus.archives.length} archives .zim</Badge>
             )}
           </div>
+          {onOpenLibrary && !embedded && (
+            <Button variant="subtle" size="sm" onClick={onOpenLibrary}>
+              <Library className="w-3.5 h-3.5" />
+              Gérer l’encyclopédie
+            </Button>
+          )}
         </div>
 
-        {showManualSearch && showKeyConfig && !relayed && (
-          <div className="p-3 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <input
-              type="password"
-              aria-label="Clé API iFixit"
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder="ifx_..."
-              className="flex-1 bg-app-card border border-app-input-border rounded-xl px-3 py-2 min-h-10 text-xs text-app-text font-mono"
-            />
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setIfixitApiKey(apiKeyInput);
-                  setApiKeyConfigured(hasIfixitApiKey());
-                  setShowKeyConfig(false);
-                  void runSearch(query, query, true, isManualQuery);
-                }}
-                className="min-h-10 px-3.5 py-1.5 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer"
-              >
-                Enregistrer
-              </button>
-              {getStoredIfixitApiKey() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApiKeyInput('');
-                    setIfixitApiKey('');
-                    setApiKeyConfigured(hasIfixitApiKey());
-                    setShowKeyConfig(false);
-                  }}
-                  className="min-h-10 px-3 py-1.5 rounded-xl bg-app-card border border-app-card-border text-app-text-muted font-display font-bold uppercase text-xs cursor-pointer"
-                >
-                  Effacer
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={testingKey || !apiKeyConfigured}
-                onClick={async () => {
-                  setTestingKey(true);
-                  setKeyTest(await testIfixitApiKey());
-                  setTestingKey(false);
-                }}
-                className="min-h-10 px-3 py-1.5 rounded-xl bg-app-card border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer disabled:opacity-50"
-              >
-                {testingKey ? 'Test…' : 'Tester la clé'}
-              </button>
-            </div>
-          </div>
-          <p className="text-xs text-app-text-muted">
-            La clé reste sur ce PC. Les tablettes demandent les articles au PC, qui les leur transmet.
-          </p>
-          {keyTest && (
-            <p role="status" className={`text-xs font-bold ${keyTest.ok ? 'text-success' : 'text-warning'}`}>
-              {keyTest.message}
-            </p>
-          )}
-          </div>
-        )}
-
-        {showManualSearch && (
-          <>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runSearch(query, query, false, true);
-              }}
-              className="flex flex-col sm:flex-row gap-2"
-            >
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  aria-label="Rechercher un guide iFixit"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Modèle et symptôme (ex. ThinkPad T480 battery)"
-                  className="w-full bg-app-input border border-app-input-border rounded-xl pl-3.5 pr-3 py-2.5 min-h-11 text-sm text-app-text"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loadingSearch}
-                className="min-h-11 px-5 py-2.5 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-              >
-                <Search size={15} aria-hidden="true" />
-                <span>Rechercher</span>
-              </button>
-            </form>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par langue">
-                {(
-                  [
-                    { id: 'all', label: 'Tous' },
-                    { id: 'fr', label: 'FR' },
-                    { id: 'en', label: 'EN' }
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={langFilter === opt.id}
-                    onClick={() => setLangFilter(opt.id)}
-                    className={`min-h-9 px-3 py-1 rounded-full border text-xs font-display font-bold uppercase cursor-pointer ${
-                      langFilter === opt.id
-                        ? 'bg-primary text-secondary border-primary'
-                        : 'bg-app-input text-app-text-muted border-app-card-border hover:border-primary/50'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              {quickTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {quickTags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => {
-                        const nextQuery = `${ticket.objectName} ${tag}`.trim();
-                        setQuery(nextQuery);
-                        void runSearch(nextQuery, nextQuery, false, true);
-                      }}
-                      className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-mono text-app-text-muted hover:text-app-primary-ink hover:border-primary/50 cursor-pointer"
-                    >
-                      + {tag}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-
-        {searchError && hasAnyGuides && (
-          <p role="status" className="text-xs text-warning font-semibold">
-            Articles iFixit : {searchError}
-          </p>
-        )}
-
-        {usedFallbackEn && results.some((r) => r.lang === 'en') && (
-          <p className="text-xs text-app-text-muted">
-            Peu de résultats en français : complété automatiquement avec les guides anglais (EN).
-          </p>
-        )}
-      </div>
-
-      {/* Bandeau erreur ouverture guide */}
-      {detailError && (
-        <div
-          role="alert"
-          className="bg-warning/15 border border-warning/40 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3"
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSearchArchives();
+          }}
+          className="flex gap-2"
         >
-          <div className="flex items-center gap-2 text-sm text-app-text font-semibold">
-            <WifiOff size={17} className="text-warning shrink-0" aria-hidden="true" />
-            <span>{detailError}</span>
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-app-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Rechercher symptôme, modèle, BSOD, commande ou mot-clé…"
+              aria-label="Rechercher dans l'encyclopédie"
+              className="w-full h-10 pl-9 pr-3 rounded-xl bg-app-card border border-app-card-border text-sm text-app-text placeholder:text-app-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
           </div>
-          {onOpenDiagnostic && (
-            <button
-              type="button"
-              onClick={onOpenDiagnostic}
-              className="min-h-10 px-3.5 py-1.5 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text cursor-pointer"
-            >
-              Diagnostic local
-            </button>
-          )}
-        </div>
-      )}
+          <Button type="submit" variant="primary" size="md">
+            Chercher
+          </Button>
+        </form>
 
-      {/* État chargement initial (uniquement si aucun guide affiché) */}
-      {loadingSearch && !hasAnyGuides && (
-        <div className="bg-app-card border border-app-card-border p-8 rounded-3xl text-center text-sm text-app-text-muted">
-          Recherche des guides adaptés en cours…
-        </div>
-      )}
-
-      {/* État hors-ligne sans aucun guide correspondant */}
-      {!loadingSearch && !hasAnyGuides && (offlineState || searchError) && (
-        <div className="bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg text-center space-y-3">
-          <WifiOff size={28} className="mx-auto text-warning" aria-hidden="true" />
-          <div className="space-y-1">
-            <h5 className="text-base font-display font-bold uppercase text-app-text">
-              Mode hors-ligne — le diagnostic local reste disponible
-            </h5>
-            <p className="text-xs text-app-text-muted">
-              {searchError ||
-                'Aucun guide en cache local pour cette recherche. Connectez l’appareil au réseau ou utilisez la fiche de diagnostic locale.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => void runSearch(query, query, true, isManualQuery)}
-              className="min-h-11 px-4 py-2 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              <span>Réessayer</span>
-            </button>
-            {onOpenDiagnostic && (
+        {/* Pistes rapides liées au ticket */}
+        {suggestedQueries.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-app-text-muted font-medium">Pistes suggérées :</span>
+            {suggestedQueries.map((q) => (
               <button
+                key={q}
                 type="button"
-                onClick={onOpenDiagnostic}
-                className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                onClick={() => setSearchInput(q)}
+                className="px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border hover:border-app-primary-soft-border text-xs font-semibold text-app-text transition-colors"
               >
-                <Stethoscope size={14} aria-hidden="true" />
-                <span>Ouvrir le diagnostic local</span>
+                {q}
               </button>
-            )}
+            ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* État vide en ligne */}
-      {!loadingSearch && !hasAnyGuides && !offlineState && !searchError && (
-        <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center space-y-2">
-          <BookOpen size={24} className="mx-auto text-app-text-muted" aria-hidden="true" />
-          <p className="text-sm text-app-text-muted">
-            Aucun guide trouvé pour « {query} ». Essayez un nom de modèle plus court (ex. ThinkPad T480).
-          </p>
+        {/* 4 filtres de source */}
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer les sources">
+          {(
+            [
+              { id: 'all', label: 'Tout' },
+              { id: 'insertech', label: 'Fiches Insertech' },
+              { id: 'ifixit', label: 'Démontages iFixit' },
+              { id: 'docs', label: 'Docs OS & Q&R' }
+            ] as Array<{ id: EncyclopedieSourceFilter; label: string }>
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setSourceFilter(pill.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border min-h-[36px] transition-colors ${
+                sourceFilter === pill.id
+                  ? 'bg-primary text-secondary border-primary'
+                  : 'bg-app-card border-app-card-border text-app-text-muted hover:text-app-text'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
         </div>
-      )}
+      </Card>
 
-      {/* Guides hors-ligne pertinents (distribués avec le participant + fiches maison ciblées) */}
-      {filteredOffline.length > 0 && (
+      {/* BLOC 1 : Notes d'atelier & Fiches ciblées */}
+      {showInsertechBlock && (
         <div className="space-y-2.5">
-          <p className="text-micro font-display font-black uppercase tracking-wider text-app-primary-ink px-1">
-            Guides disponibles hors-ligne pour ce ticket ({filteredOffline.length})
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {filteredOffline.map((guide) => {
-              const thumb = guide.steps.find((s) => s.images.length > 0)?.images[0]?.thumbnailDataUrl || '';
-              return (
-                <button
-                  key={guide.id}
-                  type="button"
-                  onClick={() => setSelectedGuide(offlineGuideToViewerDetail(guide))}
-                  className="bg-app-card border border-app-card-border hover:border-primary/70 rounded-2xl p-3.5 text-left shadow-sm transition-colors cursor-pointer flex items-center gap-3"
-                >
-                  <div className="w-20 h-16 rounded-xl overflow-hidden bg-app-input border border-app-card-border shrink-0 flex items-center justify-center">
-                    {thumb ? (
-                      <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
-                    ) : (
-                      <BookOpen size={18} className="text-app-primary-ink opacity-80" aria-hidden="true" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
-                        {guide.lang.toUpperCase()}
-                      </span>
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase">
-                        Hors-ligne prêt
-                      </span>
-                      {guide.device && (
-                        <span className="text-micro text-app-text-muted truncate">{guide.device}</span>
-                      )}
-                    </div>
-                    <div className="text-sm font-bold text-app-text line-clamp-2 leading-snug">
-                      {guide.title}
-                    </div>
-                  </div>
-
-                  <ArrowRight size={16} className="text-app-text-muted shrink-0" aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Liste des guides iFixit en ligne / cache navigateur */}
-      {filteredOnline.length > 0 && (
-        <div className="space-y-3">
-          {offlineState && (
-            <div className="bg-warning/15 border border-warning/40 px-4 py-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-app-text">
-              <span className="font-semibold">
-                Mode hors-ligne : résultats affichés depuis le cache local.
-              </span>
-              <button
-                type="button"
-                onClick={() => void runSearch(query, query, true, isManualQuery)}
-                className="min-h-8 px-3 py-1 rounded-lg bg-app-card border border-app-card-border font-bold uppercase cursor-pointer"
+          <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
+            <h4 className="text-xs font-bold text-app-text-muted">
+              Notes d’atelier & fiches ciblées ({displayedLocalGuides.length})
+            </h4>
+            <div className="flex items-center gap-2">
+              {onOpenDiagnostic && (
+                <Button variant="ghost" size="sm" onClick={onOpenDiagnostic}>
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  Arbre diagnostic
+                </Button>
+              )}
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => setShowQuickNote((v) => !v)}
               >
-                Réessayer
-              </button>
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                Ajouter une note
+              </Button>
+            </div>
+          </div>
+
+          {showQuickNote && (
+            <Card variant="subtle" padding="sm">
+              <form onSubmit={(e) => void handleSaveQuickNote(e)} className="space-y-2">
+                <p className="text-xs font-bold text-app-text">
+                  Nouvelle note partagée pour {ticket.objectName}
+                </p>
+                <textarea
+                  rows={2}
+                  value={quickNoteText}
+                  onChange={(e) => setQuickNoteText(e.target.value)}
+                  placeholder="Astuce de démontage, pièce exacte ou piège rencontré sur cet appareil…"
+                  className="w-full rounded-xl bg-app-card border border-app-card-border p-2.5 text-sm text-app-text placeholder:text-app-text-muted"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setShowQuickNote(false)}>
+                    Annuler
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm" disabled={!quickNoteText.trim()}>
+                    Publier en direct
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+
+          {/* Notes d'atelier correspondantes */}
+          {matchingNotes.length > 0 && (
+            <div className="space-y-1.5">
+              {matchingNotes.slice(0, 3).map((note) => (
+                <Card key={note.id} variant="highlight" padding="sm" className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Badge tone="accent">
+                      <StickyNote className="w-3 h-3" />
+                      Note d’atelier · {note.deviceLabel}
+                    </Badge>
+                    <span className="text-xs text-app-text-muted">
+                      {note.author} · {new Date(note.createdAt).toLocaleDateString('fr-CA')}
+                    </span>
+                  </div>
+                  <p className="text-sm text-app-text font-medium leading-snug">{note.text}</p>
+                </Card>
+              ))}
             </div>
           )}
 
-          <p className="text-micro font-display font-black uppercase tracking-wider text-app-text-muted px-1">
-            Guides iFixit ({filteredOnline.length})
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {filteredOnline.map((guide) => {
-              const isOpening = loadingGuideId === guide.guideid;
-              const thumb = relayThumbs[`${guide.lang}-${guide.guideid}`] || (relayed ? '' : guide.thumbnail);
-              return (
-                <button
-                  key={`${guide.lang}-${guide.guideid}`}
-                  type="button"
-                  disabled={isOpening}
-                  onClick={() => void handleOpenGuide(guide)}
-                  className="bg-app-card border border-app-card-border hover:border-primary/70 rounded-2xl p-3.5 text-left shadow-sm transition-colors cursor-pointer flex items-center gap-3 disabled:opacity-60"
+          {/* Liste des fiches Insertech */}
+          {!localReady ? (
+            <Card padding="md" className="flex items-center gap-2 text-sm text-app-text-muted">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Chargement des fiches hors-ligne…
+            </Card>
+          ) : displayedLocalGuides.length === 0 ? (
+            <EmptyState
+              icon={Wrench}
+              title="Aucune fiche Insertech pour ce filtre"
+              description="Essaie un autre mot-clé ou consulte les archives hors-ligne ci-dessous."
+              actionLabel={searchInput ? 'Réinitialiser la recherche' : undefined}
+              onAction={searchInput ? () => setSearchInput('') : undefined}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-2">
+              {displayedLocalGuides.slice(0, 12).map((g) => (
+                <Card
+                  key={g.id}
+                  padding="sm"
+                  className="hover:border-app-primary-soft-border transition-colors"
                 >
-                  <div className="w-20 h-16 rounded-xl overflow-hidden bg-app-input border border-app-card-border shrink-0 flex items-center justify-center">
-                    {thumb && !failedThumbs[thumb] ? (
-                      <img
-                        src={thumb}
-                        alt=""
-                        loading="lazy"
-                        onError={() =>
-                          setFailedThumbs((prev) => ({ ...prev, [thumb]: true }))
-                        }
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <ImageOff size={18} className="text-app-text-muted opacity-60" aria-hidden="true" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
-                        {guide.lang.toUpperCase()}
-                      </span>
-                      {(guide.isCachedDetail || fromCache) && (
-                        <span className="text-micro px-2 py-0.5 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase">
-                          En cache
-                        </span>
-                      )}
-                      {guide.device && (
-                        <span className="text-micro text-app-text-muted truncate">{guide.device}</span>
-                      )}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLocalGuide(g)}
+                    className="w-full text-left flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge tone={g.source === 'custom' ? 'accent' : 'primary'}>
+                          {g.source === 'custom' ? 'Fiche atelier' : 'Fiche Insertech'}
+                        </Badge>
+                        {g.steps.some((s) => Boolean(s.diagramId)) && (
+                          <Badge tone="info">Schéma inclus</Badge>
+                        )}
+                        {g.steps.some((s) => (s.commands?.length ?? 0) > 0) && (
+                          <Badge tone="neutral">Commandes</Badge>
+                        )}
+                        <span className="text-xs text-app-text-muted">{g.timeRequired}</span>
+                      </div>
+                      <h5 className="text-sm font-extrabold text-app-text leading-snug">
+                        {g.title}
+                      </h5>
+                      <p className="text-xs text-app-text-muted line-clamp-2">{g.introduction}</p>
                     </div>
-                    <div className="text-sm font-bold text-app-text line-clamp-2 leading-snug">
-                      {guide.title}
-                    </div>
-                    {isOpening && (
-                      <span className="text-micro text-app-primary-ink font-bold uppercase">Chargement…</span>
-                    )}
-                  </div>
-
-                  <ArrowRight size={16} className="text-app-text-muted shrink-0" aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
+                    <ArrowRight className="w-4 h-4 text-app-primary-ink shrink-0" />
+                  </button>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
+      )}
+
+      {/* BLOC 2 : Archives hors-ligne (Kiwix .zim & iFixit) */}
+      {showArchiveBlock && (
+        <Card variant="subtle" padding="sm" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-app-primary-ink" />
+              <h4 className="text-xs font-bold text-app-text">
+                Archives hors-ligne (iFixit & docs OS)
+              </h4>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {!isTabletRelayed && !hasIfixitApiKey() && sourceFilter !== 'docs' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowKeyForm((v) => !v)}
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Clé API iFixit
+                </Button>
+              )}
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => void handleSearchArchives()}
+                disabled={ifixitLoading || zimLoading}
+              >
+                {ifixitLoading || zimLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                Chercher dans les archives
+              </Button>
+            </div>
+          </div>
+
+          {showKeyForm && !isTabletRelayed && (
+            <form
+              onSubmit={(e) => void handleSaveHostKey(e)}
+              className="rounded-xl bg-app-card border border-app-card-border p-3 space-y-2"
+            >
+              <label className="block text-xs font-bold text-app-text">
+                Clé API iFixit du PC hôte (jamais partagée sur tablettes)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={apiKeyDraft}
+                  onChange={(e) => setApiKeyDraft(e.target.value)}
+                  placeholder="Coller la clé iFixit…"
+                  className="flex-1 h-9 px-3 rounded-lg bg-app-surface-subtle border border-app-card-border text-xs text-app-text"
+                />
+                <Button type="submit" variant="primary" size="sm">
+                  Tester & enregistrer
+                </Button>
+              </div>
+              {keyStatusMsg && <p className="text-xs text-app-text-muted">{keyStatusMsg}</p>}
+            </form>
+          )}
+
+          {ifixitError && (
+            <div className="rounded-xl bg-warning-soft border border-warning-border px-3 py-2 text-xs text-warning flex items-center gap-2">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>{ifixitError}</span>
+            </div>
+          )}
+
+          {/* Résultats Kiwix .zim */}
+          {filteredZimHits.length > 0 && (
+            <div className="space-y-1.5">
+              {filteredZimHits.map((hit) => {
+                const key = `${hit.zimId}:${hit.path}`;
+                const loading = openingId === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => void handleOpenZimHit(hit)}
+                    disabled={openingId !== null}
+                    className="w-full text-left rounded-xl bg-app-card border border-app-card-border hover:border-app-primary-soft-border p-3 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge tone="success">
+                          <FileCode2 className="w-3 h-3" />
+                          {hit.archiveName}
+                        </Badge>
+                        <Badge tone="neutral">{hit.lang.toUpperCase()}</Badge>
+                      </div>
+                      <p className="text-sm font-bold text-app-text">{hit.title}</p>
+                      {hit.snippet && (
+                        <p className="text-xs text-app-text-muted line-clamp-2">{hit.snippet}</p>
+                      )}
+                    </div>
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-app-primary-ink shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-app-text-muted shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Résultats iFixit (API / cache local) */}
+          {sourceFilter !== 'docs' && ifixitResults.length > 0 && (
+            <div className="space-y-1.5">
+              {ifixitResults.map((item) => {
+                const thumb =
+                  relayThumbs[`${item.lang}-${item.guideid}`] ||
+                  (!isTabletRelayed ? item.thumbnail : '');
+                const isOpening = openingArticleId === item.guideid;
+                return (
+                  <button
+                    key={`${item.lang}-${item.guideid}`}
+                    type="button"
+                    onClick={() => void handleOpenIfixitGuide(item.guideid, item.lang)}
+                    disabled={openingArticleId !== null}
+                    className="w-full text-left rounded-xl bg-app-card border border-app-card-border hover:border-app-primary-soft-border p-2.5 flex items-center gap-3 transition-colors"
+                  >
+                    <div className="w-16 h-12 rounded-lg bg-app-surface-subtle border border-app-card-border overflow-hidden shrink-0 flex items-center justify-center">
+                      {thumb ? (
+                        <img src={thumb} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <ImageOff className="w-4 h-4 text-app-text-muted" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge tone="info">iFixit ({item.lang.toUpperCase()})</Badge>
+                        {item.isCachedDetail && (
+                          <Badge tone="success">
+                            <Database className="w-3 h-3" />
+                            En cache
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm font-bold text-app-text truncate">{item.title}</p>
+                      {item.device && (
+                        <p className="text-xs text-app-text-muted truncate">{item.device}</p>
+                      )}
+                    </div>
+                    {isOpening ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-app-primary-ink shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-app-text-muted shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {filteredZimHits.length === 0 &&
+            ifixitResults.length === 0 &&
+            !ifixitLoading &&
+            !zimLoading && (
+              <p className="text-xs text-app-text-muted">
+                {zimStatus.archives.length > 0
+                  ? hasSearchedRemote
+                    ? 'Aucun résultat dans les archives locales pour cette recherche.'
+                    : 'Tape au moins 2 caractères ou clique sur « Chercher dans les archives » pour explorer les fichiers .zim et iFixit.'
+                  : 'Aucune archive .zim installée sur ce poste : clique sur « Chercher dans les archives » pour interroger le cache ou l’API iFixit du PC hôte.'}
+              </p>
+            )}
+        </Card>
       )}
     </div>
   );

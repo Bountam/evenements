@@ -1,5 +1,16 @@
 import { db, notifySync } from './db';
-import { OfflineRepairGuide, RepairTicket, SyncMessage, TrackState } from './types';
+import {
+  GuideFeedback,
+  OfflineRepairGuide,
+  RepairTicket,
+  SyncMessage,
+  TrackState,
+  WorkshopNote,
+  ZimArticleDetail,
+  ZimCategory,
+  ZimSearchHit,
+  ZimStatus
+} from './types';
 import { getAppVersion, normalizeVersion } from './utils/updateCheck';
 import {
   compressImageToThumbnailDataUrl,
@@ -31,6 +42,14 @@ import {
   type IfixitRelay,
   type IfixitSearchResponse
 } from './services/ifixitService';
+import {
+  buildZimMediaUrl,
+  getZimArticle,
+  getZimStatus,
+  searchZimLibrary,
+  setZimRelay,
+  type ZimRelay
+} from './services/zimService';
 
 // Types de messages réseau local
 export type NetworkMessage =
@@ -56,6 +75,8 @@ export type NetworkMessage =
         technicians: any[];
         participants: any[];
         attendees: any[];
+        workshopNotes?: WorkshopNote[];
+        guideFeedback?: GuideFeedback[];
       };
     }
   | { type: 'GUIDES_SYNC'; ticketId?: string; guides: OfflineRepairGuide[] }
@@ -72,10 +93,32 @@ export type NetworkMessage =
   | { type: 'IFIXIT_RESULT'; requestId: string; ok: boolean; search?: IfixitSearchResponse; guide?: IfixitGuideDetail; erreur?: string }
   // stepIndex -1 : miniature du résultat de recherche n° imageIndex
   | { type: 'IFIXIT_IMAGE'; requestId: string; stepIndex: number; imageIndex: number; dataUrl: string }
+  // Archives hors-ligne Kiwix (.zim) hébergées par le PC hôte et relayées aux tablettes
+  | {
+      type: 'ZIM_REQUEST';
+      requestId: string;
+      kind: 'status' | 'search' | 'article';
+      query?: string;
+      category?: ZimCategory | 'all';
+      zimId?: string;
+      path?: string;
+    }
+  | {
+      type: 'ZIM_RESULT';
+      requestId: string;
+      ok: boolean;
+      status?: ZimStatus;
+      hits?: ZimSearchHit[];
+      article?: ZimArticleDetail;
+      erreur?: string;
+    }
+  | { type: 'ZIM_IMAGE'; requestId: string; stepIndex: number; imageIndex: number; dataUrl: string }
   | MessageMaj;
 
 export type IfixitResultMessage = Extract<NetworkMessage, { type: 'IFIXIT_RESULT' }>;
 export type IfixitImageMessage = Extract<NetworkMessage, { type: 'IFIXIT_IMAGE' }>;
+export type ZimResultMessage = Extract<NetworkMessage, { type: 'ZIM_RESULT' }>;
+export type ZimImageMessage = Extract<NetworkMessage, { type: 'ZIM_IMAGE' }>;
 
 // Tablette : délai d'attente d'une réponse iFixit relayée (le PC peut essayer FR puis EN, 6 s chacun)
 export const IFIXIT_RELAY_TIMEOUT_MS = 20_000;
@@ -147,6 +190,10 @@ class P2PNetworkManager {
   private ifixitImageListeners = new Map<string, (img: IfixitImageMessage) => void>();
   // PC hôte : dernière demande iFixit de chaque tablette (les photos d'un article abandonné ne sont plus envoyées)
   private latestIfixitByConn = new Map<string, string>();
+  // Tablette & hôte : relais Kiwix (.zim)
+  private pendingZim = new Map<string, (result: ZimResultMessage | null) => void>();
+  private zimImageListeners = new Map<string, (img: ZimImageMessage) => void>();
+  private latestZimByConn = new Map<string, string>();
   // PC hôte : événement choisi par chaque tablette (absent = elle suit l'événement ouvert sur le PC)
   private eventByConn = new Map<string, string>();
   private purgeTimer: ReturnType<typeof setInterval> | null = null;
@@ -812,6 +859,10 @@ class P2PNetworkManager {
     this.pendingIfixit.clear();
     this.ifixitImageListeners.clear();
     this.latestIfixitByConn.clear();
+    this.pendingZim.forEach((resolve) => resolve(null));
+    this.pendingZim.clear();
+    this.zimImageListeners.clear();
+    this.latestZimByConn.clear();
     this.notifyClientVersions();
     if (wasClient) arreterServeurTablette().catch(() => {});
     this.isConnecting = false;
@@ -904,16 +955,27 @@ class P2PNetworkManager {
     const eventSettings = activeEvents.find((e) => e!.id === eventId) || (await db.events.get(eventId));
     const syncIds = eventId ? [eventId] : [];
 
-    const [tickets, techs, participants, attendees] = await Promise.all([
+    const [tickets, techs, participants, attendees, workshopNotes, guideFeedback] = await Promise.all([
       syncIds.length > 0 ? db.tickets.where('eventId').anyOf(syncIds).toArray() : Promise.resolve([]),
       syncIds.length > 0 ? db.technicians.where('eventId').anyOf(syncIds).toArray() : Promise.resolve([]),
       syncIds.length > 0 ? db.participants.where('eventId').anyOf(syncIds).toArray() : Promise.resolve([]),
-      syncIds.length > 0 ? db.attendees.where('eventId').anyOf(syncIds).toArray() : Promise.resolve([])
+      syncIds.length > 0 ? db.attendees.where('eventId').anyOf(syncIds).toArray() : Promise.resolve([]),
+      db.workshopNotes.toArray().catch(() => [] as WorkshopNote[]),
+      db.guideFeedback.toArray().catch(() => [] as GuideFeedback[])
     ]);
 
     conn.send({
       type: 'INITIAL_SYNC',
-      payload: { event: eventSettings, activeEvents, tickets, technicians: techs, participants, attendees }
+      payload: {
+        event: eventSettings,
+        activeEvents,
+        tickets,
+        technicians: techs,
+        participants,
+        attendees,
+        workshopNotes,
+        guideFeedback
+      }
     });
     conn.send({
       type: 'CHRONO_ACTION',
@@ -1147,6 +1209,132 @@ class P2PNetworkManager {
     }
   }
 
+  // Tablette : demandes d'archives Kiwix (.zim) relayées par le PC hôte
+  async requestZim(
+    request: Omit<Extract<NetworkMessage, { type: 'ZIM_REQUEST' }>, 'type' | 'requestId'>,
+    onImage?: (img: ZimImageMessage) => void,
+    timeoutMs = IFIXIT_RELAY_TIMEOUT_MS
+  ): Promise<ZimResultMessage | null> {
+    if (this.role !== 'client') return null;
+    const conn = this.connections[0];
+    if (!conn || !conn.open) return null;
+
+    const requestId = `zim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    if (onImage) {
+      this.zimImageListeners.set(requestId, onImage);
+      setTimeout(() => this.zimImageListeners.delete(requestId), IFIXIT_LISTENER_MS);
+    }
+    return new Promise<ZimResultMessage | null>((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.pendingZim.delete(requestId)) resolve(null);
+      }, timeoutMs);
+      this.pendingZim.set(requestId, (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      });
+      try {
+        conn.send({ type: 'ZIM_REQUEST', requestId, ...request });
+      } catch {
+        clearTimeout(timer);
+        this.pendingZim.delete(requestId);
+        resolve(null);
+      }
+    });
+  }
+
+  zimRelay(): ZimRelay {
+    const emptyStatus: ZimStatus = { engineAvailable: false, running: false, dir: '', archives: [] };
+    return {
+      status: async () => {
+        if (this.role !== 'client' || !this.connections[0]?.open) return emptyStatus;
+        const r = await this.requestZim({ kind: 'status' }, undefined, 5000);
+        return r?.ok && r.status ? r.status : emptyStatus;
+      },
+      search: async (query, category = 'all') => {
+        if (this.role !== 'client' || !this.connections[0]?.open) return [];
+        const r = await this.requestZim({ kind: 'search', query, category }, undefined, 10_000);
+        return r?.ok && Array.isArray(r.hits) ? r.hits : [];
+      },
+      article: async (zimId, path, onImage) => {
+        if (this.role !== 'client' || !this.connections[0]?.open) {
+          throw new Error(IFIXIT_HOST_UNREACHABLE);
+        }
+        let detail: ZimArticleDetail | null = null;
+        const early: ZimImageMessage[] = [];
+        const r = await this.requestZim({ kind: 'article', zimId, path }, (img) => {
+          if (detail) onImage?.(img.stepIndex, img.imageIndex, img.dataUrl);
+          else early.push(img);
+        });
+        if (!r) throw new Error(IFIXIT_HOST_UNREACHABLE);
+        if (!r.ok || !r.article) throw new Error(r.erreur || "Impossible d'ouvrir cet article hors-ligne.");
+        const received = r.article;
+        for (const img of early) {
+          const target = received.steps[img.stepIndex]?.images[img.imageIndex];
+          if (target) target.embeddedDataUrl = img.dataUrl;
+        }
+        detail = received;
+        return received;
+      }
+    };
+  }
+
+  private async answerZimRequest(conn: Lien, msg: Extract<NetworkMessage, { type: 'ZIM_REQUEST' }>) {
+    const requestId = String(msg.requestId || '').slice(0, 80);
+    const reply = (r: Omit<ZimResultMessage, 'type' | 'requestId'>) => {
+      if (conn.open) conn.send({ type: 'ZIM_RESULT', requestId, ...r });
+    };
+    this.latestZimByConn.set(conn.connectionId, requestId);
+    try {
+      if (msg.kind === 'status') {
+        const status = await getZimStatus();
+        reply({ ok: true, status });
+        return;
+      }
+      if (msg.kind === 'search') {
+        const query = String(msg.query || '').slice(0, 200);
+        const hits = await searchZimLibrary(query, msg.category || 'all');
+        reply({ ok: true, hits });
+        return;
+      }
+      const zimId = String(msg.zimId || '').trim();
+      const path = String(msg.path || '').trim();
+      if (!zimId || !path) {
+        reply({ ok: false, erreur: 'Archive ou article Kiwix inconnu.' });
+        return;
+      }
+      const article = await getZimArticle(zimId, path);
+      const jobs: { stepIndex: number; imageIndex: number; url: string }[] = [];
+      const steps = article.steps.map((step, stepIndex) => ({
+        ...step,
+        images: step.images.map((img, imageIndex) => {
+          const mediaUrl = buildZimMediaUrl(zimId, img.path);
+          if (mediaUrl) jobs.push({ stepIndex, imageIndex, url: mediaUrl });
+          return { path: img.path };
+        })
+      }));
+      reply({ ok: true, article: { ...article, steps } });
+      await this.sendZimImages(conn, requestId, jobs, IFIXIT_IMAGE_WIDTH);
+    } catch (e) {
+      reply({ ok: false, erreur: e instanceof Error ? e.message : 'Erreur archive Kiwix sur le PC hôte.' });
+    }
+  }
+
+  private async sendZimImages(
+    conn: Lien,
+    requestId: string,
+    jobs: { stepIndex: number; imageIndex: number; url: string }[],
+    width: number
+  ) {
+    for (const job of jobs.slice(0, IFIXIT_MAX_IMAGES)) {
+      if (!conn.open || this.latestZimByConn.get(conn.connectionId) !== requestId) return;
+      if (!job.url.startsWith('http://127.0.0.1:')) continue;
+      const dataUrl = await compressImageToThumbnailDataUrl(job.url, width).catch(() => undefined);
+      if (dataUrl && conn.open) {
+        conn.send({ type: 'ZIM_IMAGE', requestId, stepIndex: job.stepIndex, imageIndex: job.imageIndex, dataUrl });
+      }
+    }
+  }
+
   // Tablette : interroger à la demande la bibliothèque locale du Laptop serveur via LAN
   async searchHostGuides(query: string, ticketId?: string): Promise<OfflineRepairGuide[]> {
     if (this.role !== 'client') return [];
@@ -1233,6 +1421,10 @@ class P2PNetworkManager {
         case 'IFIXIT_REQUEST':
           // Sans attendre : iFixit peut prendre plusieurs secondes, les écritures de la tablette passent avant
           void this.answerIfixitRequest(conn, msg);
+          break;
+
+        case 'ZIM_REQUEST':
+          void this.answerZimRequest(conn, msg);
           break;
 
         case 'REQUEST_INITIAL_SYNC':
@@ -1397,23 +1589,41 @@ class P2PNetworkManager {
             this.markForPurge(previousEventId);
           }
 
-          await db.transaction('rw', [db.events, db.tickets, db.technicians, db.participants, db.attendees], async () => {
-            for (const evt of syncedEvents) {
-              if (evt) await db.events.put(evt);
-            }
+          await db.transaction(
+            'rw',
+            [
+              db.events,
+              db.tickets,
+              db.technicians,
+              db.participants,
+              db.attendees,
+              db.workshopNotes,
+              db.guideFeedback
+            ],
+            async () => {
+              for (const evt of syncedEvents) {
+                if (evt) await db.events.put(evt);
+              }
 
-            if (targetEventIds.length > 0) {
-              await db.tickets.where('eventId').anyOf(targetEventIds).delete();
-              await db.technicians.where('eventId').anyOf(targetEventIds).delete();
-              await db.participants.where('eventId').anyOf(targetEventIds).delete();
-              await db.attendees.where('eventId').anyOf(targetEventIds).delete();
-            }
+              if (targetEventIds.length > 0) {
+                await db.tickets.where('eventId').anyOf(targetEventIds).delete();
+                await db.technicians.where('eventId').anyOf(targetEventIds).delete();
+                await db.participants.where('eventId').anyOf(targetEventIds).delete();
+                await db.attendees.where('eventId').anyOf(targetEventIds).delete();
+              }
 
-            if (msg.payload.tickets.length > 0) await db.tickets.bulkPut(msg.payload.tickets);
-            if (msg.payload.technicians.length > 0) await db.technicians.bulkPut(msg.payload.technicians);
-            if (msg.payload.participants.length > 0) await db.participants.bulkPut(msg.payload.participants);
-            if (msg.payload.attendees.length > 0) await db.attendees.bulkPut(msg.payload.attendees);
-          });
+              if (msg.payload.tickets.length > 0) await db.tickets.bulkPut(msg.payload.tickets);
+              if (msg.payload.technicians.length > 0) await db.technicians.bulkPut(msg.payload.technicians);
+              if (msg.payload.participants.length > 0) await db.participants.bulkPut(msg.payload.participants);
+              if (msg.payload.attendees.length > 0) await db.attendees.bulkPut(msg.payload.attendees);
+              if (Array.isArray(msg.payload.workshopNotes) && msg.payload.workshopNotes.length > 0) {
+                await db.workshopNotes.bulkPut(msg.payload.workshopNotes);
+              }
+              if (Array.isArray(msg.payload.guideFeedback) && msg.payload.guideFeedback.length > 0) {
+                await db.guideFeedback.bulkPut(msg.payload.guideFeedback);
+              }
+            }
+          );
           await this.reapplyPendingWrites();
 
           if (importedEvent) {
@@ -1489,6 +1699,21 @@ class P2PNetworkManager {
         case 'IFIXIT_IMAGE':
           if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:image/')) {
             this.ifixitImageListeners.get(msg.requestId)?.(msg);
+          }
+          break;
+
+        case 'ZIM_RESULT': {
+          const resolve = this.pendingZim.get(msg.requestId);
+          if (resolve) {
+            this.pendingZim.delete(msg.requestId);
+            resolve(msg);
+          }
+          break;
+        }
+
+        case 'ZIM_IMAGE':
+          if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:image/')) {
+            this.zimImageListeners.get(msg.requestId)?.(msg);
           }
           break;
 
@@ -1900,5 +2125,8 @@ class P2PNetworkManager {
 
 export const networkManager = new P2PNetworkManager();
 
-// Sur tablette, toute demande iFixit passe par le PC hôte (seul appareil qui détient la clé et sort sur internet)
-if (getDeviceRole() === 'tablette') setIfixitRelay(networkManager.ifixitRelay());
+// Sur tablette, toute demande iFixit ou Kiwix (.zim) passe par le PC hôte
+if (getDeviceRole() === 'tablette') {
+  setIfixitRelay(networkManager.ifixitRelay());
+  setZimRelay(networkManager.zimRelay());
+}

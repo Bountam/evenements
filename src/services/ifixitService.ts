@@ -1,5 +1,13 @@
 import { db } from '../db';
-import type { IfixitArticleLink, IfixitCacheEntry } from '../types';
+import type {
+  GuideCommand,
+  GuideDiagramId,
+  GuideStopCriteria,
+  IfixitArticleLink,
+  IfixitCacheEntry,
+  ZimArticleSection,
+  ZimCategory
+} from '../types';
 
 export const IFIXIT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const IFIXIT_TIMEOUT_MS = 6000;
@@ -104,6 +112,9 @@ export interface IfixitGuideStep {
   title: string;
   images: IfixitStepImage[];
   lines: IfixitStepLine[];
+  detail?: string;
+  commands?: GuideCommand[];
+  diagramId?: GuideDiagramId;
 }
 
 export interface IfixitGuideDetail {
@@ -127,6 +138,16 @@ export interface IfixitGuideDetail {
   ifixitLinks?: IfixitArticleLink[];
   ifixitRecherche?: string;
   brouillon?: boolean;
+  stopCriteria?: GuideStopCriteria;
+  suggestedActions?: string[];
+  suggestedPart?: string;
+  // Archive Kiwix ZIM hors-ligne
+  zimId?: string;
+  zimPath?: string;
+  zimCategory?: ZimCategory;
+  archiveName?: string;
+  attribution?: string;
+  sections?: ZimArticleSection[];
 }
 
 export const IFIXIT_LICENSE_LABEL = 'Licence CC BY-NC-SA 3.0';

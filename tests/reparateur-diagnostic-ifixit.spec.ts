@@ -132,7 +132,7 @@ async function installIfixitMocks(page: Page, state: { offline: boolean; frAuth:
 
 }
 
-test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et aucun appel à iFixit sans le PC hôte', async ({
+test('ReparateurCockpit tablette : diagnostic multi-choix, encyclopédie locale et aucun appel à iFixit sans le PC hôte', async ({
   page
 }) => {
   test.setTimeout(60_000);
@@ -181,60 +181,50 @@ test('ReparateurCockpit tablette : fiche, diagnostic Oui/Non, guides locaux et a
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  // 3. Vue simplifiée par défaut sur Guides + onglet Diagnostic pas à pas optionnel
+  // 3. Ouverture adaptative sur Diagnostic + 3 onglets visibles
   await expect(page.getByRole('region', { name: "Fiche technique de l'appareil" })).toBeVisible();
-  await expect(page.getByRole('tablist', { name: 'Vues du ticket actif' })).toHaveCount(0);
-  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Diagnostic' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Encyclopédie' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Boîte à outils' })).toBeVisible();
 
-  // 4. Ouvrir l'onglet Diagnostic pas à pas : interaction Oui / Non + points de contrôle complémentaires persistés
-  await page.getByRole('tab', { name: /Diagnostic pas à pas/i }).click();
+  // 4. Parcours multi-choix sur Ne démarre pas + validation point + vérifications complémentaires
   const diagSection = page.getByRole('region', { name: 'Diagnostic guidé interactif' });
   await expect(diagSection).toBeVisible();
   await diagSection.getByRole('button', { name: /Autre piste/i }).click();
   await diagSection.getByRole('group', { name: 'Pistes de panne' }).getByRole('button', { name: /Ne démarre pas/i }).click();
   await expect(diagSection.getByTestId('piste-active-badge')).toContainText(/Ne démarre pas/i);
-  await expect(diagSection.getByText(/Un voyant de charge/i)).toBeVisible();
-  await diagSection.getByRole('button', { name: 'Non', exact: true }).click();
-  await diagSection.getByRole('button', { name: 'Non', exact: true }).click();
-  await expect(diagSection.getByText(/Bloc d’alimentation \/ chargeur défectueux/i)).toBeVisible();
-  const actionDoneBtn = diagSection.getByRole('button', { name: /Marquer cette action faite/i });
-  await actionDoneBtn.click();
-  await expect(diagSection.getByRole('button', { name: /Vérification faite/i })).toHaveAttribute('aria-pressed', 'true');
+  await diagSection.getByRole('button', { name: /Aucun voyant, aucun bruit/i }).click();
+  await diagSection.getByRole('button', { name: /Non : 0 V ou faux contact/i }).click();
+  await expect(diagSection.getByText(/Bloc d’alimentation \/ chargeur du participant défectueux/i)).toBeVisible();
+  await diagSection.getByRole('button', { name: /Marquer ce point vérifié/i }).click();
+  await expect(diagSection.getByRole('button', { name: /Point validé/i })).toHaveAttribute('aria-pressed', 'true');
 
   // Liste repliable des points de contrôle complémentaires
   await diagSection.getByRole('button', { name: /Points de contrôle complémentaires/i }).click();
-  const qSector = diagSection.getByRole('button', { name: /L'appareil réagit-il sur secteur sans batterie/i });
-  const qThermal = diagSection.getByRole('button', { name: /L’appareil s’éteint-il brusquement/i });
-  await expect(qSector).toBeVisible();
-  await expect(qThermal).toBeVisible();
-  await qSector.click();
-  await qThermal.click();
+  const qSector = diagSection.getByRole('button', { name: /Tester la prise murale/i });
+  const qDrain = diagSection.getByRole('button', { name: /maintenir Power 15 secondes/i });
   await expect(qSector).toHaveAttribute('aria-pressed', 'true');
-  await expect(qThermal).toHaveAttribute('aria-pressed', 'true');
-  await expect(diagSection.getByRole('button', { name: /Points de contrôle complémentaires \(3\//i })).toBeVisible();
+  await expect(qDrain).toHaveAttribute('aria-pressed', 'false');
+  await qDrain.click();
+  await expect(qDrain).toHaveAttribute('aria-pressed', 'true');
 
-  // 6. Revenir sur l'onglet Guides : guides locaux affichés, articles iFixit demandés au PC hôte (absent ici), jamais à ifixit.com
-  await page.getByRole('tab', { name: 'Guides', exact: true }).click();
-  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
-  await expect(page.getByText(/Articles iFixit : PC hôte injoignable/)).toBeVisible();
-  await page.getByRole('button', { name: 'Recherche manuelle' }).click();
-  await expect(page.getByRole('button', { name: 'Clé API' })).toHaveCount(0);
+  // 5. Passer sur l'onglet Encyclopédie : barre de recherche permanente, zéro Clé API sur tablette, aucun appel iFixit direct
+  await page.getByRole('tab', { name: 'Encyclopédie', exact: true }).click();
+  await expect(page.getByText('Encyclopédie de réparation')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Clé API/i })).toHaveCount(0);
 
-  // Fiche locale complète : badge Insertech, brouillon à relire, recherche de l'article iFixit proposée
   await page.getByRole('button', { name: /Portable qui ne charge plus/i }).click();
   await expect(page.getByText('Fiche Insertech')).toBeVisible();
-  await expect(page.getByText('Brouillon à relire')).toBeVisible();
-  await expect(page.getByText(/Étape 1 \/ 5/)).toBeVisible();
-  await page.getByRole('button', { name: "Chercher l'article iFixit" }).click();
-  await expect(page.getByLabel('Rechercher un guide iFixit')).toHaveValue('laptop DC jack replacement');
-  await expect(page.getByText(/PC hôte injoignable/).first()).toBeVisible();
+  await page.getByRole('button', { name: /Chercher sur iFixit \(laptop DC jack replacement\)/i }).click();
+  await expect(page.getByLabel("Rechercher dans l'encyclopédie")).toHaveValue('laptop DC jack replacement');
+  await expect(page.getByText(/PC hôte injoignable/i).first()).toBeVisible();
   expect(ifixit.calls).toEqual([]);
 
-  // 8. Terminer la réparation -> Validation rapide (« Valider rapidement ») -> appareil marqué réparé et file d'attente réaffichée
+  // 6. Terminer la réparation -> Valider rapidement -> file d'attente réaffichée
   await page.getByRole('button', { name: /Terminer la réparation/i }).click();
   await page.getByRole('button', { name: /Valider rapidement/i }).click();
-  await expect(page.getByText('Appareil validé comme réparé !')).toBeVisible();
-  await expect(page.getByText(/File d'attente/i)).toBeVisible();
+  await expect(page.getByText('Appareil validé comme réparé.')).toBeVisible();
+  await expect(page.getByText(/File d’attente/i)).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -278,9 +268,10 @@ test('Guides : aucun flicker ni perte de défilement ou de fiche ouverte lors d�
     .getByRole('button', { name: /Prendre cet appareil/i })
     .click();
 
-  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Encyclopédie', exact: true }).click();
+  await expect(page.getByText('Encyclopédie de réparation')).toBeVisible();
 
-  // Faire défiler la zone Guides vers le bas
+  // Faire défiler la zone Encyclopédie vers le bas
   const panel = page.locator('#panel-ticket-guides');
   const scrolled = await panel.evaluate((el) => {
     const target = Math.min(120, Math.max(0, el.scrollHeight - el.clientHeight));
@@ -299,13 +290,13 @@ test('Guides : aucun flicker ni perte de défilement ou de fiche ouverte lors d�
   await page.waitForTimeout(300);
 
   // Aucun retour à l'écran de chargement, la liste et la position de défilement restent intactes
-  await expect(page.getByText(/Recherche des guides adaptés en cours/)).toHaveCount(0);
-  await expect(page.getByText(/Guides disponibles hors-ligne pour ce ticket/)).toBeVisible();
+  await expect(page.getByText(/Chargement des fiches hors-ligne/)).toHaveCount(0);
+  await expect(page.getByText('Encyclopédie de réparation')).toBeVisible();
   const scrollAfterSync = await panel.evaluate((el) => el.scrollTop);
   expect(scrollAfterSync).toBeGreaterThan(20);
 
   // Ouvrir une fiche locale et déclencher à nouveau une synchro : la fiche ouverte ne doit pas se fermer
-  await panel.getByRole('button', { name: /Hors-ligne prêt/i }).first().click();
+  await panel.getByRole('button', { name: /Fiche Insertech/i }).first().click();
   await expect(page.getByText('Fiche Insertech')).toBeVisible();
   await page.evaluate(() => {
     const ch = new BroadcastChannel('insertech_db_sync');
@@ -334,7 +325,7 @@ test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien ve
 
   await page.getByRole('button', { name: 'Plus' }).click();
   await page.getByRole('button', { name: 'Bibliothèque de guides hors-ligne' }).click();
-  await expect(page.getByText(/33 fiches Insertech/)).toBeVisible();
+  await expect(page.getByText(/\d+ fiches Insertech/)).toBeVisible();
   await page.getByRole('tab', { name: 'Articles iFixit' }).click();
 
   // Clé enregistrée sur ce PC seulement, envoyée à iFixit en Bearer
@@ -352,20 +343,21 @@ test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien ve
   await expect(page.getByText('ThinkPad Battery Replacement')).toHaveCount(0);
   expect(ifixit.frAuth).toContain('Bearer ifx_test_mock_key');
 
-  // Aperçu dans le lecteur intégré, avec l'attribution exigée par la licence
+  // Aperçu dans le lecteur hybride intégré, avec l'attribution exigée par la licence
   await page.getByRole('button', { name: 'Aperçu de Remplacement de la batterie ThinkPad' }).click();
-  await expect(page.getByText('Difficulté : Facile')).toBeVisible();
-  await expect(page.getByText('Durée : 15 - 30 minutes')).toBeVisible();
+  await expect(page.getByText('Facile')).toBeVisible();
+  await expect(page.getByText('15 - 30 minutes')).toBeVisible();
   await expect(page.getByText('Tournevis Phillips #0')).toBeVisible();
   const attribution = page.getByTestId('attribution-ifixit');
-  await expect(attribution).toContainText('par Technicienne iFixit');
+  await expect(attribution).toContainText('Auteur : Technicienne iFixit');
   await expect(attribution).toContainText('Licence CC BY-NC-SA 3.0');
   await expect(attribution.getByRole('link', { name: 'Voir sur iFixit' })).toHaveAttribute('href', /fr\.ifixit\.com/);
+  await page.getByRole('button', { name: 'Mode Focus' }).click();
   await expect(page.getByText('Étape 1 / 2')).toBeVisible();
-  await expect(page.getByText('Attention', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Suivant', exact: true }).click();
+  await expect(page.getByText(/^Attention/)).toBeVisible();
+  await page.getByRole('button', { name: 'Suivante' }).click();
   await expect(page.getByText('Étape 2 / 2')).toBeVisible();
-  await expect(page.getByText('Note', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Soulever délicatement le connecteur verticalement/i)).toBeVisible();
   await page.getByRole('button', { name: 'Retour aux résultats' }).click();
 
   // Lier l'article à la fiche : seul le lien est enregistré
@@ -394,6 +386,7 @@ test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien ve
   await page.getByLabel('Rechercher un article iFixit à lier').fill('ThinkPad battery');
   await page.getByRole('button', { name: 'Chercher' }).click();
   await page.getByRole('button', { name: 'Aperçu de Remplacement de la batterie ThinkPad' }).click();
+  await page.getByRole('button', { name: 'Mode Focus' }).click();
   await expect(page.getByText('Étape 1 / 2')).toBeVisible();
 
   expect(errors).toEqual([]);

@@ -6,8 +6,10 @@ import {
   Participant,
   GenericAttendee,
   BackupSnapshot,
+  GuideFeedback,
   IfixitCacheEntry,
-  OfflineRepairGuide
+  OfflineRepairGuide,
+  WorkshopNote
 } from './types';
 
 // Nom du canal de communication inter-onglets
@@ -82,6 +84,8 @@ class InsertechDatabase extends Dexie {
   snapshots!: Table<BackupSnapshot>;  // Sauvegardes de secours automatiques
   ifixitCache!: Table<IfixitCacheEntry>; // Cache local des recherches et guides iFixit
   repairGuides!: Table<OfflineRepairGuide>; // Bibliothèque locale hors-ligne de guides (Laptop -> tablettes)
+  workshopNotes!: Table<WorkshopNote>; // Notes d'atelier partagées en direct entre techniciens
+  guideFeedback!: Table<GuideFeedback>; // Retours qualité et votes Utile / À améliorer sur les fiches
 
   constructor() {
     super('insertech_events_db');
@@ -118,6 +122,20 @@ class InsertechDatabase extends Dexie {
       ifixitCache: 'key, kind, updatedAt',
       repairGuides: 'id, source, lang, updatedAt'
     });
+
+    // Version 4 : notes d'atelier partagées et retours qualité sur les fiches (conservés entre événements)
+    this.version(4).stores({
+      events: 'id, name, type, date',
+      tickets: 'id, eventId, status, visitorName, assignedTechId',
+      technicians: 'id, eventId, name, status',
+      participants: 'id, eventId, name, email, timeMs, registeredAt',
+      attendees: 'id, eventId, name, presenceConfirmed, registeredAt',
+      snapshots: 'id, eventId, timestamp',
+      ifixitCache: 'key, kind, updatedAt',
+      repairGuides: 'id, source, lang, updatedAt',
+      workshopNotes: 'id, brand, modelKey, guideId, updatedAt',
+      guideFeedback: 'id, guideId, vote, updatedAt'
+    });
   }
 }
 
@@ -138,7 +156,7 @@ db.use({
       ...down,
       table(name) {
         const table = down.table(name);
-        if (name === 'snapshots' || name === 'ifixitCache' || name === 'repairGuides') return table;
+        if (name === 'snapshots' || name === 'ifixitCache') return table;
         return {
           ...table,
           mutate(req) {
