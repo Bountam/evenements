@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="fr" class="dark">
+<html lang="fr" class="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
     <title>Insertech - Tableau de bord événementiel</title>
     <meta name="description" content="Plateforme autonome hors-ligne de suivi en direct des événements Insertech" />
     <meta name="theme-color" content="#480A94" />
@@ -14,7 +15,7 @@
     <link rel="icon" type="image/x-icon" href="./favicon.ico" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>
-  <body class="bg-[#180A2b] text-slate-100 font-sans selection:bg-[#9ecd33] selection:text-[#480A94] overflow-hidden">
+  <body class="bg-app-bg text-app-text font-sans selection:bg-primary selection:text-secondary overflow-hidden">
     <div id="root"></div>
     <!-- Garde-fou en ES5 : l'interface demande un navigateur récent (Chrome 111+, couleurs oklch de Tailwind 4).
          Une tablette Android dont le « Android System WebView » n'a jamais été mis à jour afficherait une page

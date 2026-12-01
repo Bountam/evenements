@@ -13,6 +13,7 @@ import {
   Layers
 } from 'lucide-react';
 import Modal from './Modal';
+import Button from './Button';
 import { showToast } from './Toast';
 import type { EventSettings } from '../../types';
 import {
@@ -101,34 +102,29 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-app-card-border">
           <div>
-            <p className="text-xs font-bold uppercase text-primary tracking-wider">{event.name}</p>
+            <p className="text-sm font-bold text-app-primary-ink">{event.name}</p>
             <p className="text-xs text-app-text-muted">
               {event.date} • {event.location}
               {event.partner ? ` • ${event.partner}` : ''}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            disabled={!summary}
-            className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text text-xs font-bold font-display uppercase tracking-wider hover:border-primary/60 transition cursor-pointer inline-flex items-center gap-2 disabled:opacity-50"
-          >
-            {copied ? <Check size={15} className="text-primary" /> : <Copy size={15} className="text-primary" />}
-            <span>{copied ? 'Résumé copié !' : 'Copier le résumé exécutif'}</span>
-          </button>
+          <Button variant="secondary" size="md" onClick={handleCopySummary} disabled={!summary}>
+            {copied ? <Check size={15} className="text-app-primary-ink" /> : <Copy size={15} className="text-app-primary-ink" />}
+            <span>{copied ? 'Résumé copié' : 'Copier le résumé exécutif'}</span>
+          </Button>
         </div>
 
         {loading || !summary ? (
-          <div className="py-8 text-center text-xs text-app-text-muted">Calcul des indicateurs d'impact...</div>
+          <div className="py-8 text-center text-xs text-app-text-muted">Calcul des indicateurs d'impact…</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Volet 1 : Écologie */}
-            <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-              <div className="flex items-center gap-2 text-primary font-display font-bold uppercase text-xs tracking-wider">
+            <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
+              <div className="flex items-center gap-2 text-app-primary-ink font-display font-bold text-sm">
                 <Leaf size={15} />
-                <span>1. Impact Écologique</span>
+                <span>1. Impact écologique</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
                 <div>
                   <span className="text-app-text-muted block">Appareils sauvés</span>
                   <strong className="text-base font-display text-app-text">
@@ -137,7 +133,7 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
                 </div>
                 <div>
                   <span className="text-app-text-muted block">Poids & CO2e évité</span>
-                  <strong className="text-base font-display text-primary">
+                  <strong className="text-base font-display text-app-primary-ink">
                     {summary.weightSavedKg} kg • {summary.co2eAvoidedKg} kg CO2e
                   </strong>
                 </div>
@@ -145,12 +141,12 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             </div>
 
             {/* Volet 2 : Opérations & Boutique */}
-            <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-              <div className="flex items-center gap-2 text-warning font-display font-bold uppercase text-xs tracking-wider">
+            <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
+              <div className="flex items-center gap-2 text-warning font-display font-bold text-sm">
                 <Clock size={15} />
-                <span>2. Opérations & Boutique</span>
+                <span>2. Opérations & boutique</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
                 <div>
                   <span className="text-app-text-muted block">Attente / Réparation</span>
                   <strong className="text-base font-display text-app-text">
@@ -167,12 +163,12 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             </div>
 
             {/* Volet 3 : Mobilisation & Loi 25 */}
-            <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-              <div className="flex items-center gap-2 text-info font-display font-bold uppercase text-xs tracking-wider">
+            <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
+              <div className="flex items-center gap-2 text-info font-display font-bold text-sm">
                 <Users size={15} />
                 <span>3. Mobilisation & Loi 25</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
                 <div>
                   <span className="text-app-text-muted block">Nouveaux bénévoles</span>
                   <strong className="text-base font-display text-app-text">{summary.newVolunteersCount}</strong>
@@ -185,12 +181,12 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             </div>
 
             {/* Volet 4 : Pédagogie Formation */}
-            <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-              <div className="flex items-center gap-2 text-success font-display font-bold uppercase text-xs tracking-wider">
+            <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
+              <div className="flex items-center gap-2 text-success font-display font-bold text-sm">
                 <GraduationCap size={15} />
-                <span>4. Pédagogie Formation</span>
+                <span>4. Pédagogie formation</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
                 <div>
                   <span className="text-app-text-muted block">Présence</span>
                   <strong className="text-base font-display text-app-text">
@@ -207,65 +203,67 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
         )}
 
         {/* Gros boutons d'export */}
-        <div className="space-y-2.5 pt-2 border-t border-app-card-border">
-          <button
-            type="button"
+        <div className="space-y-2.5 pt-3 border-t border-app-card-border">
+          <Button
+            variant="primary"
+            size="lg"
             onClick={() => handleDownload('xlsx')}
             disabled={exportingFormat !== null}
-            className="w-full min-h-14 px-5 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm hover:opacity-90 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-3 shadow-lg disabled:opacity-50"
+            className="w-full"
           >
             <FileSpreadsheet size={20} />
-            <span>Rapport Excel Complet (.xlsx — 3 onglets)</span>
-          </button>
+            <span>Rapport Excel complet (.xlsx — 3 onglets)</span>
+          </Button>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => handleDownload('md')}
               disabled={exportingFormat !== null}
-              className="min-h-12 px-3 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <FileText size={14} className="text-primary" />
-              <span>Markdown (.md)</span>
-            </button>
-            <button
-              type="button"
+              <FileText size={14} className="text-app-primary-ink" />
+              <span>Markdown</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => handleDownload('tex')}
               disabled={exportingFormat !== null}
-              className="min-h-12 px-3 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <FileCode2 size={14} className="text-primary" />
-              <span>LaTeX (.tex)</span>
-            </button>
-            <button
-              type="button"
+              <FileCode2 size={14} className="text-app-primary-ink" />
+              <span>LaTeX</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => handleDownload('csv')}
               disabled={exportingFormat !== null}
-              className="min-h-12 px-3 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <Download size={14} className="text-primary" />
-              <span>CSV (.csv)</span>
-            </button>
-            <button
-              type="button"
+              <Download size={14} className="text-app-primary-ink" />
+              <span>CSV</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => handleDownload('json')}
               disabled={exportingFormat !== null}
-              className="min-h-12 px-3 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <Download size={14} className="text-primary" />
-              <span>JSON (.json)</span>
-            </button>
+              <Download size={14} className="text-app-primary-ink" />
+              <span>JSON</span>
+            </Button>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="subtle"
+            size="md"
             onClick={handleConsolidated}
             disabled={exportingFormat !== null}
-            className="w-full min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-primary/40 text-primary text-xs font-bold font-display uppercase tracking-wider hover:bg-primary/10 transition cursor-pointer flex items-center justify-center gap-2"
+            className="w-full text-app-primary-ink"
           >
             <Layers size={15} />
-            <span>Exporter le Bilan Consolidé Multi-Événements (.xlsx)</span>
-          </button>
+            <span>Exporter le bilan consolidé multi-événements (.xlsx)</span>
+          </Button>
         </div>
       </div>
     </Modal>

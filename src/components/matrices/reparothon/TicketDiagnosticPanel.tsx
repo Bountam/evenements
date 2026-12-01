@@ -76,7 +76,7 @@ export default function TicketDiagnosticPanel({
       <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
-            <span className="text-micro uppercase font-black text-primary flex items-center gap-1.5">
+            <span className="text-micro uppercase font-black text-app-primary-ink flex items-center gap-1.5">
               <ClipboardList size={13} aria-hidden="true" />
               <span>Triage d&apos;accueil • 100 % hors-ligne</span>
             </span>
@@ -93,7 +93,7 @@ export default function TicketDiagnosticPanel({
               {symptoms.map((sym) => (
                 <span
                   key={sym}
-                  className="text-micro px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary font-bold"
+                  className="text-micro px-2.5 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-bold"
                 >
                   {sym}
                 </span>
@@ -104,7 +104,7 @@ export default function TicketDiagnosticPanel({
           <div className="text-right shrink-0">
             <span
               data-testid="diag-progress-count"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black text-xs uppercase"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-xs uppercase"
             >
               {doneCount} / {totalCount} vérifiés
             </span>
@@ -125,7 +125,7 @@ export default function TicketDiagnosticPanel({
           aria-label="Progression du diagnostic"
         >
           <div
-            className="h-full bg-primary transition-all duration-300"
+            className="h-full bg-primary transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -137,7 +137,7 @@ export default function TicketDiagnosticPanel({
         className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3"
       >
         <div className="flex items-center gap-2">
-          <HelpCircle size={18} className="text-primary shrink-0" aria-hidden="true" />
+          <HelpCircle size={18} className="text-app-primary-ink shrink-0" aria-hidden="true" />
           <h4 id="diag-questions-title" className="text-base font-display font-bold uppercase text-app-text">
             Questions à poser au participant
           </h4>
@@ -170,7 +170,7 @@ export default function TicketDiagnosticPanel({
                 <span
                   className={`w-6 h-6 rounded-full border shrink-0 mt-0.5 flex items-center justify-center ${
                     checked
-                      ? 'bg-secondary text-primary border-secondary'
+                      ? 'bg-secondary text-app-primary-ink border-secondary'
                       : 'bg-app-card border-app-card-border text-transparent'
                   }`}
                   aria-hidden="true"
@@ -189,7 +189,7 @@ export default function TicketDiagnosticPanel({
         className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3"
       >
         <div className="flex items-center gap-2">
-          <Wrench size={18} className="text-primary shrink-0" aria-hidden="true" />
+          <Wrench size={18} className="text-app-primary-ink shrink-0" aria-hidden="true" />
           <h4 id="diag-checks-title" className="text-base font-display font-bold uppercase text-app-text">
             Vérifications prioritaires
           </h4>
@@ -230,7 +230,7 @@ export default function TicketDiagnosticPanel({
                 <span
                   className={`w-6 h-6 rounded-full border shrink-0 flex items-center justify-center ${
                     checked
-                      ? 'bg-secondary text-primary border-secondary'
+                      ? 'bg-secondary text-app-primary-ink border-secondary'
                       : 'bg-app-card border-app-card-border text-transparent'
                   }`}
                   aria-hidden="true"

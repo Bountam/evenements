@@ -4,7 +4,7 @@ import { db, notifySync, registerSyncListener } from '../../db';
 import { networkManager } from '../../network';
 import { DoughnutChart, BarChart } from '../shared/LazyCharts';
 import { 
-  UserPlus, Check, Trash2, Star, MessageSquare, Users, Award, Play, Pause, RotateCcw, HelpCircle, FileText, CheckSquare, Square
+  UserPlus, Check, Trash2, Star, MessageSquare, Users, Award, Play, Pause, RotateCcw, HelpCircle, FileText, CheckSquare, Square, Sprout, Wrench, Zap, Rocket
 } from 'lucide-react';
 import { formatTime } from '../shared/Stopwatch';
 import { confirmDialog } from '../shared/ConfirmDialog';
@@ -265,13 +265,15 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
             {event.name}
           </h2>
           <div className="flex justify-center gap-6 text-sm text-app-text-muted font-sans">
-            <div>Présents : <span className="text-primary font-bold">{presentCount}</span></div>
+            <div>Présents : <span className="text-app-primary-ink font-bold">{presentCount}</span></div>
             <div className="w-px bg-app-input"></div>
-            <div>Taux de présence : <span className="text-primary font-bold">{presenceRate}%</span></div>
+            <div>Taux de présence : <span className="text-app-primary-ink font-bold">{presenceRate}%</span></div>
             {feedbackList.length > 0 && (
               <>
                 <div className="w-px bg-app-input"></div>
-                <div>Appréciation : <span className="text-primary font-bold">{averageFeedback}/5 ★</span></div>
+                <div className="inline-flex items-center gap-1">
+                  Appréciation : <span className="text-app-primary-ink font-bold inline-flex items-center gap-1">{averageFeedback}/5 <Star size={14} className="fill-current" aria-hidden="true" /></span>
+                </div>
               </>
             )}
           </div>
@@ -308,7 +310,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
 
           {/* Messages de remerciement et d'impact */}
           <div className="bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg flex flex-col justify-center min-h-[190px]">
-            <h3 className="text-xs uppercase font-black text-primary tracking-widest mb-2 font-sans flex items-center gap-1.5">
+            <h3 className="text-xs uppercase font-black text-app-primary-ink tracking-widest mb-2 font-sans flex items-center gap-1.5">
               <Award size={14} />
               <span>Sensibilisation active</span>
             </h3>
@@ -351,7 +353,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
         {/* Ajouter un inscrit */}
         <div className="kiosk-keep lg:col-span-4 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
           <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider mb-4 flex items-center gap-2">
-            <UserPlus size={18} className="text-primary" />
+            <UserPlus size={18} className="text-app-primary-ink" />
             <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
           </h3>
 
@@ -393,7 +395,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                       id="presenceCheck"
                       checked={newPresence}
                       onChange={(e) => setNewPresence(e.target.checked)}
-                      className="w-4 h-4 rounded text-primary focus:ring-primary bg-app-input accent-primary"
+                      className="w-4 h-4 rounded text-app-primary-ink focus:ring-primary bg-app-input accent-primary"
                     />
                     <label htmlFor="presenceCheck" className="text-xs font-semibold text-app-text-muted cursor-pointer">
                       Confirmer la présence immédiatement
@@ -435,7 +437,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-app-text text-sm">{a.name}</h4>
                       {a.presenceConfirmed ? (
-                        <span className="text-micro bg-primary/20 text-primary border border-primary/30 px-2 py-0.5 rounded-full font-bold uppercase">Présent</span>
+                        <span className="text-micro bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border px-2 py-0.5 rounded-full font-bold uppercase">Présent</span>
                       ) : (
                         <span className="text-micro bg-app-input text-app-text-muted border border-app-card-border px-2 py-0.5 rounded-full font-bold uppercase">Absent</span>
                       )}
@@ -452,11 +454,11 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                             <button
                               key={step}
                               onClick={() => setLinuxInstallTag(a.id, step as any)}
-                              className={`text-micro px-2 py-0.5 rounded font-bold uppercase border transition cursor-pointer ${
+                              className={`text-micro px-2 py-0.5 rounded font-bold border transition-colors duration-150 cursor-pointer ${
                                 isCurrent 
                                   ? step === 'Réussi' ? 'bg-primary text-secondary border-primary' :
-                                    step === 'Échec' ? 'bg-red-500 text-app-text border-red-500' :
-                                    'bg-yellow-500 text-secondary border-yellow-500'
+                                    step === 'Échec' ? 'bg-danger text-white border-danger-border' :
+                                    'bg-warning text-secondary border-warning-border'
                                   : 'bg-app-input text-app-text-muted border-app-card-border'
                               }`}
                             >
@@ -470,24 +472,26 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         <span className="text-micro font-bold uppercase text-app-text-muted mr-1">Niveau Avant :</span>
                         {([
-                          { lvl: 1 as ProgressionLevel, label: '1 🌱' },
-                          { lvl: 2 as ProgressionLevel, label: '2 🔧' },
-                          { lvl: 3 as ProgressionLevel, label: '3 ⚡' },
-                          { lvl: 4 as ProgressionLevel, label: '4 🚀' }
+                          { lvl: 1 as ProgressionLevel, label: '1', Icon: Sprout },
+                          { lvl: 2 as ProgressionLevel, label: '2', Icon: Wrench },
+                          { lvl: 3 as ProgressionLevel, label: '3', Icon: Zap },
+                          { lvl: 4 as ProgressionLevel, label: '4', Icon: Rocket }
                         ]).map((opt) => {
                           const active = a.extraData?.progression?.levelBefore === opt.lvl;
+                          const LevelIcon = opt.Icon;
                           return (
                             <button
                               key={opt.lvl}
                               type="button"
                               onClick={() => setQuickBeforeLevel(a.id, opt.lvl)}
-                              className={`min-h-11 min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors duration-150 cursor-pointer inline-flex items-center gap-1 ${
                                 active
                                   ? 'bg-primary text-secondary border-primary'
-                                  : 'bg-app-input text-app-text-muted border-app-card-border hover:border-primary/50'
+                                  : 'bg-app-input text-app-text-muted border-app-card-border hover:border-app-primary-soft-border'
                               }`}
                             >
-                              {opt.label}
+                              <span>{opt.label}</span>
+                              <LevelIcon size={13} aria-hidden="true" />
                             </button>
                           );
                         })}
@@ -499,9 +503,9 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                     <button
                       onClick={() => togglePresence(a.id)}
-                      className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display uppercase transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
                         a.presenceConfirmed
-                          ? 'bg-primary/20 text-primary border-primary/30'
+                          ? 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
                           : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
                       }`}
                     >
@@ -512,20 +516,20 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                     {a.presenceConfirmed && (
                       <button
                         onClick={() => setSelectedAttendeeId(selectedAttendeeId === a.id ? null : a.id)}
-                        className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display uppercase transition cursor-pointer ${
+                        className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
                           a.feedbackScore !== undefined
-                            ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                            ? 'bg-info-soft text-info border-info-border'
                             : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
                         }`}
                       >
                         <Star size={12} />
-                        <span>{a.feedbackScore !== undefined ? `${a.feedbackScore}/5 ★` : 'Évaluer'}</span>
+                        <span>{a.feedbackScore !== undefined ? `${a.feedbackScore}/5` : 'Évaluer'}</span>
                       </button>
                     )}
 
                     <button
                       onClick={() => handleDeleteAttendee(a.id)}
-                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-app-text-muted hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-app-text-muted hover:text-danger hover:bg-danger-soft cursor-pointer"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -611,10 +615,10 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
         </div>
 
         <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg">
-          <span className="text-micro uppercase font-black tracking-widest text-primary font-sans block mb-1">
+          <span className="text-micro uppercase font-black tracking-widest text-app-primary-ink font-sans block mb-1">
             Présence Effective
           </span>
-          <div className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-primary">{presentCount} ({presenceRate}%)</div>
+          <div className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-app-primary-ink">{presentCount} ({presenceRate}%)</div>
         </div>
 
         <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg">

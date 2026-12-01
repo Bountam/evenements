@@ -184,7 +184,7 @@ export default function IfixitGuideViewer({
           </button>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-micro px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black uppercase">
+            <span className="text-micro px-2.5 py-1 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
               {guide.lang.toUpperCase()}
             </span>
             {isLocal && (
@@ -208,7 +208,7 @@ export default function IfixitGuideViewer({
 
         <div className="space-y-1">
           {guide.device && (
-            <span className="text-micro uppercase font-bold text-primary block">{guide.device}</span>
+            <span className="text-micro uppercase font-bold text-app-primary-ink block">{guide.device}</span>
           )}
           <h4 className="text-lg sm:text-xl font-display font-bold text-app-text leading-snug">
             {guide.title}
@@ -221,13 +221,13 @@ export default function IfixitGuideViewer({
         <div className="flex flex-wrap gap-2 pt-1">
           {guide.difficulty && (
             <span className="text-xs px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-app-text font-semibold inline-flex items-center gap-1.5">
-              <Gauge size={14} className="text-primary" aria-hidden="true" />
+              <Gauge size={14} className="text-app-primary-ink" aria-hidden="true" />
               <span>Difficulté : {guide.difficulty}</span>
             </span>
           )}
           {guide.timeRequired && (
             <span className="text-xs px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-app-text font-semibold inline-flex items-center gap-1.5">
-              <Clock size={14} className="text-primary" aria-hidden="true" />
+              <Clock size={14} className="text-app-primary-ink" aria-hidden="true" />
               <span>Durée : {guide.timeRequired}</span>
             </span>
           )}
@@ -249,7 +249,7 @@ export default function IfixitGuideViewer({
                 href={guide.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary font-bold underline inline-flex items-center gap-1"
+                className="text-app-primary-ink font-bold underline inline-flex items-center gap-1"
               >
                 <span>Voir sur iFixit</span>
                 <ExternalLink size={12} aria-hidden="true" />
@@ -267,7 +267,7 @@ export default function IfixitGuideViewer({
           aria-label="Articles iFixit liés"
           className="bg-app-card border border-app-card-border p-4 rounded-2xl space-y-2"
         >
-          <div className="text-xs font-display font-bold uppercase text-primary flex items-center gap-1.5">
+          <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
             <FileText size={14} aria-hidden="true" />
             <span>Article complet iFixit</span>
           </div>
@@ -282,12 +282,12 @@ export default function IfixitGuideViewer({
                   className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border hover:border-primary/60 text-left text-sm text-app-text font-semibold cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
                 >
                   {openingArticleId === link.guideId ? (
-                    <Loader2 size={15} className="animate-spin text-primary shrink-0" aria-hidden="true" />
+                    <Loader2 size={15} className="animate-spin text-app-primary-ink shrink-0" aria-hidden="true" />
                   ) : (
-                    <FileText size={15} className="text-primary shrink-0" aria-hidden="true" />
+                    <FileText size={15} className="text-app-primary-ink shrink-0" aria-hidden="true" />
                   )}
                   <span className="min-w-0 flex-1 truncate">{link.title}</span>
-                  <span className="text-micro font-black uppercase text-primary">{link.lang.toUpperCase()}</span>
+                  <span className="text-micro font-black uppercase text-app-primary-ink">{link.lang.toUpperCase()}</span>
                 </button>
               ))}
             </div>
@@ -298,7 +298,7 @@ export default function IfixitGuideViewer({
               onClick={() => onSearchIfixit(guide.ifixitRecherche || '')}
               className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border hover:border-primary/60 text-sm text-app-text font-semibold cursor-pointer inline-flex items-center gap-2"
             >
-              <Search size={15} className="text-primary" aria-hidden="true" />
+              <Search size={15} className="text-app-primary-ink" aria-hidden="true" />
               <span>Chercher l&apos;article iFixit</span>
             </button>
           )}
@@ -310,7 +310,7 @@ export default function IfixitGuideViewer({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {guide.tools.length > 0 && (
             <div className="bg-app-card border border-app-card-border p-4 rounded-2xl shadow-sm space-y-2">
-              <div className="text-xs font-display font-bold uppercase text-primary flex items-center gap-1.5">
+              <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
                 <Wrench size={14} aria-hidden="true" />
                 <span>Outils requis ({guide.tools.length})</span>
               </div>
@@ -324,7 +324,7 @@ export default function IfixitGuideViewer({
 
           {guide.parts.length > 0 && (
             <div className="bg-app-card border border-app-card-border p-4 rounded-2xl shadow-sm space-y-2">
-              <div className="text-xs font-display font-bold uppercase text-primary flex items-center gap-1.5">
+              <div className="text-xs font-display font-bold uppercase text-app-primary-ink flex items-center gap-1.5">
                 <Package size={14} aria-hidden="true" />
                 <span>Pièces ({guide.parts.length})</span>
               </div>
@@ -347,13 +347,13 @@ export default function IfixitGuideViewer({
         <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-display font-black uppercase text-primary">
+              <span className="text-xs font-display font-black uppercase text-app-primary-ink">
                 Étape {stepIndex + 1} / {totalSteps}
               </span>
               <span className="text-xs font-bold text-app-text-muted">{activeStep?.title}</span>
             </div>
             <div className="w-full h-2 rounded-full bg-app-input border border-app-card-border overflow-hidden">
-              <div className="h-full bg-primary transition-all duration-200" style={{ width: `${stepPct}%` }} />
+              <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${stepPct}%` }} />
             </div>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {guide.steps.map((st, idx) => (
@@ -402,7 +402,7 @@ export default function IfixitGuideViewer({
                             {loadingFullRes ? (
                               <Loader2 size={12} className="animate-spin" aria-hidden="true" />
                             ) : (
-                              <ZoomIn size={12} className="text-primary" aria-hidden="true" />
+                              <ZoomIn size={12} className="text-app-primary-ink" aria-hidden="true" />
                             )}
                             <span>HD</span>
                           </span>
@@ -485,7 +485,7 @@ export default function IfixitGuideViewer({
                       key={`${idx}-${line.bullet}`}
                       className="p-3.5 rounded-2xl bg-app-input border border-app-card-border flex items-start gap-3 text-sm text-app-text"
                     >
-                      <span className="w-6 h-6 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-6 h-6 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <span className="leading-snug">{line.text}</span>

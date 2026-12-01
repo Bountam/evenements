@@ -59,9 +59,9 @@ export default function TabletPinSettings({ event, onSave }: TabletPinSettingsPr
   };
 
   return (
-    <form onSubmit={save} className="bg-app-input border border-app-card-border p-3.5 rounded-xl space-y-2" noValidate>
-      <label htmlFor="tablet-pin" className="flex items-center gap-1.5 text-[10px] uppercase font-bold text-app-text-muted">
-        <KeyRound size={12} className="text-primary" aria-hidden="true" />
+    <form onSubmit={save} className="bg-app-surface-subtle border border-app-card-border p-3.5 rounded-xl space-y-2" noValidate>
+      <label htmlFor="tablet-pin" className="flex items-center gap-1.5 text-xs font-semibold text-app-text">
+        <KeyRound size={13} className="text-app-primary-ink" aria-hidden="true" />
         Code de déverrouillage des tablettes
       </label>
       <div className="flex gap-2">
@@ -79,13 +79,13 @@ export default function TabletPinSettings({ event, onSave }: TabletPinSettingsPr
           }}
           placeholder={hasPin && isCustom ? '••••' : '4 chiffres'}
           aria-describedby="tablet-pin-help"
-          className="flex-grow min-w-0 bg-app-card border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm font-mono tracking-widest focus:outline-none focus:border-primary"
+          className="flex-grow min-w-0 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm font-mono tracking-widest focus:outline-none focus:border-app-primary-ink"
         />
         <Button type="submit" size="sm" variant="primary" disabled={saving}>
           {isCustom ? 'Changer' : 'Définir'}
         </Button>
       </div>
-      <p id="tablet-pin-help" className="text-[10px] text-app-text-muted">
+      <p id="tablet-pin-help" className="text-micro text-app-text-muted">
         {showDefaultHint
           ? "Code actuel : 0000 par défaut. Changez-le avant d'ouvrir l'événement."
           : 'Un code personnalisé protège cette activité.'}

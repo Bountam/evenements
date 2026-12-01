@@ -25,6 +25,9 @@ import {
 } from '../../utils/modeLock';
 import ScrollZone from '../shared/ScrollZone';
 import BrandLogo from '../shared/BrandLogo';
+import Button from '../shared/Button';
+import Badge from '../shared/Badge';
+import { getEventTypeLabel } from '../../utils/eventLabels';
 import PinDialog from './PinDialog';
 import { showToast } from '../shared/Toast';
 
@@ -193,38 +196,38 @@ export default function MobileOnboardingWizard({
 
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
-      <header className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] border-b-4 border-primary bg-app-header">
+      <header className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs">
         <button
           type="button"
           onClick={onLeaveSession}
           title="Menu principal"
           aria-label="Menu principal"
-          className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left cursor-pointer hover:opacity-90 transition"
+          className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150"
         >
           <BrandLogo />
           <div className="min-w-0">
-            <p className="text-micro uppercase font-bold text-primary truncate">
+            <p className="text-micro font-semibold text-app-primary-ink truncate">
               {step === 'event' ? 'Étape 1 • Événement' : step === 'role' ? 'Étape 2 • Votre rôle' : 'Étape 3 • Identification'}
             </p>
-            <h1 className="font-display font-black uppercase text-base sm:text-lg truncate">
+            <h1 className="font-display font-bold text-base sm:text-lg truncate text-app-text">
               {selectedEvent.name}
             </h1>
           </div>
         </button>
 
         {step !== 'event' && (
-          <button
-            type="button"
+          <Button
+            size="md"
+            variant="subtle"
             onClick={() => {
               if (step === 'volunteer') setStep('role');
               else if (step === 'role' && hasMultipleEvents) setStep('event');
               else onLeaveSession();
             }}
-            className="min-h-11 px-3.5 py-2 rounded-xl bg-app-input border border-app-card-border text-xs font-bold font-display uppercase flex items-center gap-1.5 cursor-pointer hover:border-primary/60"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Retour</span>
-          </button>
+          </Button>
         )}
       </header>
 
@@ -232,7 +235,7 @@ export default function MobileOnboardingWizard({
         {/* ÉTAPE 1 : ÉVÉNEMENT EN COURS (affichée uniquement si > 1 événement actif) */}
         {step === 'event' && (
           <section className="space-y-4">
-            <h2 className="font-display font-black uppercase tracking-wider text-lg sm:text-xl court:text-base text-center">
+            <h2 className="font-display font-bold text-lg sm:text-xl court:text-base text-center">
               1. Quel événement rejoignez-vous ?
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 court:grid-cols-3 gap-3 court:gap-2">
@@ -246,25 +249,23 @@ export default function MobileOnboardingWizard({
                       onSelectEvent(evt);
                       setStep('role');
                     }}
-                    className={`min-h-20 sm:min-h-28 court:min-h-16 p-4 sm:p-5 court:p-2.5 rounded-3xl border-2 text-left flex flex-col justify-between gap-2 cursor-pointer transition shadow-sm ${
+                    className={`min-h-20 sm:min-h-28 court:min-h-16 p-4 sm:p-5 court:p-2.5 rounded-2xl border-2 text-left flex flex-col justify-between gap-2 cursor-pointer transition-colors duration-150 shadow-xs ${
                       isSelected
-                        ? 'bg-primary/15 border-primary text-app-text'
-                        : 'bg-app-card border-app-card-border hover:border-primary/60 text-app-text'
+                        ? 'bg-app-primary-soft border-primary text-app-text'
+                        : 'bg-app-card border-app-card-border hover:border-app-primary-soft-border text-app-text'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-display font-black uppercase text-lg leading-tight">{evt.name}</span>
-                      <span className="text-micro uppercase font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
-                        {evt.type.replace(/_/g, ' ')}
-                      </span>
+                      <span className="font-display font-bold text-lg leading-tight">{evt.name}</span>
+                      <Badge tone="primary">{getEventTypeLabel(evt.type)}</Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-app-text-muted">
                       <span className="inline-flex items-center gap-1">
-                        <Calendar size={12} className="text-primary" />
+                        <Calendar size={12} className="text-app-primary-ink" />
                         {evt.date}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <MapPin size={12} className="text-primary" />
+                        <MapPin size={12} className="text-app-primary-ink" />
                         {evt.location}
                       </span>
                     </div>
@@ -279,10 +280,10 @@ export default function MobileOnboardingWizard({
         {step === 'role' && (
           <section className="space-y-3 court:space-y-2">
             <div className="text-center space-y-1">
-              <h2 className="font-display font-black uppercase tracking-wider text-lg sm:text-xl court:text-base">
+              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base">
                 Quel est votre rôle aujourd'hui ?
               </h2>
-              <p className="text-xs text-app-text-muted max-sm:hidden court:hidden">
+              <p className="text-xs sm:text-sm text-app-text-muted max-sm:hidden court:hidden">
                 L'interface et les boutons de l'en-tête s'adapteront automatiquement à votre tâche.
               </p>
             </div>
@@ -294,13 +295,13 @@ export default function MobileOnboardingWizard({
                   type="button"
                   onClick={() => handleChooseRole(role)}
                   title={description}
-                  className="min-h-20 sm:min-h-28 court:min-h-16 p-3 sm:p-5 court:p-2 rounded-2xl sm:rounded-3xl bg-app-card border-2 border-app-card-border hover:border-primary focus-visible:border-primary text-left flex max-sm:flex-col court:flex-col items-start gap-2 sm:gap-4 court:gap-1 transition cursor-pointer shadow-sm"
+                  className="min-h-20 sm:min-h-28 court:min-h-16 p-3 sm:p-5 court:p-2 rounded-2xl surface-card hover:border-app-primary-soft-border focus-visible:border-app-primary-ink text-left flex max-sm:flex-col court:flex-col items-start gap-2 sm:gap-4 court:gap-1 transition-colors duration-150 cursor-pointer"
                 >
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 court:w-8 court:h-8 rounded-xl sm:rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                    <Icon size={22} aria-hidden="true" />
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 court:w-8 court:h-8 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
+                    <Icon size={20} aria-hidden="true" />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <span className="font-display font-black uppercase tracking-wider text-sm sm:text-base court:text-xs block text-app-text leading-tight">
+                    <span className="font-display font-bold text-sm sm:text-base court:text-xs block text-app-text leading-tight">
                       {WORK_ROLE_LABELS[role]}
                     </span>
                     <span className="text-xs text-app-text-muted block leading-snug max-sm:hidden court:hidden">{description}</span>
@@ -313,26 +314,26 @@ export default function MobileOnboardingWizard({
 
         {/* ÉTAPE 3A : FICHE RÉPARATEUR (Nom/surnom + Table + Capacités techniques) */}
         {step === 'volunteer' && pendingRole === 'reparateur' && (
-          <section className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+          <section className="surface-card p-5 sm:p-6 rounded-2xl space-y-5">
             <div>
-              <span className="text-micro uppercase font-black tracking-widest text-primary block">
+              <span className="text-xs font-semibold text-app-primary-ink block">
                 Profil Animateur Réparateur
               </span>
-              <h2 className="font-display font-bold uppercase text-xl text-app-text">
+              <h2 className="font-display font-bold text-xl text-app-text">
                 Votre nom et vos capacités techniques
               </h2>
             </div>
 
             {technicians.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-app-text-muted">Profils déjà enregistrés</p>
+                <p className="text-xs font-semibold text-app-text-muted">Profils déjà enregistrés</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {technicians.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => handlePickExistingTech(t)}
-                      className="min-h-14 p-3.5 rounded-2xl bg-app-input border border-app-card-border hover:border-primary text-left flex items-center justify-between gap-2 cursor-pointer"
+                      className="min-h-14 p-3.5 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div>
                         <span className="font-bold text-sm text-app-text block">{t.name}</span>
@@ -341,7 +342,7 @@ export default function MobileOnboardingWizard({
                           {[...t.specialties, ...(t.softwareSpecialties || [])].join(', ') || 'Polyvalent'}
                         </span>
                       </div>
-                      <Check size={16} className="text-primary shrink-0" />
+                      <Check size={16} className="text-app-primary-ink shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -349,10 +350,10 @@ export default function MobileOnboardingWizard({
             )}
 
             <form onSubmit={handleCreateTech} className="space-y-4 pt-3 border-t border-app-card-border">
-              <p className="text-xs font-bold uppercase text-primary">Ou entrer rapidement votre nom et capacités</p>
+              <p className="text-xs font-semibold text-app-primary-ink">Ou entrer rapidement votre nom et capacités</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="mob-tech-name" className="text-micro font-bold uppercase text-app-text-muted block mb-1">
+                  <label htmlFor="mob-tech-name" className="text-xs font-semibold text-app-text block mb-1">
                     Nom, prénom ou surnom *
                   </label>
                   <input
@@ -366,7 +367,7 @@ export default function MobileOnboardingWizard({
                   />
                 </div>
                 <div>
-                  <label htmlFor="mob-tech-table" className="text-micro font-bold uppercase text-app-text-muted block mb-1">
+                  <label htmlFor="mob-tech-table" className="text-xs font-semibold text-app-text block mb-1">
                     Table assignée
                   </label>
                   <select
@@ -386,73 +387,65 @@ export default function MobileOnboardingWizard({
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-micro font-bold uppercase text-app-text-muted block">Spécialités matérielles</span>
+                <span className="text-xs font-semibold text-app-text block">Spécialités matérielles</span>
                 <div className="flex flex-wrap gap-2">
                   {['laptop', 'pc_tour', 'cellulaire', 'tablette', 'autre'].map((spec) => {
                     const active = techSpecs.includes(spec);
                     return (
-                      <button
+                      <Button
                         key={spec}
-                        type="button"
+                        variant={active ? 'primary' : 'subtle'}
+                        size="md"
                         onClick={() =>
                           setTechSpecs(active ? techSpecs.filter((s) => s !== spec) : [...techSpecs, spec])
                         }
-                        className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
-                          active ? 'bg-primary text-secondary border-primary' : 'bg-app-input text-app-text-muted border-app-card-border'
-                        }`}
                       >
                         {spec.replace('_', ' ')}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-micro font-bold uppercase text-app-text-muted block">Spécialités logicielles / OS</span>
+                <span className="text-xs font-semibold text-app-text block">Spécialités logicielles / OS</span>
                 <div className="flex flex-wrap gap-2">
                   {['windows', 'mac', 'linux', 'android_ios'].map((spec) => {
                     const active = techSoftwareSpecs.includes(spec);
                     return (
-                      <button
+                      <Button
                         key={spec}
-                        type="button"
+                        variant={active ? 'primary' : 'subtle'}
+                        size="md"
                         onClick={() =>
                           setTechSoftwareSpecs(
                             active ? techSoftwareSpecs.filter((s) => s !== spec) : [...techSoftwareSpecs, spec]
                           )
                         }
-                        className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
-                          active ? 'bg-primary text-secondary border-primary' : 'bg-app-input text-app-text-muted border-app-card-border'
-                        }`}
                       >
                         {spec.replace('_', '/')}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
               </div>
 
-              <button
-                type="submit"
-                data-primary-action
-                className="w-full min-h-12 px-5 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-sm cursor-pointer flex items-center justify-center gap-2"
-              >
+              <Button type="submit" variant="primary" size="lg" data-primary-action className="w-full">
                 <Plus size={16} />
                 <span>Démarrer en tant que Réparateur</span>
-              </button>
+              </Button>
             </form>
           </section>
         )}
 
         {/* ÉTAPE 3B : IDENTIFICATION RAPIDE BÉNÉVOLE (1 seul champ Nom/surnom, même si introuvable en BD) */}
         {step === 'volunteer' && pendingRole !== 'reparateur' && (
-          <section className="max-w-lg w-full mx-auto bg-app-card border border-app-card-border p-4 sm:p-6 court:p-3 rounded-3xl shadow-lg space-y-4 court:space-y-2">
+          <section className="max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 rounded-2xl space-y-4 court:space-y-2">
             <div>
-              <span className="text-micro uppercase font-black tracking-widest text-primary block court:hidden">
+              <span className="text-xs font-semibold text-app-primary-ink block court:hidden">
                 Identification rapide • {WORK_ROLE_LABELS[pendingRole]}
               </span>
-              <h2 className="font-display font-bold uppercase text-lg sm:text-xl court:text-base text-app-text">
+              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base text-app-text">
                 Comment doit-on vous appeler aujourd'hui ?
               </h2>
               <p className="text-xs text-app-text-muted mt-1 court:hidden">
@@ -469,7 +462,7 @@ export default function MobileOnboardingWizard({
               <div className="court:flex-1 court:min-w-0">
                 <label
                   htmlFor="mob-vol-displayName"
-                  className="text-micro font-bold uppercase tracking-wider text-app-text-muted block mb-1"
+                  className="text-xs font-semibold text-app-text block mb-1"
                 >
                   Nom, prénom ou surnom *
                 </label>
@@ -485,7 +478,7 @@ export default function MobileOnboardingWizard({
                   }}
                   placeholder="Ex. Marc ou Julie Martin"
                   maxLength={100}
-                  className="w-full min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-input-border text-base text-app-text focus:outline-none focus:border-primary"
+                  className="w-full min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-input-border text-base text-app-text focus:outline-none focus:border-app-primary-ink"
                 />
                 {nameError && (
                   <p role="alert" className="text-xs font-bold text-danger mt-1">
@@ -494,15 +487,17 @@ export default function MobileOnboardingWizard({
                 )}
               </div>
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="lg"
                 data-primary-action
                 aria-label={`Confirmer et ouvrir mon espace (${WORK_ROLE_LABELS[pendingRole]})`}
-                className="w-full court:w-auto court:shrink-0 min-h-14 court:min-h-12 px-5 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm cursor-pointer shadow-lg"
+                className="w-full court:w-auto court:shrink-0 min-h-12"
               >
                 <span className="court:hidden" aria-hidden="true">Confirmer et ouvrir mon espace ({WORK_ROLE_LABELS[pendingRole]})</span>
                 <span className="hidden court:inline" aria-hidden="true">Confirmer</span>
-              </button>
+              </Button>
             </form>
           </section>
         )}

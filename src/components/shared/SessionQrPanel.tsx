@@ -58,12 +58,12 @@ interface QrTileProps {
 
 function QrTile({ step, title, icon: Icon, dataUrl, alt, large, children }: QrTileProps) {
   return (
-    <figure className="flex flex-col items-center text-center gap-2 p-3 rounded-xl bg-app-input border border-app-card-border">
+    <figure className="flex flex-col items-center text-center gap-2 p-3 rounded-xl bg-app-surface-subtle border border-app-card-border">
       <figcaption className="flex items-center gap-1.5 text-xs font-bold text-app-text">
-        <span className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-micro font-black">
+        <span className="w-5 h-5 rounded-full bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center text-micro font-bold tabular-nums">
           {step}
         </span>
-        <Icon size={14} className="text-primary" aria-hidden="true" />
+        <Icon size={14} className="text-app-primary-ink" aria-hidden="true" />
         <span>{title}</span>
       </figcaption>
       <div className="p-2 bg-white rounded-xl">

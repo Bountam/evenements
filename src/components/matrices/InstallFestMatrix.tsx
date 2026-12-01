@@ -35,7 +35,7 @@ const titleClass = 'text-base font-bold font-display text-app-text uppercase tra
 const chipBase = 'text-micro px-2 py-0.5 rounded-full font-bold uppercase border';
 
 const statusChipClass = (t: RepairTicket) =>
-  isInstallDone(t) ? 'bg-primary/20 text-primary border-primary/30'
+  isInstallDone(t) ? 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
   : isInstallFailed(t) ? 'bg-danger/20 text-danger border-danger/30'
   : isInstallActive(t) ? 'bg-warning/20 text-warning border-warning/40'
   : 'bg-app-input text-app-text-muted border-app-card-border';
@@ -442,15 +442,15 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
   const renderCelebration = () => activeCelebration && (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/90 backdrop-blur-md animate-fade-in p-4">
       <div className="glass-panel p-6 sm:p-10 rounded-3xl max-w-2xl text-center space-y-6 border-4 border-primary animate-bounce">
-        <div className="w-24 h-24 bg-primary/20 rounded-full flex items-center justify-center text-primary mx-auto">
+        <div className="w-24 h-24 bg-app-primary-soft rounded-full flex items-center justify-center text-app-primary-ink mx-auto">
           <Award size={64} />
         </div>
-        <span className="text-xs font-black uppercase text-primary tracking-widest font-sans block">Une seconde vie !</span>
+        <span className="text-xs font-black uppercase text-app-primary-ink tracking-widest font-sans block">Une seconde vie !</span>
         <h2 className="text-4xl sm:text-5xl font-display font-bold text-app-text uppercase tracking-wider">Linux installé !</h2>
         <p className="text-lg text-app-text-muted font-sans leading-relaxed">
-          Le <span className="text-primary font-bold">{activeCelebration.objectName}</span> de{' '}
+          Le <span className="text-app-primary-ink font-bold">{activeCelebration.objectName}</span> de{' '}
           <span className="font-semibold text-app-text">{activeCelebration.visitorName}</span> tourne maintenant sous{' '}
-          <span className="text-primary font-bold">{activeCelebration.distro}</span>, grâce à{' '}
+          <span className="text-app-primary-ink font-bold">{activeCelebration.distro}</span>, grâce à{' '}
           <span className="font-semibold text-app-text">{activeCelebration.techName}</span> !
         </p>
       </div>
@@ -478,9 +478,9 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
           {[
             { label: 'Ordinateurs inscrits', value: total, color: 'text-app-text' },
-            { label: 'Linux installés', value: doneCount, color: 'text-primary' },
+            { label: 'Linux installés', value: doneCount, color: 'text-app-primary-ink' },
             { label: 'En installation', value: activeCount, color: 'text-warning' },
-            { label: 'Taux de succès', value: `${successRate}%`, color: 'text-primary' }
+            { label: 'Taux de succès', value: `${successRate}%`, color: 'text-app-primary-ink' }
           ].map(kpi => (
             <div key={kpi.label} className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-2xl text-center shadow-lg">
               <span className="text-micro uppercase font-black tracking-widest text-app-text-muted font-sans block mb-1">{kpi.label}</span>
@@ -536,7 +536,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
               {partnerLogos.map((logo, idx) => (
                 <div
                   key={logo.id}
-                  className={`absolute inset-0 flex items-center justify-center p-1 transition-all duration-700 transform ${
+                  className={`absolute inset-0 flex items-center justify-center p-1 transition-opacity transition-transform duration-700 transform ${
                     idx === activeLogoIndex ? 'opacity-100 translate-x-0 scale-100' : 'opacity-0 translate-x-12 scale-95 pointer-events-none'
                   }`}
                 >
@@ -574,14 +574,14 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
 
         <div className={`kiosk-keep lg:col-span-4 ${cardClass}`}>
           <h3 className={`${titleClass} mb-4 flex items-center gap-2`}>
-            <Plus size={18} className="text-primary" />
+            <Plus size={18} className="text-app-primary-ink" />
             <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
           </h3>
 
           <form onSubmit={handleAddTicket} className="space-y-4" noValidate>
             <div className="space-y-1.5 pb-2 border-b border-app-card-border">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-micro font-bold uppercase tracking-wider text-primary" aria-live="polite">
+                <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink" aria-live="polite">
                   Étape {ifStep} sur 6 · {
                     ifStep === 1 ? "Type d'appareil" :
                     ifStep === 2 ? 'Marque et modèle' :
@@ -659,7 +659,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                         setBrandModel((prev) => (prev.trim() ? prev : `${brand} `));
                         document.getElementById('if-model')?.focus();
                       }}
-                      className="min-h-8 px-2.5 py-1 rounded-full bg-app-input border border-app-card-border text-xs font-bold text-app-text-muted hover:text-primary hover:border-primary/60 cursor-pointer"
+                      className="min-h-8 px-2.5 py-1 rounded-full bg-app-input border border-app-card-border text-xs font-bold text-app-text-muted hover:text-app-primary-ink hover:border-primary/60 cursor-pointer"
                     >
                       {brand}
                     </button>
@@ -965,7 +965,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                       </div>
                       <p className="text-xs text-app-text-muted font-sans">
                         {deviceLabel(t.objectCategory)} · {t.objectName} · {previousOSLabel(t.extraData?.previousOS)}
-                        {' → '}<span className="text-primary font-bold">{t.extraData?.distro}</span>
+                        {' → '}<span className="text-app-primary-ink font-bold">{t.extraData?.distro}</span>
                       </p>
                       {isInstallDone(t) && t.extraData?.installedBy && (
                         <p className="text-xs text-app-text-muted font-sans">Installé par {t.extraData.installedBy}</p>
@@ -1047,7 +1047,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
       <div className="lg:col-span-4 space-y-6">
         <div className={cardClass}>
           <h3 className={`${titleClass} mb-4 flex items-center gap-2`}>
-            <Users size={18} className="text-primary" />
+            <Users size={18} className="text-app-primary-ink" />
             <span>Ajouter un bénévole</span>
           </h3>
           <form onSubmit={handleAddTech} className="space-y-3">
@@ -1071,7 +1071,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
 
         <div className={cardClass}>
           <h3 className={`${titleClass} mb-1 flex items-center gap-2`}>
-            <Settings size={18} className="text-primary" />
+            <Settings size={18} className="text-app-primary-ink" />
             <span>Distributions proposées</span>
           </h3>
           <p className="text-xs text-app-text-muted mb-3">Liste propre à cet événement, offerte dans le formulaire d'inscription.</p>
@@ -1119,7 +1119,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                       <h4 className="font-bold text-app-text text-sm flex items-center gap-1.5">
                         <span>{tech.name}</span>
                         {tech.tableNumber && (
-                          <span className="text-micro text-primary bg-primary/10 border border-primary/30 px-1.5 py-0.5 rounded font-mono font-bold">Table {tech.tableNumber}</span>
+                          <span className="text-micro text-app-primary-ink bg-app-primary-soft border border-app-primary-soft-border px-1.5 py-0.5 rounded font-mono font-bold">Table {tech.tableNumber}</span>
                         )}
                       </h4>
                       <button
@@ -1127,7 +1127,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                         className={`${chipBase} cursor-pointer ${
                           paused ? 'bg-danger/20 text-danger border-danger/30'
                           : mine.length >= MAX_COMPUTERS_PER_VOLUNTEER ? 'bg-warning/20 text-warning border-warning/40'
-                          : 'bg-primary/20 text-primary border-primary/30'
+                          : 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
                         }`}
                         title={paused ? 'Reprendre' : 'Mettre en pause'}
                       >

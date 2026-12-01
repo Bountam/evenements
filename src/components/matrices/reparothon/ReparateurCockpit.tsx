@@ -26,6 +26,7 @@ import {
   getLexiconEntriesForSymptoms
 } from '../../../utils/repairLexicon';
 import { confirmDialog } from '../../shared/ConfirmDialog';
+import EmptyState from '../../shared/EmptyState';
 import Modal from '../../shared/Modal';
 import ScrollZone from '../../shared/ScrollZone';
 import TabSwitcher from '../../shared/TabSwitcher';
@@ -365,7 +366,7 @@ export default function ReparateurCockpit({
         <ScrollZone className="flex-1 pr-1">
           <div className="max-w-3xl mx-auto bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
         <h3 className="text-lg font-display font-bold uppercase text-app-text flex items-center gap-2">
-          <Wrench size={20} className="text-primary" aria-hidden="true" />
+          <Wrench size={20} className="text-app-primary-ink" aria-hidden="true" />
           <span>Qui êtes-vous aujourd'hui ?</span>
         </h3>
         {technicians.length > 0 && (
@@ -481,7 +482,7 @@ export default function ReparateurCockpit({
         <div className="flex-1 min-h-0 bg-app-card border border-app-card-border p-3 sm:p-5 court:p-2 rounded-3xl shadow-lg flex flex-col gap-3 court:gap-2">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-display font-bold uppercase text-app-text flex items-center gap-2">
-              <Users size={16} className="text-primary shrink-0" aria-hidden="true" />
+              <Users size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />
               <span>
                 File d&apos;attente : {waitingPeopleCount} {waitingPeopleCount > 1 ? 'personnes' : 'personne'}
                 {waitingTickets.length !== waitingPeopleCount ? ` (${waitingTickets.length} appareils)` : ''}
@@ -494,7 +495,12 @@ export default function ReparateurCockpit({
             )}
           </div>
           {waitingTickets.length === 0 ? (
-            <p className="text-sm text-app-text-muted py-8 text-center">Aucun appareil en attente pour le moment.</p>
+            <EmptyState
+              icon={Wrench}
+              title="Aucun appareil en attente"
+              description="Les prochains appareils enregistrés à l’accueil apparaîtront automatiquement ici."
+              className="py-5"
+            />
           ) : (
             <ScrollZone aria-label="Appareils en attente" className="flex-1 space-y-3 court:space-y-2">
               {waitingTickets.map((t, index) => {
@@ -505,7 +511,7 @@ export default function ReparateurCockpit({
                     key={t.id}
                     data-testid="appareil-en-attente"
                     className={`p-3 sm:p-4 court:p-2 rounded-2xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 court:gap-2 ${
-                      compat ? 'bg-primary/10 border-primary/50' : 'bg-app-input border-app-card-border'
+                      compat ? 'bg-app-primary-soft border-primary/50' : 'bg-app-input border-app-card-border'
                     }`}
                   >
                     <div className="space-y-1">
@@ -585,7 +591,7 @@ export default function ReparateurCockpit({
         <div className="flex flex-wrap items-start justify-between gap-2.5 court:gap-1.5">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-micro uppercase font-black text-primary">
+              <span className="text-micro uppercase font-black text-app-primary-ink">
                 {activeTech.name} {activeTech.tableNumber ? `• Table ${activeTech.tableNumber}` : ''}
               </span>
               <span
@@ -636,7 +642,7 @@ export default function ReparateurCockpit({
               type="button"
               onClick={handleCallTable}
               aria-label={`Appeler Table ${activeTech.tableNumber || '?'}`}
-              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-primary/15 border border-primary text-primary font-display font-black uppercase text-micro cursor-pointer inline-flex items-center gap-1"
+              className="min-h-10 px-2.5 py-1.5 rounded-xl bg-app-primary-soft border border-primary text-app-primary-ink font-display font-black uppercase text-micro cursor-pointer inline-flex items-center gap-1"
             >
               <Megaphone size={14} aria-hidden="true" />
               <span className="max-sm:sr-only court:sr-only">Appeler Table {activeTech.tableNumber || '?'}</span>
@@ -737,7 +743,7 @@ export default function ReparateurCockpit({
                   triage.symptomDetails.map((detail) => (
                     <span
                       key={detail}
-                      className="px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/30 text-primary text-micro font-bold"
+                      className="px-2 py-0.5 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink text-micro font-bold"
                     >
                       {detail}
                     </span>
@@ -815,7 +821,7 @@ export default function ReparateurCockpit({
         <ScrollZone kind="page" className="flex-1 court:col-span-2">
         <div className="bg-app-card border border-app-card-border p-4 sm:p-6 court:p-3 rounded-3xl shadow-lg space-y-5 court:space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-micro uppercase font-black text-primary" aria-live="polite">
+            <span className="text-micro uppercase font-black text-app-primary-ink" aria-live="polite">
               Rapport final • Question {reportSubStep} sur 3
             </span>
             <button
@@ -932,7 +938,7 @@ export default function ReparateurCockpit({
                 Suite proposée au participant
               </h4>
               {reportStatus === 'repare' && (
-                <p className="text-xs text-primary font-semibold">
+                <p className="text-xs text-app-primary-ink font-semibold">
                   Pensez à proposer une photo avec la pancarte « RÉPARÉ ! » (avec l’accord du participant).
                 </p>
               )}
@@ -967,7 +973,7 @@ export default function ReparateurCockpit({
                       onClick={() => setFollowUpPart(part)}
                       className={`min-h-11 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                         followUpPart === part
-                          ? 'bg-primary/20 text-primary border-primary'
+                          ? 'bg-app-primary-soft text-app-primary-ink border-primary'
                           : 'bg-app-input text-app-text border-app-card-border'
                       }`}
                     >
@@ -986,7 +992,7 @@ export default function ReparateurCockpit({
                       onClick={() => setFollowUpDetail(opt)}
                       className={`min-h-11 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                         followUpDetail === opt
-                          ? 'bg-primary/20 text-primary border-primary'
+                          ? 'bg-app-primary-soft text-app-primary-ink border-primary'
                           : 'bg-app-input text-app-text border-app-card-border'
                       }`}
                     >
@@ -1024,7 +1030,7 @@ export default function ReparateurCockpit({
         <div className="space-y-4">
           {lexiconEntries.map((entry) => (
             <div key={entry.problemId} className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-              <h4 className="font-display font-bold text-sm uppercase text-primary">{entry.problemId}</h4>
+              <h4 className="font-display font-bold text-sm uppercase text-app-primary-ink">{entry.problemId}</h4>
               <p className="text-xs text-app-text">{entry.plainExplanation}</p>
               <p className="text-xs font-bold text-warning">Sécurité : {entry.safetyWarning}</p>
               <p className="text-xs text-app-text-muted">{entry.whenToReferShopOrPart}</p>

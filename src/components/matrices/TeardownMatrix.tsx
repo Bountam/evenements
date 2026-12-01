@@ -1025,7 +1025,7 @@ export default function TeardownMatrix({
         <div className="h-full flex flex-col justify-center w-full max-w-7xl mx-auto space-y-6 p-4">
           <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center space-y-3 shadow-xl">
             <h2 className="text-3xl font-display font-black text-app-text uppercase tracking-wider inline-flex items-center gap-2.5">
-              <Gift size={26} className="text-primary" aria-hidden="true" />
+              <Gift size={26} className="text-app-primary-ink" aria-hidden="true" />
               Tirage au sort en direct
             </h2>
             <div className="flex items-center justify-center gap-3 py-1">
@@ -1035,7 +1035,7 @@ export default function TeardownMatrix({
               <div className="text-left">
                 <p className="text-kiosk-title font-black text-app-text">
                   {prizes.raffle.title}
-                  {prizes.raffle.value && <span className="text-primary font-mono"> • Valeur {prizes.raffle.value}</span>}
+                  {prizes.raffle.value && <span className="text-app-primary-ink font-mono"> • Valeur {prizes.raffle.value}</span>}
                 </p>
                 <p className="text-kiosk-caption text-app-text-muted">{prizes.raffle.description}</p>
               </div>
@@ -1071,7 +1071,7 @@ export default function TeardownMatrix({
               <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[380px] lg:h-full flex flex-col justify-between gap-3 min-h-0">
                 {/* Carte Appel au Défi avec compteur d'inscriptions intégré */}
                 <div className="bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-4 sm:p-5 rounded-3xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/20 border border-primary/40 text-primary flex items-center justify-center mb-2 shadow-md shadow-primary/20">
+                  <div className="w-12 h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-2 shadow-md shadow-primary/20">
                     <Timer size={24} className="animate-pulse" />
                   </div>
                   <h3 className="text-xl sm:text-2xl font-display font-black text-app-text uppercase tracking-tight">
@@ -1089,10 +1089,10 @@ export default function TeardownMatrix({
                   {/* Compteur intégré : Inscriptions du jour */}
                   <div className="mt-2.5 w-full py-1.5 px-3 rounded-2xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-kiosk-caption shadow-sm">
                     <span className="flex items-center gap-1.5 font-bold text-app-text">
-                      <Users size={14} className="text-primary" />
+                      <Users size={14} className="text-app-primary-ink" />
                       <span>Inscriptions du jour</span>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40 font-mono font-black text-kiosk-caption shadow-sm">
+                    <span className="px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-primary/40 font-mono font-black text-kiosk-caption shadow-sm">
                       {participants.length}
                     </span>
                   </div>
@@ -1130,7 +1130,7 @@ export default function TeardownMatrix({
                   {bestParticipant ? (
                     <RecordChip label="Temps à battre" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} />
                   ) : (
-                    <div className="flex items-center gap-1.5 shrink-0 bg-primary/15 border border-primary/30 px-2.5 py-1 rounded-xl text-primary text-kiosk-caption font-black uppercase">
+                    <div className="flex items-center gap-1.5 shrink-0 bg-app-primary-soft border border-app-primary-soft-border px-2.5 py-1 rounded-xl text-app-primary-ink text-kiosk-caption font-black uppercase">
                       <Sparkles size={13} />
                       <span>Établissez le 1er record !</span>
                     </div>
@@ -1167,10 +1167,10 @@ export default function TeardownMatrix({
                       {/* N = 3 : 4e case invitation proactive pour combler le vide */}
                       {activeTracks.length === 3 && (
                         <div className="relative overflow-hidden p-4 rounded-3xl bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-dashed border-primary/50 flex flex-col items-center justify-center text-center shadow-md">
-                          <div className="w-11 h-11 rounded-2xl bg-primary/20 text-primary border border-primary/40 flex items-center justify-center mb-1.5 shadow-sm">
-                            <Zap size={22} className="animate-bounce text-primary" />
+                          <div className="w-11 h-11 rounded-2xl bg-app-primary-soft text-app-primary-ink border border-primary/40 flex items-center justify-center mb-1.5 shadow-sm">
+                            <Zap size={22} className="animate-bounce text-app-primary-ink" />
                           </div>
-                          <span className="text-kiosk-caption uppercase font-black tracking-widest text-primary font-display">
+                          <span className="text-kiosk-caption uppercase font-black tracking-widest text-app-primary-ink font-display">
                             Prochain Départ
                           </span>
                           <h4 className="font-display font-black text-kiosk-title text-app-text uppercase mt-0.5">
@@ -1214,7 +1214,7 @@ export default function TeardownMatrix({
                 {/* 3. Bandeau File d'attente / Prochains Départs */}
                 {waitingForLiveRace.length > 0 ? (
                   <div className="bg-app-card border border-app-card-border px-3.5 py-1.5 rounded-2xl shadow-sm flex items-center gap-2.5 shrink-0 overflow-hidden">
-                    <div className="flex items-center gap-1.5 text-primary shrink-0 font-display font-black text-kiosk-caption uppercase tracking-wide">
+                    <div className="flex items-center gap-1.5 text-app-primary-ink shrink-0 font-display font-black text-kiosk-caption uppercase tracking-wide">
                       <Clock size={13} className="shrink-0 animate-pulse" />
                       <span>Prochains au départ :</span>
                     </div>
@@ -1224,7 +1224,7 @@ export default function TeardownMatrix({
                           key={wp.id}
                           className="shrink-0 flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-app-input border border-app-card-border text-kiosk-caption font-bold text-app-text shadow-sm"
                         >
-                          <span className="font-mono text-primary font-black">#{idx + 1}</span>
+                          <span className="font-mono text-app-primary-ink font-black">#{idx + 1}</span>
                           <span className="truncate max-w-[14rem]">{wp.name}</span>
                         </span>
                       ))}
@@ -1237,7 +1237,7 @@ export default function TeardownMatrix({
                   </div>
                 ) : (
                   <div className="bg-app-card border border-app-card-border px-3.5 py-1.5 rounded-2xl shadow-sm flex items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 text-primary font-display font-black text-kiosk-caption uppercase">
+                    <div className="flex items-center gap-1.5 text-app-primary-ink font-display font-black text-kiosk-caption uppercase">
                       <Zap size={13} className="animate-bounce" />
                       <span>Pistes disponibles pour la prochaine vague !</span>
                     </div>
@@ -1324,11 +1324,11 @@ export default function TeardownMatrix({
           tabIndex={-1}
           role="region"
           aria-label="Tirage au sort en cours"
-          className="focus:outline-none bg-primary/10 border border-primary/30 p-3 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+          className="focus:outline-none bg-app-primary-soft border border-app-primary-soft-border p-3 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
-            <Sparkles className="text-primary shrink-0" size={18} aria-hidden="true" />
+            <Sparkles className="text-app-primary-ink shrink-0" size={18} aria-hidden="true" />
             <div className="min-w-0">
-              <span className="text-micro uppercase font-bold text-primary tracking-widest block leading-none">
+              <span className="text-micro uppercase font-bold text-app-primary-ink tracking-widest block leading-none">
                 {raffle.status === 'spinning'
                   ? "Tirage en cours sur l'écran public"
                   : 'Gagnant sélectionné sur l\'écran public'}
@@ -1337,7 +1337,7 @@ export default function TeardownMatrix({
                 {raffle.status === 'spinning' ? (
                   <span className="text-app-text-muted">Le gagnant s'affiche à la fin du défilement…</span>
                 ) : (
-                  <span className="flex items-center gap-1.5 text-primary font-black text-sm">
+                  <span className="flex items-center gap-1.5 text-app-primary-ink font-black text-sm">
                     <Trophy size={14} aria-hidden="true" /> {raffleWinnerName}
                   </span>
                 )}
@@ -1375,7 +1375,7 @@ export default function TeardownMatrix({
       {/* Contenu de l'onglet de régie actif */}
       <div
         inert={raffle.status === 'spinning'}
-        className={`grid grid-cols-12 gap-3.5 items-start transition-all duration-500 ${
+        className={`grid grid-cols-12 gap-3.5 items-start transition-opacity duration-300 ${
           raffle.status === 'spinning' ? 'opacity-40 scale-[0.99]' : ''
         }`}
       >
@@ -1403,7 +1403,7 @@ export default function TeardownMatrix({
 
             <StatTile icon={Trophy} label="Record actuel" tone="warning">
               <div className="flex items-baseline gap-1 min-w-0">
-                <span className="text-sm font-mono font-black text-primary">
+                <span className="text-sm font-mono font-black text-app-primary-ink">
                   {bestParticipant ? formatTime(bestParticipant.timeMs!) : '--:--.--'}
                 </span>
                 {bestParticipant && (
@@ -1428,7 +1428,7 @@ export default function TeardownMatrix({
           {/* Formulaire Nouveau Participant compacté */}
           <div className="@container bg-app-card border border-app-card-border p-3.5 rounded-2xl shadow-sm">
             <h3 className="text-xs font-bold font-display text-app-text uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-              <UserPlus size={15} className="text-primary" />
+              <UserPlus size={15} className="text-app-primary-ink" />
               <span>Nouveau Participant</span>
             </h3>
 
@@ -1483,7 +1483,7 @@ export default function TeardownMatrix({
           {/* Bloc Tirage au sort unifié */}
           <div className="bg-app-card border border-app-card-border p-3.5 rounded-2xl shadow-sm space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-micro uppercase font-bold text-primary font-display flex items-center gap-1.5">
+              <h3 className="text-micro uppercase font-bold text-app-primary-ink font-display flex items-center gap-1.5">
                 <Gift size={13} aria-hidden="true" /> Tirage au sort
               </h3>
               <span className="text-micro font-mono text-app-text-muted" title="Participants pas encore tirés au sort">
@@ -1507,8 +1507,8 @@ export default function TeardownMatrix({
                 {(() => {
                   const last = raffleDraws[raffleDraws.length - 1];
                   return (
-                    <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/30 space-y-1 relative overflow-hidden">
-                      <span className="text-micro uppercase font-black text-primary tracking-wider flex items-center gap-1">
+                    <div className="p-2.5 rounded-xl bg-app-primary-soft border border-app-primary-soft-border space-y-1 relative overflow-hidden">
+                      <span className="text-micro uppercase font-black text-app-primary-ink tracking-wider flex items-center gap-1">
                         {last.status === 'gagnant' && <Trophy size={11} aria-hidden="true" />}
                         {last.status === 'gagnant' ? 'Dernier gagnant du tirage' : 'Dernier tiré (absent)'}
                       </span>
@@ -1587,7 +1587,7 @@ export default function TeardownMatrix({
           <div className="bg-app-card border border-app-card-border px-3.5 py-2 rounded-2xl shadow-sm">
             <StatTile icon={Trophy} label="Record à battre" tone="warning">
               <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="text-sm font-mono font-black text-primary">
+                <span className="text-sm font-mono font-black text-app-primary-ink">
                   {bestParticipant ? formatTime(bestParticipant.timeMs!) : '--:--.--'}
                 </span>
                 {bestParticipant && (
@@ -1637,7 +1637,7 @@ export default function TeardownMatrix({
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-xs font-bold font-display text-app-text uppercase tracking-wider flex items-center gap-1.5">
                 <span>File & Classement</span>
-                <span className="text-micro font-mono font-bold text-primary px-1.5 py-0.5 rounded-md bg-primary/15">
+                <span className="text-micro font-mono font-bold text-app-primary-ink px-1.5 py-0.5 rounded-md bg-app-primary-soft">
                   {filteredParticipants.length}/{participants.length}
                 </span>
               </h3>
@@ -1684,7 +1684,7 @@ export default function TeardownMatrix({
               {filteredParticipants.length === 0 ? (
                 participants.length === 0 ? (
                   <div className="text-center py-8 px-3 space-y-1.5">
-                    <UserPlus size={22} className="mx-auto text-primary" aria-hidden="true" />
+                    <UserPlus size={22} className="mx-auto text-app-primary-ink" aria-hidden="true" />
                     <p className="text-xs font-bold text-app-text">Aucun inscrit pour l'instant</p>
                     <p className="text-micro text-app-text-muted">Inscrivez le premier participant avec le formulaire d'inscription.</p>
                   </div>
@@ -1730,7 +1730,7 @@ export default function TeardownMatrix({
                       key={p.id}
                       className={`p-2 rounded-xl border transition space-y-1 ${
                         isAssigned
-                          ? 'bg-primary/10 border-primary text-app-text'
+                          ? 'bg-app-primary-soft border-primary text-app-text'
                           : hasTime
                             ? 'bg-app-input/90 border-app-card-border text-app-text'
                             : 'bg-app-card/60 border-app-card-border/60 text-app-text-muted'
@@ -1748,13 +1748,13 @@ export default function TeardownMatrix({
                           </div>
                           <div className="text-micro font-sans mt-0.5">
                             {isAssigned ? (
-                              <span className="text-primary font-bold inline-flex items-center gap-1">
+                              <span className="text-app-primary-ink font-bold inline-flex items-center gap-1">
                                 <Timer size={11} aria-hidden="true" />
                                 En course (Piste {assignedTrack?.trackId})
                               </span>
                             ) : hasTime ? (
-                              <span className="font-mono text-primary font-bold">
-                                <span aria-hidden="true">✓ </span>
+                              <span className="font-mono text-app-primary-ink font-bold inline-flex items-center gap-1">
+                                <Check size={11} aria-hidden="true" />
                                 {formatTime(p.timeMs!)}
                               </span>
                             ) : (
@@ -1774,7 +1774,7 @@ export default function TeardownMatrix({
                                   : 'Envoyer sur une piste libre'
                               }
                               aria-label={`${hasTime ? 'Nouvelle tentative' : 'Envoyer sur une piste libre'} : ${p.name}`}
-                              className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-primary/15 text-primary hover:bg-primary hover:text-secondary transition cursor-pointer"
+                              className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-app-primary-soft text-app-primary-ink hover:bg-primary hover:text-secondary transition cursor-pointer"
                             >
                               <Play size={16} fill="currentColor" aria-hidden="true" />
                             </button>
@@ -1921,10 +1921,10 @@ function AdminTrackBlock({
       <div
         role="group"
         aria-label={`Piste ${track.trackId}, libre`}
-        className="relative overflow-hidden p-3 rounded-2xl bg-app-card/60 border-2 border-dashed border-app-card-border hover:border-primary/50 transition-all flex flex-col justify-between gap-2 shadow-sm">
+        className="relative overflow-hidden p-3 rounded-2xl bg-app-card/60 border-2 border-dashed border-app-card-border hover:border-app-primary-soft-border transition-colors duration-150 flex flex-col justify-between gap-2 shadow-xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-black font-display text-primary uppercase">
+            <span className="text-xs font-black font-display text-app-primary-ink uppercase">
               Piste {track.trackId}
             </span>
             <span className="text-micro px-2 py-0.5 rounded-full bg-app-input text-app-text-muted border border-app-card-border font-bold uppercase">
@@ -2020,13 +2020,13 @@ function AdminTrackBlock({
       <div
         role="group"
         aria-label={`Piste ${track.trackId}, prêt au départ`}
-        className="@container relative overflow-hidden p-3 rounded-2xl bg-app-card border-2 border-warning/60 shadow-md shadow-warning/5 transition-all flex flex-col justify-between gap-2">
+        className="@container relative overflow-hidden p-3 rounded-2xl bg-app-card border-2 border-warning/60 shadow-md transition-colors duration-150 flex flex-col justify-between gap-2">
         {/* Faisceau lumineux ambre */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-warning via-warning/70 to-warning" />
 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-black font-display text-primary uppercase">
+            <span className="text-xs font-black font-display text-app-primary-ink uppercase">
               Piste {track.trackId}
             </span>
             <span className="text-micro px-2 py-0.5 rounded-full bg-warning/15 text-warning border border-warning/40 font-bold uppercase">
@@ -2078,7 +2078,7 @@ function AdminTrackBlock({
     <div
       role="group"
       aria-label={`Piste ${track.trackId}, ${track.isRunning ? 'en course' : 'temps arrêté'}`}
-      className={`@container relative overflow-hidden p-3 rounded-2xl bg-app-card border-2 shadow-lg transition-all flex flex-col justify-between gap-2 ${
+      className={`@container relative overflow-hidden p-3 rounded-2xl bg-app-card border-2 shadow-lg transition-colors duration-150 flex flex-col justify-between gap-2 ${
         track.isRunning
           ? 'border-primary ring-2 ring-primary/20 shadow-primary/10'
           : 'border-success/70 shadow-success/10'
@@ -2086,7 +2086,7 @@ function AdminTrackBlock({
     >
       {/* Faisceau lumineux supérieur */}
       <div
-        className={`absolute top-0 left-0 right-0 h-1 transition-all duration-500 ${
+        className={`absolute top-0 left-0 right-0 h-1 transition-colors duration-300 ${
           track.isRunning
             ? 'bg-gradient-to-r from-primary via-success to-primary animate-pulse'
             : 'bg-success'
@@ -2096,11 +2096,11 @@ function AdminTrackBlock({
       {/* En-tête de piste */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-xs font-black font-display text-primary uppercase">
+          <span className="text-xs font-black font-display text-app-primary-ink uppercase">
             Piste {track.trackId}
           </span>
           {track.isRunning ? (
-            <span className="inline-flex items-center gap-1 text-micro px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40 font-bold uppercase">
+            <span className="inline-flex items-center gap-1 text-micro px-2 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-primary/40 font-bold uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
               <span>En course</span>
             </span>
@@ -2121,7 +2121,7 @@ function AdminTrackBlock({
       <div
         className={`stopwatch-lcd py-1 px-3 rounded-xl bg-app-input border font-mono font-black text-[clamp(1.5rem,12cqi,2.5rem)] tracking-wider tabular-nums text-center shadow-inner ${
           track.isRunning
-            ? 'text-primary border-primary/40'
+            ? 'text-app-primary-ink border-primary/40'
             : 'text-success border-success/40'
         }`}
       >
@@ -2200,7 +2200,7 @@ function AdminTrackBlock({
               onClick={onStart}
               title="Reprendre le chronomètre"
               aria-label={`Reprendre le chrono, piste ${track.trackId}`}
-              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-primary/20 text-primary hover:bg-primary hover:text-secondary border border-primary/30 transition cursor-pointer"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-app-primary-soft text-app-primary-ink hover:bg-primary hover:text-secondary border border-app-primary-soft-border transition cursor-pointer"
             >
               <Play size={16} fill="currentColor" aria-hidden="true" />
             </button>
@@ -2258,7 +2258,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
   // ========================================================================
   let borderClass = 'border-primary shadow-primary/20 ring-2 ring-primary/20';
   let beamClass = 'bg-gradient-to-r from-primary via-success to-primary animate-pulse';
-  let digitsClass = 'text-primary stopwatch-digits-running';
+  let digitsClass = 'text-app-primary-ink stopwatch-digits-running';
   let paceBarColor = 'bg-primary shadow-sm shadow-primary/30';
   let paceLabel = 'En route vers le record';
   let PaceIcon: typeof Trophy = Trophy;
@@ -2302,7 +2302,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
     >
       {/* Faisceau lumineux supérieur */}
       <div
-        className={`absolute top-0 left-0 right-0 h-1.5 transition-all duration-500 ${
+        className={`absolute top-0 left-0 right-0 h-1.5 transition-colors duration-300 ${
           track.isRunning ? beamClass : 'bg-gradient-to-r from-primary/30 to-accent/30'
         }`}
       />
@@ -2310,7 +2310,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
       {/* En-tête de la carte */}
       <div className="flex items-start justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <span className="text-kiosk-caption uppercase font-black text-primary tracking-widest font-sans flex items-center gap-1.5">
+          <span className="text-kiosk-caption uppercase font-black text-app-primary-ink tracking-widest font-sans flex items-center gap-1.5">
             <Zap size={12} aria-hidden="true" />
             Piste {track.trackId}
           </span>
@@ -2325,7 +2325,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
         </div>
 
         {track.isRunning ? (
-          <span className="text-kiosk-caption px-3 py-1 rounded-full bg-primary/20 text-primary border border-primary/30 font-black uppercase font-sans shrink-0">
+          <span className="text-kiosk-caption px-3 py-1 rounded-full bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border font-black uppercase font-sans shrink-0">
             En direct
           </span>
         ) : time === 0 ? (
@@ -2342,7 +2342,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
       {/* Zone Chronomètre Géant LCD */}
       <div className="my-auto py-2 space-y-2">
         <div
-          className="stopwatch-lcd py-2 sm:py-3.5 px-4 rounded-2xl bg-app-input border border-primary/30 font-mono font-black text-[clamp(2.5rem,15cqi,10rem)] leading-none tracking-wider tabular-nums text-center shadow-inner flex items-center justify-center"
+          className="stopwatch-lcd py-2 sm:py-3.5 px-4 rounded-2xl bg-app-input border border-app-primary-soft-border font-mono font-black text-[clamp(2.5rem,15cqi,10rem)] leading-none tracking-wider tabular-nums text-center shadow-inner flex items-center justify-center"
         >
           <span className={track.isRunning ? digitsClass : time > 0 ? 'text-success' : 'text-app-text stopwatch-digits-idle'}>
             {formatTime(time)}
@@ -2371,7 +2371,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
               className="w-full h-2.5 sm:h-3 rounded-full bg-app-input border border-app-card-border overflow-hidden p-0.5 shadow-inner"
             >
               <div
-                className={`h-full rounded-full transition-all duration-75 ${paceBarColor}`}
+                className={`h-full rounded-full transition-[width] duration-75 ${paceBarColor}`}
                 style={{ width: `${pacePercent}%` }}
               />
             </div>
@@ -2399,7 +2399,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
   if (sorted.length === 0) {
     return (
       <div className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-card/80 border border-app-card-border shadow-sm flex items-center justify-center px-4 text-kiosk-caption font-semibold text-app-text-muted">
-        <Sparkles size={14} className="text-primary mr-2 animate-pulse" />
+        <Sparkles size={14} className="text-app-primary-ink mr-2 animate-pulse" />
         <span>Soyez le premier participant à relever le défi et inscrire votre nom au classement !</span>
       </div>
     );
@@ -2412,7 +2412,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
     <div className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-card/95 border border-app-card-border shadow-md backdrop-blur-md flex items-center overflow-hidden">
       {/* Badge fixe gauche avec conteneur opaque et ombre portée masquante */}
       <div className="shrink-0 h-full flex items-center bg-app-card pl-2.5 sm:pl-3.5 pr-3 z-20 shadow-[15px_0_15px_-4px_rgba(0,0,0,0.35)] border-r border-app-card-border/60">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary/20 border border-primary/40 text-primary font-display font-black text-kiosk-caption uppercase tracking-wider shadow-sm">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-kiosk-caption uppercase tracking-wider shadow-sm">
           <Users size={13} className="shrink-0" />
           <span className="hidden sm:inline">Tous les participants</span>
           <span className="font-mono px-1 rounded bg-primary/25">({sorted.length})</span>
@@ -2442,7 +2442,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
                 {isEventDivider && (
                   <div
                     aria-hidden={isLoopCopy || undefined}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-primary/10 border border-primary/30 text-kiosk-caption font-black uppercase text-primary tracking-wide shadow-sm"
+                    className="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-kiosk-caption font-black uppercase text-app-primary-ink tracking-wide shadow-sm"
                   >
                     {idx % 8 === 0 ? (
                       <>
@@ -2465,7 +2465,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
                   {rankIndex !== null ? (
                     <RankBadge rank={rankIndex} />
                   ) : (
-                    <span className="p-1 rounded bg-primary/10 text-primary" aria-hidden="true">
+                    <span className="p-1 rounded bg-app-primary-soft text-app-primary-ink" aria-hidden="true">
                       <Clock size={12} />
                     </span>
                   )}
@@ -2473,7 +2473,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
                   <span className="font-bold text-app-text truncate max-w-[16rem]">{p.name}</span>
 
                   {hasTime ? (
-                    <span className="font-mono font-black text-primary tabular-nums">
+                    <span className="font-mono font-black text-app-primary-ink tabular-nums">
                       {formatTime(p.timeMs!)}
                     </span>
                   ) : (

@@ -82,7 +82,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-display font-bold text-sm sm:text-base uppercase text-app-text">{a.name}</span>
           {gain !== null && (
-            <span className="text-micro bg-primary/15 text-primary border border-primary/30 px-2.5 py-0.5 rounded-full font-mono font-bold">
+            <span className="text-micro bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border px-2.5 py-0.5 rounded-full font-mono font-bold">
               {gain >= 0 ? `+${gain}` : gain} niveau{Math.abs(gain) > 1 ? 'x' : ''}
             </span>
           )}
@@ -147,7 +147,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                   onClick={() => void updateProgression(a, { coachStatus: st.id })}
                   className={`min-h-10 px-3.5 py-1.5 rounded-full border text-micro font-bold uppercase cursor-pointer ${
                     prog.coachStatus === st.id
-                      ? 'bg-primary/20 text-primary border-primary'
+                      ? 'bg-app-primary-soft text-app-primary-ink border-primary'
                       : 'bg-app-card text-app-text-muted border-app-card-border'
                   }`}
                 >
@@ -280,12 +280,12 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
         <div>
           <h3 className="text-base sm:text-lg font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-            <GraduationCap size={20} className="text-primary" aria-hidden="true" />
+            <GraduationCap size={20} className="text-app-primary-ink" aria-hidden="true" />
             <span>Évaluation Formateur</span>
           </h3>
           <p className="text-xs text-app-text-muted mt-0.5">
-            Gain moyen : <strong className="text-primary">{avgGain !== '—' ? `+${avgGain} niveaux` : '—'}</strong> •{' '}
-            Prêts Réparothon : <strong className="text-primary">{readyCount}</strong>
+            Gain moyen : <strong className="text-app-primary-ink">{avgGain !== '—' ? `+${avgGain} niveaux` : '—'}</strong> •{' '}
+            Prêts Réparothon : <strong className="text-app-primary-ink">{readyCount}</strong>
           </p>
         </div>
 
@@ -342,7 +342,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
       ) : viewMode === 'guided' && currentLearner ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-micro font-bold uppercase text-primary" aria-live="polite">
+            <span className="text-micro font-bold uppercase text-app-primary-ink" aria-live="polite">
               Apprenant {selectedIndex + 1} sur {attendees.length}
             </span>
             {attendees.length > 1 && (

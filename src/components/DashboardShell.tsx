@@ -88,9 +88,9 @@ interface DashboardShellProps {
 const PROJECTOR_IDLE_MS = 3000;
 
 const SYNC_INDICATOR_STYLES: Record<SyncIndicatorColor, string> = {
-  blue: '!bg-info/15 !border-info/50 text-info',
-  yellow: '!bg-warning/15 !border-warning/50 text-warning',
-  red: '!bg-danger/15 !border-danger/50 text-danger'
+  blue: '!bg-info-soft !border-info-border text-info',
+  yellow: '!bg-warning-soft !border-warning-border text-warning',
+  red: '!bg-danger-soft !border-danger-border text-danger'
 };
 
 const SYNC_INDICATOR_LABELS: Record<SyncIndicatorColor, string> = {
@@ -273,169 +273,169 @@ export default function DashboardShell({
     >
       {(close) => (
         <>
-          <Button
-            size="sm"
-            aria-pressed={a11yPrefs.largeText}
-            onClick={() => toggleA11yPref('largeText')}
-            className={`w-full !justify-between ${a11yPrefs.largeText ? '!bg-primary/15 !border-primary text-primary' : ''}`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Type size={13} aria-hidden="true" />
-              <span>Texte agrandi</span>
-            </span>
-            {a11yPrefs.largeText && <Check size={13} aria-hidden="true" />}
-          </Button>
-
-          <Button
-            size="sm"
-            aria-pressed={a11yPrefs.highContrast}
-            onClick={() => toggleA11yPref('highContrast')}
-            className={`w-full !justify-between ${a11yPrefs.highContrast ? '!bg-primary/15 !border-primary text-primary' : ''}`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Contrast size={13} aria-hidden="true" />
-              <span>Contraste élevé</span>
-            </span>
-            {a11yPrefs.highContrast && <Check size={13} aria-hidden="true" />}
-          </Button>
-
-          {!isMobileDevice && !isNetworkClient && (
             <Button
               size="sm"
-              onClick={() => {
-                close();
-                onOpenPublicWindow();
-              }}
-              title="Ouvrir l'écran public dans une nouvelle fenêtre, à glisser sur le projecteur ou la télé"
-              className="w-full !justify-start"
+              aria-pressed={a11yPrefs.largeText}
+              onClick={() => toggleA11yPref('largeText')}
+              className={`w-full !justify-between ${a11yPrefs.largeText ? '!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink' : ''}`}
             >
-              <MonitorUp size={13} className="text-primary" aria-hidden="true" />
-              <span>Ouvrir le projecteur</span>
-            </Button>
-          )}
-
-          {!isMobileDevice && onLockScreen && (
-            <Button
-              size="sm"
-              onClick={() => {
-                close();
-                onLockScreen();
-              }}
-              title="Verrouiller l'écran administrateur du Laptop"
-              className="w-full !justify-start"
-            >
-              <Lock size={13} className="text-primary" aria-hidden="true" />
-              <span>Verrouiller le poste (PIN)</span>
-            </Button>
-          )}
-
-          <Button size="sm" onClick={onToggleTheme} className="w-full !justify-start">
-            {isLightTheme ? <Moon size={13} aria-hidden="true" /> : <Sun size={13} aria-hidden="true" />}
-            <span>{isLightTheme ? 'Passer au thème sombre' : 'Passer au thème clair'}</span>
-          </Button>
-
-          {workRole === 'admin' && (
-            <Button
-              size="sm"
-              onClick={() => {
-                close();
-                onExportData();
-              }}
-              title="Ouvrir le Centre de Rapport d'Impact et Exports"
-              className="w-full !justify-start"
-            >
-              <Download size={13} aria-hidden="true" />
-              <span>Rapport d'Impact & Exports</span>
-            </Button>
-          )}
-
-          {!isMobileDevice && workRole === 'admin' && onOpenGuidesLibrary && (
-            <Button
-              size="sm"
-              onClick={() => {
-                close();
-                onOpenGuidesLibrary();
-              }}
-              title="Gérer et pré-télécharger les guides de réparation hors-ligne"
-              className="w-full !justify-start"
-            >
-              <Library size={13} className="text-primary" aria-hidden="true" />
-              <span>Bibliothèque de guides hors-ligne</span>
-            </Button>
-          )}
-
-          {!isMobileDevice && workRole === 'admin' && onOpenMobileInstall && (
-            <Button
-              size="sm"
-              onClick={() => {
-                close();
-                onOpenMobileInstall();
-              }}
-              title="Installer l’application sur de nouvelles tablettes (QR Wi-Fi local ou GitHub)"
-              className="w-full !justify-start"
-            >
-              <Smartphone size={13} className="text-primary" aria-hidden="true" />
-              <span>Installer l’APK sur tablette (QR)</span>
-            </Button>
-          )}
-
-          {fileBackupState !== 'unsupported' && onFileBackupClick && (
-            <Button
-              size="sm"
-              onClick={() => {
-                close();
-                onFileBackupClick();
-              }}
-              title={
-                fileBackupState === 'on'
-                  ? `Fichier de secours actif${fileBackupName ? ` (${fileBackupName})` : ''}, mis à jour chaque minute. Cliquez pour en choisir un autre.`
-                  : fileBackupState === 'needs-permission'
-                    ? "Le fichier de secours n'est plus mis à jour depuis le redémarrage : cliquez pour l'autoriser à nouveau"
-                    : 'Choisir un fichier sur le disque, mis à jour chaque minute avec les données de cette activité'
-              }
-              className={`w-full !justify-start ${
-                fileBackupState === 'on'
-                  ? '!bg-success/15 !border-success/50 text-success'
-                  : fileBackupState === 'needs-permission'
-                    ? '!bg-warning/15 !border-warning/50 text-warning'
-                    : ''
-              }`}
-            >
-              <HardDriveDownload size={13} aria-hidden="true" />
-              <span>
-                {fileBackupState === 'on' ? 'Secours actif' : fileBackupState === 'needs-permission' ? 'Réactiver le secours' : 'Fichier de secours'}
+              <span className="inline-flex items-center gap-2">
+                <Type size={13} aria-hidden="true" />
+                <span>Texte agrandi</span>
               </span>
+              {a11yPrefs.largeText && <Check size={13} aria-hidden="true" />}
             </Button>
-          )}
 
-          <span className="block px-1 text-micro text-app-text-muted">
-            Données gardées sur cet appareil (IndexedDB) • v{currentVersion}
-          </span>
-
-          {sqliteStatus !== 'unavailable' && (
-            <span
-              role="status"
-              title={
-                sqliteStatus === 'ok'
-                  ? `Sauvegarde SQLite à jour${sqliteSavedAt ? ` (${new Date(sqliteSavedAt).toLocaleTimeString('fr-CA')})` : ''} : les données sont aussi gardées hors du navigateur`
-                  : sqliteStatus === 'error'
-                    ? 'Sauvegarde SQLite injoignable : les données restent dans le navigateur, nouvel essai automatique'
-                    : 'Sauvegarde SQLite en cours'
-              }
-              className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl border text-xs font-bold ${
-                sqliteStatus === 'error'
-                  ? 'bg-warning/15 border-warning/50 text-warning'
-                  : 'bg-success/15 border-success/50 text-success'
-              }`}
+            <Button
+              size="sm"
+              aria-pressed={a11yPrefs.highContrast}
+              onClick={() => toggleA11yPref('highContrast')}
+              className={`w-full !justify-between ${a11yPrefs.highContrast ? '!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink' : ''}`}
             >
-              <Database size={13} aria-hidden="true" />
-              <span>
-                {sqliteStatus === 'error'
-                  ? 'SQLite hors ligne'
-                  : `SQLite à jour${sqliteSavedAt ? ` (${new Date(sqliteSavedAt).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })})` : ''}`}
+              <span className="inline-flex items-center gap-2">
+                <Contrast size={13} aria-hidden="true" />
+                <span>Contraste élevé</span>
               </span>
+              {a11yPrefs.highContrast && <Check size={13} aria-hidden="true" />}
+            </Button>
+
+            {!isMobileDevice && !isNetworkClient && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onOpenPublicWindow();
+                }}
+                title="Ouvrir l'écran public dans une nouvelle fenêtre, à glisser sur le projecteur ou la télé"
+                className="w-full !justify-start"
+              >
+                <MonitorUp size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Ouvrir le projecteur</span>
+              </Button>
+            )}
+
+            {!isMobileDevice && onLockScreen && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onLockScreen();
+                }}
+                title="Verrouiller l'écran administrateur du Laptop"
+                className="w-full !justify-start"
+              >
+                <Lock size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Verrouiller le poste (PIN)</span>
+              </Button>
+            )}
+
+            <Button size="sm" onClick={onToggleTheme} className="w-full !justify-start">
+              {isLightTheme ? <Moon size={13} aria-hidden="true" /> : <Sun size={13} aria-hidden="true" />}
+              <span>{isLightTheme ? 'Passer au thème sombre' : 'Passer au thème clair'}</span>
+            </Button>
+
+            {workRole === 'admin' && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onExportData();
+                }}
+                title="Ouvrir le Centre de Rapport d'Impact et Exports"
+                className="w-full !justify-start"
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>Rapport d'Impact & Exports</span>
+              </Button>
+            )}
+
+            {!isMobileDevice && workRole === 'admin' && onOpenGuidesLibrary && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onOpenGuidesLibrary();
+                }}
+                title="Gérer et pré-télécharger les guides de réparation hors-ligne"
+                className="w-full !justify-start"
+              >
+                <Library size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Bibliothèque de guides hors-ligne</span>
+              </Button>
+            )}
+
+            {!isMobileDevice && workRole === 'admin' && onOpenMobileInstall && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onOpenMobileInstall();
+                }}
+                title="Installer l’application sur de nouvelles tablettes (QR Wi-Fi local ou GitHub)"
+                className="w-full !justify-start"
+              >
+                <Smartphone size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Installer l’APK sur tablette (QR)</span>
+              </Button>
+            )}
+
+            {fileBackupState !== 'unsupported' && onFileBackupClick && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onFileBackupClick();
+                }}
+                title={
+                  fileBackupState === 'on'
+                    ? `Fichier de secours actif${fileBackupName ? ` (${fileBackupName})` : ''}, mis à jour chaque minute. Cliquez pour en choisir un autre.`
+                    : fileBackupState === 'needs-permission'
+                      ? "Le fichier de secours n'est plus mis à jour depuis le redémarrage : cliquez pour l'autoriser à nouveau"
+                      : 'Choisir un fichier sur le disque, mis à jour chaque minute avec les données de cette activité'
+                }
+                className={`w-full !justify-start ${
+                  fileBackupState === 'on'
+                    ? '!bg-success-soft !border-success-border text-success'
+                    : fileBackupState === 'needs-permission'
+                      ? '!bg-warning-soft !border-warning-border text-warning'
+                      : ''
+                }`}
+              >
+                <HardDriveDownload size={13} aria-hidden="true" />
+                <span>
+                  {fileBackupState === 'on' ? 'Secours actif' : fileBackupState === 'needs-permission' ? 'Réactiver le secours' : 'Fichier de secours'}
+                </span>
+              </Button>
+            )}
+
+            <span className="block px-1 text-micro text-app-text-muted">
+              Données gardées sur cet appareil (IndexedDB) • v{currentVersion}
             </span>
-          )}
+
+            {sqliteStatus !== 'unavailable' && (
+              <span
+                role="status"
+                title={
+                  sqliteStatus === 'ok'
+                    ? `Sauvegarde SQLite à jour${sqliteSavedAt ? ` (${new Date(sqliteSavedAt).toLocaleTimeString('fr-CA')})` : ''} : les données sont aussi gardées hors du navigateur`
+                    : sqliteStatus === 'error'
+                      ? 'Sauvegarde SQLite injoignable : les données restent dans le navigateur, nouvel essai automatique'
+                      : 'Sauvegarde SQLite en cours'
+                }
+                className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl border text-xs font-semibold ${
+                  sqliteStatus === 'error'
+                    ? 'bg-warning-soft border-warning-border text-warning'
+                    : 'bg-success-soft border-success-border text-success'
+                }`}
+              >
+                <Database size={13} aria-hidden="true" />
+                <span>
+                  {sqliteStatus === 'error'
+                    ? 'SQLite hors ligne'
+                    : `SQLite à jour${sqliteSavedAt ? ` (${new Date(sqliteSavedAt).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })})` : ''}`}
+                </span>
+              </span>
+            )}
         </>
       )}
     </MoreMenu>
@@ -443,13 +443,13 @@ export default function DashboardShell({
 
   if (isKioskFormView) {
     return (
-      <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-300 relative z-10">
-        <header className="z-40 shrink-0 bg-app-header border-b-2 border-primary shadow-lg backdrop-blur-xl safe-pt">
+      <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10">
+        <header className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md safe-pt">
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {hideNavigation ? (
             <div className="flex items-center gap-2">
               <BrandLogo size="md" alt="Insertech" />
-              <h1 className="text-app-text font-black tracking-tight uppercase font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
+              <h1 className="text-app-text font-bold font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
                 {event.name}
               </h1>
             </div>
@@ -459,10 +459,10 @@ export default function DashboardShell({
               onClick={onLeaveEvent}
               title="Menu principal"
               aria-label="Menu principal"
-              className="flex items-center gap-2 text-left cursor-pointer hover:opacity-90 transition rounded-xl"
+              className="flex items-center gap-2 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 rounded-xl"
             >
               <BrandLogo size="md" alt="Insertech" />
-              <h1 className="text-app-text font-black tracking-tight uppercase font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
+              <h1 className="text-app-text font-bold font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
                 {event.name}
               </h1>
             </button>
@@ -475,7 +475,7 @@ export default function DashboardShell({
                 title={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
                 aria-label={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
               >
-                <UserCheck size={14} className="text-primary" aria-hidden="true" />
+                <UserCheck size={14} className="text-app-primary-ink" aria-hidden="true" />
                 <span className="hidden md:inline">{WORK_ROLE_LABELS[workRole]}</span>
               </Button>
             )}
@@ -493,20 +493,20 @@ export default function DashboardShell({
   }
 
   return (
-    <div className={`h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-300 relative z-10 ${
+    <div className={`h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10 ${
       isPublicView && isPointerIdle ? 'cursor-none' : ''
     }`}>
       {/* ==================================================================== */}
-      {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque immersif et épuré) */}
+      {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque adaptatif clair / sombre, lisible à distance) */}
       {/* ==================================================================== */}
       {isPublicView ? (
-        <header className="shrink-0 bg-app-header border-b-2 border-primary/40 px-4 sm:px-6 pb-2.5 pt-[calc(0.625rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-lg backdrop-blur-xl z-40">
+        <header className="shrink-0 bg-app-header border-b-2 border-primary/60 px-4 sm:px-6 pb-2.5 pt-[calc(0.625rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-md z-40">
           {/* Logo Insertech officiel & Titre adaptatif */}
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <BrandLogo size="lg" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-primary/20 text-primary border border-primary/40 text-kiosk-caption font-black uppercase font-display tracking-widest shrink-0">
+                <span className="px-2.5 py-0.5 rounded-lg bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border text-kiosk-caption font-bold font-display shrink-0">
                   {matrixInfo.title}
                 </span>
                 <h1
@@ -526,7 +526,7 @@ export default function DashboardShell({
             {/* Dock Partenaire Standardisé */}
             {(partnerLogos.length > 0 || event.partner) && (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-app-text-muted hidden md:inline shrink-0 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-app-text-muted hidden md:inline shrink-0">
                   Propulsé avec
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -535,7 +535,7 @@ export default function DashboardShell({
                       <div
                         key={pl.id}
                         title={`Partenaire : ${pl.name}`}
-                        className="h-[38px] px-3.5 py-1 rounded-full bg-white border border-slate-200/90 shadow-sm flex items-center justify-center shrink-0 max-w-[130px] overflow-hidden"
+                        className="h-[38px] px-3.5 py-1 rounded-full bg-white border border-app-card-border shadow-xs flex items-center justify-center shrink-0 max-w-[130px] overflow-hidden"
                       >
                         <img
                           src={pl.data}
@@ -547,7 +547,7 @@ export default function DashboardShell({
                   ) : (
                     <div
                       title={`Partenaire : ${event.partner}`}
-                      className="h-[38px] px-3.5 py-1 rounded-full bg-white border border-slate-200/90 shadow-sm flex items-center justify-center shrink-0 max-w-[150px] text-xs font-bold text-slate-800"
+                      className="h-[38px] px-3.5 py-1 rounded-full bg-app-card border border-app-card-border shadow-xs flex items-center justify-center shrink-0 max-w-[150px] text-xs font-bold text-app-text"
                     >
                       <span className="truncate">{event.partner}</span>
                     </div>
@@ -556,8 +556,7 @@ export default function DashboardShell({
               </div>
             )}
 
-            {/* Commandes de la tablette : effacées avec le reste au repos (rien de visible sur le téléviseur),
-                mais toujours touchables : un appui les réveille et l'icône verrouillée se maintient encore */}
+            {/* Commandes de la tablette */}
             {modeControls && (
               <div className={`shrink-0 transition-opacity duration-500 ${isPointerIdle ? 'opacity-0' : ''}`} data-testid="commandes-tablette">
                 {modeControls}
@@ -567,13 +566,12 @@ export default function DashboardShell({
             {/* Séparateur vertical discret */}
             <div className={`h-6 w-px bg-app-card-border shrink-0 transition-opacity duration-500 ${isPointerIdle ? 'opacity-0' : ''}`} aria-hidden="true" />
 
-            {/* Groupe des commandes d'administration (contraste accessible 75% au repos, 100% au survol) */}
+            {/* Groupe des commandes d'administration */}
             <div
               className={`flex items-center gap-1.5 transition-opacity duration-500 shrink-0 focus-within:opacity-100 ${
-                isPointerIdle ? 'opacity-0 pointer-events-none' : 'opacity-75 hover:opacity-100'
+                isPointerIdle ? 'opacity-0 pointer-events-none' : 'opacity-80 hover:opacity-100'
               }`}
             >
-              {/* Bouton bascule vers l'écran d'administration / chrono (absent de la fenêtre projecteur) */}
               {!isPublicWindow && !hideNavigation && (
               <Button
                 size="sm"
@@ -581,15 +579,13 @@ export default function DashboardShell({
                 title="Basculer vers la console de régie"
                 aria-label="Basculer vers la console d'administration"
               >
-                <Settings2 size={14} className="text-primary" aria-hidden="true" />
+                <Settings2 size={14} className="text-app-primary-ink" aria-hidden="true" />
                 <span className="hidden md:inline">Mode Régie</span>
               </Button>
               )}
 
-              {/* Basculeur de thème partagé */}
               <ThemeToggle isLightTheme={isLightTheme} onToggle={onToggleTheme} />
 
-              {/* Plein écran télé / moniteur */}
               <Button
                 variant="primary"
                 size="icon-sm"
@@ -608,7 +604,7 @@ export default function DashboardShell({
         /* ==================================================================== */
         <header
           ref={adminHeaderRef}
-          className="z-40 shrink-0 bg-app-header border-b-2 border-primary shadow-lg backdrop-blur-xl transition-colors duration-300 safe-pt"
+          className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
         >
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {/* Logo Insertech (Menu principal) + Titre court cliquable sur Laptop */}
@@ -623,18 +619,18 @@ export default function DashboardShell({
                 onClick={onLeaveEvent}
                 title="Menu principal (l'activité reste enregistrée)"
                 aria-label="Menu principal"
-                className="shrink-0 text-left cursor-pointer hover:opacity-90 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                className="shrink-0 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-xl"
               >
                 <BrandLogo size="md" alt="Insertech Événements" />
               </button>
             )}
 
-            <Icon size={15} className="text-primary shrink-0 hidden sm:block" aria-hidden="true" />
+            <Icon size={15} className="text-app-primary-ink shrink-0 hidden sm:block" aria-hidden="true" />
             {!isMobileDevice && !isPublicWindow && onSelectEvent ? (
               <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
             ) : (
               <h1
-                className="text-sm sm:text-base font-black text-app-text truncate uppercase font-display max-w-[130px] sm:max-w-[240px] md:max-w-[300px]"
+                className="text-sm sm:text-base font-bold text-app-text truncate font-display max-w-[130px] sm:max-w-[240px] md:max-w-[300px]"
                 title={event.name}
               >
                 {event.name}
@@ -662,7 +658,7 @@ export default function DashboardShell({
                 title={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
                 aria-label={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
               >
-                <UserCheck size={14} className="text-primary" aria-hidden="true" />
+                <UserCheck size={14} className="text-app-primary-ink" aria-hidden="true" />
                 <span className="hidden md:inline">{WORK_ROLE_LABELS[workRole]}</span>
               </Button>
             )}
@@ -686,7 +682,7 @@ export default function DashboardShell({
                 key={clientVer}
                 role="status"
                 title={`Version différente : tablette en ${clientVer}, PC en ${currentVersion}`}
-                className="hidden sm:inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border bg-warning/15 border-warning/50 text-warning text-micro font-bold font-display shrink-0"
+                className="hidden sm:inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border bg-warning-soft border-warning-border text-warning text-micro font-semibold shrink-0"
               >
                 <AlertTriangle size={13} aria-hidden="true" />
                 <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
@@ -702,7 +698,7 @@ export default function DashboardShell({
                 data-testid="btn-open-impact-report"
                 aria-label="Rapport d'Impact"
                 title="Rapport d'Impact (Excel, Markdown, LaTeX, CSV, JSON)"
-                className="!bg-primary/15 text-primary !border-primary/40 shrink-0"
+                className="!bg-app-primary-soft text-app-primary-ink !border-app-primary-soft-border shrink-0"
               >
                 <BarChart3 size={16} aria-hidden="true" />
               </Button>
@@ -715,8 +711,7 @@ export default function DashboardShell({
       )}
 
       {/* Contenu : prend toute la hauteur restante ; la barre d'onglets est en bas (portrait)
-          ou en colonne à gauche (cellulaire en paysage). Mode hybride : les vues à liste interne
-          gèrent leur unique ScrollZone sans double conteneur de défilement. */}
+          ou en colonne à gauche (cellulaire en paysage). */}
       {(() => {
         const hasInternalScroll =
           isPublicView ||
@@ -733,10 +728,10 @@ export default function DashboardShell({
           <AnimatePresence mode="wait">
             <motion.div
               key={`${event.id}-${panelKey}`}
-              initial={{ opacity: 0, y: 10, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.99 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               role={isPublicView ? undefined : 'tabpanel'}
               id={isPublicView ? undefined : `panel-${currentTab}`}
               aria-labelledby={isPublicView ? undefined : `tab-${currentTab}`}
@@ -749,14 +744,14 @@ export default function DashboardShell({
         return (
           <div className="flex-1 min-h-0 flex flex-col court:flex-row">
             {hasInternalScroll ? (
-              <main className={`flex-1 min-h-0 overflow-hidden w-full transition-all duration-300 ${mainSpacing}`}>
+              <main className={`flex-1 min-h-0 overflow-hidden w-full ${mainSpacing}`}>
                 {innerContent}
               </main>
             ) : (
               <ScrollZone
                 as="main"
                 kind="page"
-                className={`flex-1 w-full transition-all duration-300 ${mainSpacing}`}
+                className={`flex-1 w-full ${mainSpacing}`}
               >
                 {innerContent}
               </ScrollZone>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Chart as ChartJS,
   ArcElement,
@@ -24,12 +24,40 @@ ChartJS.register(
   Title
 );
 
+function readChartThemeColors() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { text: '#171a14', muted: '#4c5547', grid: 'rgba(23, 26, 20, 0.08)' };
+  }
+  const styles = getComputedStyle(document.documentElement);
+  const text = styles.getPropertyValue('--app-text').trim() || '#171a14';
+  const muted = styles.getPropertyValue('--app-text-muted').trim() || '#4c5547';
+  const isDark = document.documentElement.classList.contains('dark');
+  const grid = isDark ? 'rgba(244, 243, 248, 0.10)' : 'rgba(23, 26, 20, 0.09)';
+  return { text, muted, grid };
+}
+
+function useChartThemeColors() {
+  const [colors, setColors] = useState(readChartThemeColors);
+
+  useEffect(() => {
+    setColors(readChartThemeColors());
+    const observer = new MutationObserver(() => {
+      setColors(readChartThemeColors());
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return colors;
+}
+
 interface DoughnutChartProps {
   data: ChartData<'doughnut'>;
   title?: string;
 }
 
 export function DoughnutChart({ data, title }: DoughnutChartProps) {
+  const { text, muted } = useChartThemeColors();
   const options: ChartOptions<'doughnut'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -37,10 +65,10 @@ export function DoughnutChart({ data, title }: DoughnutChartProps) {
       legend: {
         position: 'bottom' as const,
         labels: {
-          color: '#cbd5e1', // text-slate-300
+          color: muted,
           font: {
             family: 'Roboto',
-            size: 11
+            size: 12
           },
           padding: 12
         }
@@ -48,7 +76,7 @@ export function DoughnutChart({ data, title }: DoughnutChartProps) {
       title: {
         display: !!title,
         text: title || '',
-        color: '#ffffff',
+        color: text,
         font: {
           family: 'Oswald',
           size: 14,
@@ -73,6 +101,7 @@ interface BarChartProps {
 }
 
 export function BarChart({ data, title, horizontal = false }: BarChartProps) {
+  const { text, muted, grid } = useChartThemeColors();
   const options: ChartOptions<'bar'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -80,20 +109,20 @@ export function BarChart({ data, title, horizontal = false }: BarChartProps) {
     scales: {
       x: {
         grid: {
-          color: 'rgba(255, 255, 255, 0.05)'
+          color: grid
         },
         ticks: {
-          color: '#94a3b8',
-          font: { family: 'Roboto', size: 10 }
+          color: muted,
+          font: { family: 'Roboto', size: 11 }
         }
       },
       y: {
         grid: {
-          color: 'rgba(255, 255, 255, 0.05)'
+          color: grid
         },
         ticks: {
-          color: '#94a3b8',
-          font: { family: 'Roboto', size: 10 }
+          color: muted,
+          font: { family: 'Roboto', size: 11 }
         }
       }
     },
@@ -104,7 +133,7 @@ export function BarChart({ data, title, horizontal = false }: BarChartProps) {
       title: {
         display: !!title,
         text: title || '',
-        color: '#ffffff',
+        color: text,
         font: {
           family: 'Oswald',
           size: 14,

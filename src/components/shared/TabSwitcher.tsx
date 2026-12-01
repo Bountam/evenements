@@ -21,9 +21,9 @@ export interface TabItem {
 }
 
 const BADGE_TONES: Record<TabBadgeTone, string> = {
-  success: 'bg-success/20 border-success/50 text-success',
-  info: 'bg-info/20 border-info/50 text-info',
-  warning: 'bg-warning/20 border-warning/50 text-warning'
+  success: 'bg-success-soft border-success-border text-success',
+  info: 'bg-info-soft border-info-border text-info',
+  warning: 'bg-warning-soft border-warning-border text-warning'
 };
 
 interface TabSwitcherProps {
@@ -69,7 +69,7 @@ export default function TabSwitcher({
     return (
       <nav
         aria-label={ariaLabel}
-        className={`shrink-0 z-40 bg-app-header/95 backdrop-blur-xl border-t-2 border-primary/40 px-2 pt-1.5 pb-[calc(0.375rem+var(--app-safe-bottom))] shadow-2xl court:w-20 court:px-1.5 court:py-2 court:border-t-0 court:border-r-2 ${className}`}
+        className={`shrink-0 z-40 bg-app-header/95 backdrop-blur-md border-t border-app-card-border px-2 pt-1.5 pb-[calc(0.375rem+var(--app-safe-bottom))] shadow-lg court:w-20 court:px-1.5 court:py-2 court:border-t-0 court:border-r ${className}`}
       >
         {/* Barre du bas (64 px) ; en paysage sur cellulaire, colonne d'icônes à gauche */}
         <div
@@ -92,9 +92,9 @@ export default function TabSwitcher({
                 title={tab.label}
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => onTabChange(tab.id)}
-                className={`relative flex-1 court:flex-none min-w-0 min-h-12 flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-xl text-micro font-bold font-display uppercase transition cursor-pointer ${
+                className={`relative flex-1 court:flex-none min-w-0 min-h-12 flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-xl text-micro font-semibold transition-colors duration-150 cursor-pointer ${
                   isActive
-                    ? 'bg-primary text-secondary font-extrabold shadow-sm'
+                    ? 'bg-primary text-secondary font-bold shadow-xs'
                     : 'text-app-text-muted hover:text-app-text'
                 }`}
               >
@@ -104,8 +104,8 @@ export default function TabSwitcher({
                     <>
                       <span
                         aria-hidden="true"
-                        className={`ml-1 inline-flex items-center gap-0.5 min-w-4 justify-center px-1 rounded-full border text-micro font-mono font-black leading-4 ${
-                          isActive ? 'bg-secondary/20 border-secondary/40 text-secondary' : BADGE_TONES[tab.badge.tone]
+                        className={`ml-1 inline-flex items-center gap-0.5 min-w-4 justify-center px-1 rounded-md border text-micro tabular-nums font-bold leading-4 ${
+                          isActive ? 'bg-secondary/15 border-secondary/30 text-secondary' : BADGE_TONES[tab.badge.tone]
                         }`}
                       >
                         {tab.badge.pulse && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
@@ -130,7 +130,7 @@ export default function TabSwitcher({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`flex items-center max-w-full bg-app-input p-1 rounded-xl border border-app-card-border transition-colors duration-300 relative shrink-0 ${className}`}
+      className={`flex items-center max-w-full bg-app-surface-subtle p-1 rounded-xl border border-app-card-border transition-colors duration-150 relative shrink-0 ${className}`}
     >
       {tabs.map((tab) => {
         const isActive = currentTab === tab.id;
@@ -147,17 +147,17 @@ export default function TabSwitcher({
             onClick={() => onTabChange(tab.id)}
             className={`relative shrink-0 whitespace-nowrap ${
               compact ? 'px-2.5 xl:px-3 py-1.5' : 'px-3.5 py-1.5'
-            } rounded-lg text-xs font-bold font-display uppercase transition cursor-pointer z-10 ${
+            } rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer z-10 ${
               isActive
-                ? 'bg-primary text-secondary font-extrabold shadow-sm'
+                ? 'bg-primary text-secondary font-bold shadow-xs'
                 : 'text-app-text-muted hover:text-app-text'
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId={pillId}
-                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                className="absolute inset-0 bg-primary rounded-lg -z-10 shadow-md shadow-primary/25"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-primary rounded-lg -z-10"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -167,8 +167,8 @@ export default function TabSwitcher({
                 <>
                   <span
                     aria-hidden="true"
-                    className={`inline-flex items-center gap-1 min-w-5 justify-center px-1.5 rounded-full border text-micro font-mono font-black leading-4 ${
-                      isActive ? 'bg-secondary/20 border-secondary/40 text-secondary' : BADGE_TONES[tab.badge.tone]
+                    className={`inline-flex items-center gap-1 min-w-5 justify-center px-1.5 rounded-md border text-micro tabular-nums font-bold leading-4 ${
+                      isActive ? 'bg-secondary/15 border-secondary/30 text-secondary' : BADGE_TONES[tab.badge.tone]
                     }`}
                   >
                     {tab.badge.pulse && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}

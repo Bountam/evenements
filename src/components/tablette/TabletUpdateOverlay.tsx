@@ -104,7 +104,7 @@ export default function TabletUpdateOverlay() {
               {!estErreur && !reduceMotion && (
                 <motion.div
                   aria-hidden="true"
-                  className="absolute w-24 h-24 rounded-full bg-primary/15"
+                  className="absolute w-24 h-24 rounded-full bg-app-primary-soft"
                   animate={{ scale: [1, 1.18, 1], opacity: [0.65, 0.15, 0.65] }}
                   transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
                 />
@@ -115,7 +115,7 @@ export default function TabletUpdateOverlay() {
                     ? 'bg-danger/15 border-danger/50 text-danger'
                     : estActionUtilisateur
                       ? 'bg-success/15 border-success/50 text-success'
-                      : 'bg-primary/15 border-primary/50 text-primary'
+                      : 'bg-app-primary-soft border-primary/50 text-app-primary-ink'
                 }`}
               >
                 <Icone size={34} aria-hidden="true" />
@@ -123,7 +123,7 @@ export default function TabletUpdateOverlay() {
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">
+              <p className="text-xs font-bold uppercase tracking-wider text-app-primary-ink">
                 {etat.automatique ? 'Mise à jour automatique' : 'Mise à jour depuis le PC'}
               </p>
               <h2 id="titre-maj-tablette" className="text-xl sm:text-2xl font-black font-display text-app-text">
@@ -141,7 +141,7 @@ export default function TabletUpdateOverlay() {
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold text-app-text">
                 <span>Progression</span>
-                <span className="font-mono text-primary" data-testid="tablet-update-percent">
+                <span className="font-mono text-app-primary-ink" data-testid="tablet-update-percent">
                   {pourcent} %
                 </span>
               </div>
@@ -174,13 +174,13 @@ export default function TabletUpdateOverlay() {
                       terminee
                         ? 'bg-success/10 border-success/40 text-success'
                         : active
-                          ? 'bg-primary/15 border-primary text-app-text'
+                          ? 'bg-app-primary-soft border-primary text-app-text'
                           : 'bg-app-input border-app-card-border text-app-text-muted'
                     }`}
                   >
                     <CheckCircle2
                       size={15}
-                      className={terminee ? 'text-success shrink-0' : active ? 'text-primary shrink-0' : 'text-app-text-muted/50 shrink-0'}
+                      className={terminee ? 'text-success shrink-0' : active ? 'text-app-primary-ink shrink-0' : 'text-app-text-muted/50 shrink-0'}
                       aria-hidden="true"
                     />
                     <span className="truncate">{etape.libelle}</span>

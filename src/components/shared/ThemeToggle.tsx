@@ -1,6 +1,5 @@
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { motion } from 'motion/react';
 
 interface ThemeToggleProps {
   isLightTheme: boolean;
@@ -16,23 +15,14 @@ export default function ThemeToggle({
   const label = isLightTheme ? 'Passer au thème sombre' : 'Passer au thème clair';
 
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.92 }}
       onClick={onToggle}
       title={label}
       aria-label={label}
-      className={`flex items-center justify-center p-2 rounded-xl bg-app-card border border-app-card-border text-app-text hover:text-primary hover:border-primary/50 transition cursor-pointer shadow-sm ${className}`}
+      className={`min-h-9 min-w-9 inline-flex items-center justify-center p-2 rounded-xl bg-app-card border border-app-card-border text-app-text hover:text-app-primary-ink hover:border-app-primary-soft-border transition-colors duration-150 cursor-pointer shadow-xs ${className}`}
     >
-      <motion.div
-        key={isLightTheme ? 'sun' : 'moon'}
-        initial={{ rotate: -30, opacity: 0, scale: 0.8 }}
-        animate={{ rotate: 0, opacity: 1, scale: 1 }}
-        exit={{ rotate: 30, opacity: 0 }}
-        transition={{ duration: 0.2 }}
-      >
-        {isLightTheme ? <Moon size={14} /> : <Sun size={14} />}
-      </motion.div>
-    </motion.button>
+      {isLightTheme ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+    </button>
   );
 }

@@ -72,7 +72,7 @@ export default function AccueilQueueView({
     <div className="h-full min-h-0 bg-app-card border border-app-card-border p-4 sm:p-6 rounded-3xl shadow-lg flex flex-col gap-4">
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
         <div>
-          <span className="text-micro font-black uppercase tracking-widest text-primary block">
+          <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block">
             Vue Animateur d'Accueil
           </span>
           <h3 className="text-lg font-display font-bold uppercase text-app-text">
@@ -86,11 +86,11 @@ export default function AccueilQueueView({
           <span className="px-3 py-1.5 rounded-xl bg-warning/15 border border-warning/30 font-bold text-warning">
             Aux tables : {activeCount}
           </span>
-          <span className="px-3 py-1.5 rounded-xl bg-primary/15 border border-primary/30 font-bold text-primary">
+          <span className="px-3 py-1.5 rounded-xl bg-app-primary-soft border border-app-primary-soft-border font-bold text-app-primary-ink">
             Terminés : {doneCount}
           </span>
           <span className="px-3 py-1.5 rounded-xl bg-app-input border border-app-card-border font-bold text-app-text-muted inline-flex items-center gap-1.5">
-            <Clock size={14} className="text-primary" />
+            <Clock size={14} className="text-app-primary-ink" />
             <span>Attente estimée : ~{estimatedWaitMin} min</span>
           </span>
         </div>
@@ -146,7 +146,7 @@ export default function AccueilQueueView({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="font-bold font-display text-app-text text-base uppercase">{t.visitorName}</h4>
-                    <span className="text-micro px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 font-bold uppercase">
+                    <span className="text-micro px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border font-bold uppercase">
                       {t.objectName}
                     </span>
                   </div>
@@ -175,7 +175,7 @@ export default function AccueilQueueView({
                     onClick={() => onAddDeviceForVisitor(t)}
                     className="min-h-11 px-3.5 py-2 rounded-xl bg-app-card border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 cursor-pointer inline-flex items-center gap-1.5"
                   >
-                    <PackagePlus size={14} className="text-primary" />
+                    <PackagePlus size={14} className="text-app-primary-ink" />
                     <span>+ Ajouter un appareil à ce visiteur</span>
                   </button>
                 </div>

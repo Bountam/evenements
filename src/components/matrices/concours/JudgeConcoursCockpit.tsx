@@ -52,7 +52,7 @@ function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeT
     <div className="bg-app-card border-2 border-primary/50 p-5 rounded-3xl shadow-lg flex flex-col justify-between gap-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="text-micro uppercase font-black tracking-widest text-primary block">
+          <span className="text-micro uppercase font-black tracking-widest text-app-primary-ink block">
             {slotLabel} • Piste {track.trackId}
           </span>
           <h3 className="text-xl font-display font-bold uppercase text-app-text">
@@ -88,7 +88,7 @@ function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeT
           <span>Arrêter {track.participantName}</span>
         </button>
       ) : (
-        <div className="text-center text-xs font-bold uppercase text-primary py-2 rounded-xl bg-primary/10 border border-primary/30">
+        <div className="text-center text-xs font-bold uppercase text-app-primary-ink py-2 rounded-xl bg-app-primary-soft border border-app-primary-soft-border">
           Prêt au départ
         </div>
       )}
@@ -397,7 +397,7 @@ export default function JudgeConcoursCockpit({
       {/* En-tête du Juge (2 joueurs max) */}
       <div className="bg-app-card border border-app-card-border p-4 sm:p-5 court:p-3 rounded-3xl shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-micro font-black uppercase tracking-widest text-primary block court:hidden">
+          <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block court:hidden">
             Animateur Juge • {judgeName}
           </span>
           <h2 className="text-xl court:text-base font-display font-bold uppercase text-app-text">
@@ -439,7 +439,7 @@ export default function JudgeConcoursCockpit({
       {/* État vide : inciter à inscrire le premier joueur */}
       {myTracks.length === 0 && results.length === 0 && (
         <div className="bg-app-card border-2 border-dashed border-app-card-border p-8 max-sm:p-5 court:p-3 rounded-3xl text-center space-y-4 court:space-y-2">
-          <Timer size={42} className="text-primary mx-auto court:hidden" />
+          <Timer size={42} className="text-app-primary-ink mx-auto court:hidden" />
           <div className="space-y-1">
             <h3 className="text-lg font-display font-bold uppercase text-app-text">
               Aucun joueur devant vous pour l'instant
@@ -465,7 +465,7 @@ export default function JudgeConcoursCockpit({
         <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users size={18} className="text-primary" />
+              <Users size={18} className="text-app-primary-ink" />
               <h3 className="text-base font-display font-bold uppercase text-app-text">
                 Bassin de départ commun (optionnel)
               </h3>
@@ -477,7 +477,7 @@ export default function JudgeConcoursCockpit({
 
           {otherReadyTracks.length > 0 && (
             <div className="space-y-2">
-              <p className="text-micro font-bold uppercase text-primary">
+              <p className="text-micro font-bold uppercase text-app-primary-ink">
                 Prêts chez d'autres animateurs ({otherReadyTracks.length})
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -491,7 +491,7 @@ export default function JudgeConcoursCockpit({
                       onClick={() => toggleJoinTrack(t.trackId)}
                       className={`min-h-12 p-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition ${
                         checked
-                          ? 'bg-primary/15 border-primary text-app-text'
+                          ? 'bg-app-primary-soft border-primary text-app-text'
                           : 'bg-app-input border-app-card-border text-app-text-muted'
                       }`}
                     >
@@ -501,7 +501,7 @@ export default function JudgeConcoursCockpit({
                           Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
                         </span>
                       </div>
-                      {checked && <Check size={18} className="text-primary shrink-0" />}
+                      {checked && <Check size={18} className="text-app-primary-ink shrink-0" />}
                     </button>
                   );
                 })}
@@ -559,7 +559,7 @@ export default function JudgeConcoursCockpit({
       {results.length > 0 && (
         <div className="bg-app-card border-2 border-primary p-5 sm:p-6 rounded-3xl shadow-xl space-y-5">
           <div className="flex items-center gap-2.5">
-            <Trophy size={22} className="text-primary" />
+            <Trophy size={22} className="text-app-primary-ink" />
             <h3 className="text-xl font-display font-black uppercase text-app-text">
               Résultat du défi
             </h3>
@@ -579,7 +579,7 @@ export default function JudgeConcoursCockpit({
                     Place #{res.rank} / {res.totalRanked}
                   </span>
                 </div>
-                <div className="font-mono text-3xl font-black text-primary tabular-nums">
+                <div className="font-mono text-3xl font-black text-app-primary-ink tabular-nums">
                   {formatTime(res.elapsedMs)}
                 </div>
               </div>
@@ -588,7 +588,7 @@ export default function JudgeConcoursCockpit({
 
           {/* Rappel des prix */}
           <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-            <div className="flex items-center gap-2 text-xs font-display font-bold uppercase text-primary">
+            <div className="flex items-center gap-2 text-xs font-display font-bold uppercase text-app-primary-ink">
               <Gift size={15} />
               <span>Rappel des prix à gagner</span>
             </div>

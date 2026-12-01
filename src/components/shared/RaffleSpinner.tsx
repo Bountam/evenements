@@ -117,7 +117,7 @@ export default function RaffleSpinner({
     <div className="relative overflow-hidden flex flex-col items-center justify-center p-6 bg-app-card border border-app-card-border rounded-3xl shadow-lg h-full min-h-[340px]">
       {title && (
         <div className="text-kiosk-caption uppercase font-black tracking-widest text-app-text-muted mb-2 font-sans flex items-center gap-1.5 relative z-10">
-          <Sparkles size={12} className="text-primary" aria-hidden="true" />
+          <Sparkles size={12} className="text-app-primary-ink" aria-hidden="true" />
           <span>{title}</span>
         </div>
       )}
@@ -136,7 +136,7 @@ export default function RaffleSpinner({
           <motion.div
             animate={{ rotate: [0, 8, -8, 0], scale: [1, 1.05, 1] }}
             transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-            className="w-16 h-16 bg-app-input border border-app-card-border rounded-2xl flex items-center justify-center text-primary mb-4 shadow-lg shadow-primary/10"
+            className="w-16 h-16 bg-app-input border border-app-card-border rounded-2xl flex items-center justify-center text-app-primary-ink mb-4 shadow-lg shadow-primary/10"
           >
             <Shuffle size={28} />
           </motion.div>
@@ -177,7 +177,7 @@ export default function RaffleSpinner({
                 animate={{ y: 0, opacity: 1, rotateX: 0, scale: 1 }}
                 exit={{ y: -40, opacity: 0, rotateX: 65, scale: 0.9 }}
                 transition={{ duration: 0.14, ease: 'easeOut' }}
-                className="text-[clamp(2rem,5vw,5.5rem)] leading-tight font-display font-bold text-primary tracking-wide uppercase text-center line-clamp-2"
+                className="text-[clamp(2rem,5vw,5.5rem)] leading-tight font-display font-bold text-app-primary-ink tracking-wide uppercase text-center line-clamp-2"
               >
                 {displayName}
               </motion.h2>
@@ -194,7 +194,7 @@ export default function RaffleSpinner({
             className="w-full max-w-2xl bg-app-input rounded-full h-3 border border-app-card-border overflow-hidden mt-6 p-0.5"
           >
             <div
-              className="bg-gradient-to-r from-secondary via-accent to-primary h-full rounded-full transition-all duration-100 ease-out"
+              className="bg-gradient-to-r from-secondary via-accent to-primary h-full rounded-full transition-[width] duration-100 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -226,13 +226,13 @@ export default function RaffleSpinner({
             <motion.div
               animate={{ y: [0, -6, 0], rotate: [0, -5, 5, 0] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="w-16 h-16 bg-primary/20 border-2 border-primary rounded-full flex items-center justify-center text-primary shadow-xl shadow-primary/30 relative z-10"
+              className="w-16 h-16 bg-app-primary-soft border-2 border-primary rounded-full flex items-center justify-center text-app-primary-ink shadow-xl shadow-primary/30 relative z-10"
             >
               <Trophy size={28} />
             </motion.div>
           </div>
           
-          <span className="text-kiosk-body uppercase font-black text-primary tracking-widest font-sans">
+          <span className="text-kiosk-body uppercase font-black text-app-primary-ink tracking-widest font-sans">
             Félicitations au gagnant !
           </span>
           
@@ -240,7 +240,7 @@ export default function RaffleSpinner({
             initial={{ y: 16, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 20 }}
-            className="min-h-[84px] max-w-full flex items-center justify-center px-6 py-3 rounded-2xl bg-primary/15 border-2 border-primary/50 mt-3 podium-shimmer shadow-lg"
+            className="min-h-[84px] max-w-full flex items-center justify-center px-6 py-3 rounded-2xl bg-app-primary-soft border-2 border-primary/50 mt-3 podium-shimmer shadow-lg"
           >
             <h2 className="text-[clamp(3rem,8vw,9rem)] leading-none font-display font-bold text-app-text uppercase tracking-wider line-clamp-2 text-balance">
               {displayName}

@@ -60,11 +60,11 @@ export default function UpdateModal({
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-app-input border border-app-card-border text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-app-surface-subtle border border-app-card-border text-xs">
           <span className="text-app-text-muted">
-            Version installée : <strong className="text-app-text font-mono">v{currentVersion}</strong>
+            Version installée : <strong className="text-app-text tabular-nums">v{currentVersion}</strong>
           </span>
-          <span className="px-2.5 py-0.5 rounded-lg bg-primary/15 border border-primary/40 text-primary font-mono font-bold">
+          <span className="px-2.5 py-0.5 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink tabular-nums font-bold">
             Nouvelle : v{release.version}
           </span>
         </div>
@@ -72,7 +72,7 @@ export default function UpdateModal({
         {isBlocked && (
           <div
             role="alert"
-            className="flex items-center gap-2.5 p-3 rounded-2xl bg-warning/15 border border-warning/50 text-warning text-xs font-bold"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-warning-soft border border-warning-border text-warning text-xs font-semibold"
           >
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
             <span>Termine la session pour mettre à jour</span>
@@ -80,10 +80,10 @@ export default function UpdateModal({
         )}
 
         <div className="space-y-1.5">
-          <div className="text-micro font-bold uppercase tracking-wider text-app-text-muted font-display">
+          <div className="text-xs font-semibold text-app-text-muted">
             Notes de la version
           </div>
-          <ScrollZone className="max-h-60 p-3.5 rounded-2xl bg-app-input border border-app-card-border text-xs text-app-text whitespace-pre-wrap leading-relaxed font-sans">
+          <ScrollZone className="max-h-60 p-3.5 rounded-xl bg-app-input border border-app-card-border text-xs text-app-text whitespace-pre-wrap leading-relaxed font-sans">
             {release.notes || 'Aucune note de version fournie pour cette publication.'}
           </ScrollZone>
         </div>
@@ -93,7 +93,7 @@ export default function UpdateModal({
             href={release.htmlUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-app-primary-ink hover:underline"
           >
             <ExternalLink size={13} aria-hidden="true" />
             <span>Voir la release sur GitHub</span>

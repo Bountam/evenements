@@ -31,8 +31,14 @@ import ScrollZone from './components/shared/ScrollZone';
 import Modal from './components/shared/Modal';
 import { readJoinCodeFromUrl, clearJoinCodeFromUrl } from './utils/joinLink';
 import ThemeToggle from './components/shared/ThemeToggle';
-import VolunteerSurveyButton from './components/shared/VolunteerSurveyButton';
+import VolunteerSurveyButton, { VolunteerSurveyModal } from './components/shared/VolunteerSurveyButton';
 import Button from './components/shared/Button';
+import MoreMenu from './components/shared/MoreMenu';
+import Card from './components/shared/Card';
+import Badge from './components/shared/Badge';
+import SectionHeader from './components/shared/SectionHeader';
+import BrandLogo from './components/shared/BrandLogo';
+import { getEventTypeLabel } from './utils/eventLabels';
 import { downloadAllContactsXlsx } from './utils/contactExport';
 import { saveFile } from './utils/saveFile';
 import {
@@ -57,9 +63,8 @@ import RejoindreEvenement, { rejoindreAvecLien, TEXTE_QR_INCONNU } from './compo
 import { parseJoinLink } from './utils/joinLink';
 import { escapeCsvCell, escapeLatex, sanitizeFileName, clampNumber } from './utils/security';
 import { 
-  History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, FileJson, Sparkles, Wifi, X, Share2, Copy, AlertTriangle, Download, Smartphone, RefreshCw
+  History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, Sparkles, Wifi, Share2, AlertTriangle, Download, Smartphone, RefreshCw, HandHeart, CheckCircle2
 } from 'lucide-react';
-import logoImage from './assets/logo.png';
 import { formatTime } from './components/shared/Stopwatch';
 import { getRaffleDraws } from './utils/raffle';
 import { CONTACT_EXPORT_HEADER, CONTACT_IMPORT_IGNORED, contactExportCells, protectFormula, readContact } from './utils/contact';
@@ -98,6 +103,8 @@ export default function App() {
   const [isStandalonePwa, setIsStandalonePwa] = useState<boolean>(false);
   const [showMobileInstallModal, setShowMobileInstallModal] = useState<boolean>(false);
   const [showGuidesLibraryModal, setShowGuidesLibraryModal] = useState<boolean>(false);
+  const [showHomeVolunteerModal, setShowHomeVolunteerModal] = useState<boolean>(false);
+  const jsonImportRef = useRef<HTMLInputElement>(null);
 
   // Tablette / Mobile : onboarding 4 étapes, rôle actif et verrouillage Kiosque uniquement
   const [tabletMode, setTabletMode] = useState<ModeUsage | null>(() => (IS_TABLET ? readSavedMode() : null));
@@ -163,9 +170,9 @@ export default function App() {
     }
   };
 
-  // Thème clair/foncé d'Insertech
+  // Thème clair/foncé d'Insertech (« Atelier lumineux » clair par défaut)
   const [isLightTheme, setIsLightTheme] = useState<boolean>(() => {
-    return localStorage.getItem('insertech_theme_light') === 'true';
+    return localStorage.getItem('insertech_theme_light') !== 'false';
   });
 
   useEffect(() => {
@@ -847,7 +854,7 @@ export default function App() {
       try {
         const data = JSON.parse(eventReader.target?.result as string);
         if (!data.event || !data.event.id || !data.event.type) {
-          alert('Format de fichier de sauvegarde invalide.');
+          showToast('Format de fichier de sauvegarde invalide.', 'error');
           return;
         }
 
@@ -884,10 +891,10 @@ export default function App() {
 
         await loadPastEvents();
         notifySync();
-        alert('Événement importé avec succès !');
+        showToast('Événement importé et restauré avec succès.', 'success');
       } catch (err) {
         console.error(err);
-        alert('Erreur lors de la lecture du fichier. Assurez-vous qu\'il s\'agit bien d\'un JSON valide.');
+        showToast("Erreur lors de la lecture du fichier. Assurez-vous qu'il s'agit bien d'un JSON valide.", 'error');
       }
     };
     reader.readAsText(file);
@@ -1439,11 +1446,11 @@ export default function App() {
             Connectez plusieurs tablettes d'accueil, PC de chronométrage et écrans de projection en direct en utilisant le hotspot Wi-Fi de votre téléphone portable.
           </p>
 
-          <div className="bg-app-input border border-app-card-border p-3.5 rounded-xl space-y-1">
-            <div className="text-[10px] uppercase font-bold text-app-text-muted">Statut réseau actuel</div>
-            <div className="font-mono font-bold text-app-text text-sm flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${sessionCode ? 'bg-primary animate-pulse' : 'bg-red-500'}`}></span>
-              {netStatus}
+          <div className="bg-app-surface-subtle border border-app-card-border p-3.5 rounded-xl space-y-1">
+            <div className="text-micro font-semibold text-app-text-muted">Statut réseau actuel</div>
+            <div className="font-semibold text-app-text text-sm flex items-center gap-2">
+              <span className={`w-2.5 h-2.5 rounded-full ${sessionCode ? 'bg-success animate-pulse' : 'bg-danger'}`} aria-hidden="true"></span>
+              <span>{netStatus}</span>
             </div>
           </div>
 
@@ -1472,54 +1479,60 @@ export default function App() {
             />
           ) : (
             // Pas de session active : le PC crée la session, les tablettes la rejoignent depuis l'appli Android
-            <div className="space-y-6 pt-2">
+            <div className="space-y-5 pt-1">
               {activeEvent ? (
                 <div className="space-y-2">
-                  <div className="text-[10px] uppercase font-bold text-app-text-muted">Créer une session</div>
-                  <button
+                  <div className="text-xs font-semibold text-app-text">Créer une session</div>
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={() => handleStartHost()}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-secondary font-bold font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 transition cursor-pointer"
+                    className="w-full"
                   >
-                    <Share2 size={14} />
+                    <Share2 size={15} aria-hidden="true" />
                     <span>Créer la session hôte</span>
-                  </button>
-                  <span className="text-[10px] text-app-text-muted block">Cet appareil devient le PC principal : il trouve et appelle les tablettes du réseau local, sans internet.</span>
+                  </Button>
+                  <span className="text-xs text-app-text-muted block">Cet appareil devient le PC principal : il trouve et appelle les tablettes du réseau local, sans internet.</span>
                 </div>
               ) : (
                 // Menu principal : la session partage une activité, il faut donc en choisir une
-                <div className="space-y-2">
-                  <div className="text-[10px] uppercase font-bold text-app-text-muted">Créer une session</div>
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-app-text">Partager une activité sur le réseau</div>
                   {pastEvents.length > 0 ? (
                     <>
-                      <span className="text-[10px] text-app-text-muted block">Choisissez l'activité à partager : cet appareil devient le PC principal.</span>
+                      <span className="text-xs text-app-text-muted block">Choisissez l'activité à partager : cet appareil devient le PC principal.</span>
                       {pastEvents.slice(0, 4).map((evt) => (
-                        <button
+                        <Button
                           key={evt.id}
+                          variant="primary"
+                          size="md"
                           onClick={() => handleStartHost(evt)}
-                          className="w-full flex items-center justify-between gap-2 p-3 rounded-xl bg-primary text-secondary text-left hover:scale-[1.02] active:scale-95 transition cursor-pointer"
+                          className="w-full !justify-between"
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <Share2 size={14} className="shrink-0" />
-                            <span className="font-bold font-display uppercase tracking-wider text-xs truncate">Partager « {evt.name} »</span>
+                            <Share2 size={14} className="shrink-0" aria-hidden="true" />
+                            <span className="truncate">Partager « {evt.name} »</span>
                           </span>
-                          <span className="text-[9px] uppercase font-bold shrink-0">{evt.type.replace('_', ' ')}</span>
-                        </button>
+                          <span className="text-micro font-medium opacity-85 shrink-0">{getEventTypeLabel(evt.type)}</span>
+                        </Button>
                       ))}
                     </>
                   ) : (
                     <>
-                      <span className="text-[10px] text-app-text-muted block">Créez d'abord une activité dans le menu principal, puis revenez ici pour la partager.</span>
-                      <button
+                      <span className="text-xs text-app-text-muted block">Créez d'abord une activité dans le menu principal, puis revenez ici pour la partager.</span>
+                      <Button
+                        variant="primary"
+                        size="md"
                         onClick={() => setShowNetModal(false)}
-                        className="w-full py-3 rounded-xl bg-primary text-secondary font-bold font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 transition cursor-pointer"
+                        className="w-full"
                       >
                         Créer une activité
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
               )}
-              <p className="text-[10px] text-app-text-muted leading-relaxed">{TEXTE_NAVIGATEUR}</p>
+              <p className="text-xs text-app-text-muted leading-relaxed">{TEXTE_NAVIGATEUR}</p>
             </div>
           )}
         </div>
@@ -1586,36 +1599,45 @@ export default function App() {
         icon={AlertCircle}
         maxWidth="max-w-2xl"
       >
-        <div className="space-y-6">
-          <p className="text-xs text-app-text-muted font-sans">
-            Analyse de l'événement : <strong className="text-app-text">{eventData.name}</strong> ({eventData.type.replace('_', ' ')}). 
+        <div className="space-y-5">
+          <p className="text-xs sm:text-sm text-app-text-muted font-sans">
+            Analyse de l'événement : <strong className="text-app-text">{eventData.name}</strong> ({getEventTypeLabel(eventData.type)}).{' '}
             Date : <strong className="text-app-text">{eventData.date}</strong>. Lieu : <strong className="text-app-text">{eventData.location}</strong>.
           </p>
 
           <ScrollZone className="max-h-[50dvh] pr-1 py-2 space-y-4">
             {conflicts.length === 0 ? (
-              <div className="bg-primary/10 border border-primary/20 p-4 rounded-xl text-center space-y-2">
-                <Sparkles className="text-primary mx-auto" size={24} />
-                <p className="text-xs font-bold text-app-text uppercase tracking-wider">Aucune anomalie détectée !</p>
-                <p className="text-[11px] text-app-text-muted font-sans">Les données sont prêtes à être importées sans modification.</p>
+              <div className="bg-success-soft border border-success-border p-4 rounded-xl text-center space-y-2">
+                <CheckCircle2 className="text-success mx-auto" size={24} aria-hidden="true" />
+                <p className="text-xs sm:text-sm font-bold text-app-text">Aucune anomalie détectée</p>
+                <p className="text-xs text-app-text-muted font-sans">Les données sont prêtes à être importées sans modification.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-app-text">Rapport de Validation ({conflicts.length})</h4>
+                <h4 className="text-xs font-bold text-app-text">Rapport de validation ({conflicts.length})</h4>
                 <div className="space-y-2">
                   {conflicts.map((conflict, idx) => (
-                    <div key={idx} className={`p-3 rounded-xl border flex items-start gap-3 text-[11px] ${
-                      conflict.severity === 'error' 
-                        ? 'bg-red-500/10 border-red-500/20 text-red-300' 
-                        : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-300'
-                    }`}>
-                      <AlertTriangle size={16} className={`shrink-0 mt-0.5 ${conflict.severity === 'error' ? 'text-red-400' : 'text-yellow-400'}`} />
+                    <div
+                      key={idx}
+                      className={`p-3 rounded-xl border flex items-start gap-3 text-xs ${
+                        conflict.severity === 'error'
+                          ? 'bg-danger-soft border-danger-border text-app-text'
+                          : 'bg-warning-soft border-warning-border text-app-text'
+                      }`}
+                    >
+                      <AlertTriangle
+                        size={16}
+                        className={`shrink-0 mt-0.5 ${conflict.severity === 'error' ? 'text-danger' : 'text-warning'}`}
+                        aria-hidden="true"
+                      />
                       <div className="space-y-1">
                         <p className="font-sans font-medium text-app-text">
-                          <span className="font-bold font-mono bg-app-input px-1.5 py-0.5 rounded text-app-text mr-1.5 border border-app-card-border">Ligne {conflict.row}</span>
+                          <span className="font-bold tabular-nums bg-app-card px-1.5 py-0.5 rounded-md text-app-text mr-1.5 border border-app-card-border">
+                            Ligne {conflict.row}
+                          </span>
                           {conflict.message}
                         </p>
-                        <p className="text-[10px] text-app-text-muted italic">Correction appliquée : {conflict.actionTaken}</p>
+                        <p className="text-micro text-app-text-muted">Correction appliquée : {conflict.actionTaken}</p>
                       </div>
                     </div>
                   ))}
@@ -1625,24 +1647,18 @@ export default function App() {
           </ScrollZone>
 
           <div className="border-t border-app-card-border pt-4 flex items-center justify-between gap-4">
-            <button
-              onClick={() => setImportValidation(null)}
-              className="px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text-muted hover:text-app-text font-bold font-display uppercase tracking-wider text-xs transition cursor-pointer"
-            >
+            <Button variant="secondary" size="md" onClick={() => setImportValidation(null)}>
               Annuler
-            </button>
+            </Button>
 
             {hasErrors ? (
-              <div className="text-right text-[11px] text-red-400 font-bold font-sans">
+              <div className="text-right text-xs text-danger font-bold font-sans">
                 Des erreurs critiques empêchent l'importation.
               </div>
             ) : (
-              <button
-                onClick={handleConfirmImport}
-                className="px-5 py-2.5 rounded-xl bg-primary text-secondary font-bold font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 transition cursor-pointer"
-              >
-                Appliquer et Importer ({eventData.tickets.length || eventData.participants.length || eventData.attendees.length} lignes)
-              </button>
+              <Button variant="primary" size="md" onClick={handleConfirmImport}>
+                Appliquer et importer ({eventData.tickets.length || eventData.participants.length || eventData.attendees.length} lignes)
+              </Button>
             )}
           </div>
         </div>
@@ -1653,9 +1669,9 @@ export default function App() {
   // Affichage du chargement
   if (isLoading) {
     return (
-      <div className="h-dvh bg-[#180A2b] flex flex-col items-center justify-center text-white space-y-4">
-        <div className="w-12 h-12 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
-        <p className="font-display uppercase tracking-widest text-xs text-slate-400">Chargement de l'environnement Insertech...</p>
+      <div className="h-dvh bg-app-bg flex flex-col items-center justify-center text-app-text space-y-4">
+        <div className="w-10 h-10 rounded-full border-4 border-app-primary-ink border-t-transparent animate-spin" aria-hidden="true"></div>
+        <p className="font-sans font-medium text-sm text-app-text-muted">Chargement de l'environnement Insertech…</p>
       </div>
     );
   }
@@ -1805,30 +1821,31 @@ export default function App() {
     const renderReturnToEvents = (label: string) =>
       availableEvents.length > 0 ? (
         <div className="space-y-2 text-left pt-1">
-          <p className="text-micro font-bold uppercase tracking-wider text-app-text-muted text-center">
+          <p className="text-micro font-semibold text-app-text-muted text-center">
             {label}
           </p>
           <div className="space-y-2">
             {availableEvents.map((evt) => (
-              <button
+              <Button
                 key={evt.id}
-                type="button"
+                variant="primary"
+                size="lg"
                 onClick={() => {
                   setShowRoleWizardStep(null);
                   handleSelectPastEvent(evt);
                 }}
-                className="w-full min-h-14 px-4 py-3 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wide text-sm flex items-center justify-between gap-3 shadow-sm hover:opacity-95 transition cursor-pointer text-left"
+                className="w-full !justify-between text-left"
               >
                 <div className="min-w-0">
-                  <div className="truncate">{evt.name}</div>
+                  <div className="truncate font-bold">{evt.name}</div>
                   {(evt.date || evt.location) && (
-                    <div className="text-micro font-sans font-semibold normal-case opacity-80 truncate">
+                    <div className="text-micro font-normal opacity-85 truncate">
                       {[evt.date, evt.location].filter(Boolean).join(' • ')}
                     </div>
                   )}
                 </div>
                 <ArrowRight size={18} className="shrink-0" aria-hidden="true" />
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -1838,24 +1855,25 @@ export default function App() {
       <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
         <ScrollZone as="main" kind="page" className="flex-1 w-full max-w-xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2">
           <div className="flex items-center justify-between gap-3.5">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 court:w-9 court:h-9 rounded-xl overflow-hidden border-2 border-primary shrink-0 bg-secondary">
-                <img src={logoImage} alt="" className="w-full h-full object-cover" />
-              </div>
-              <h1 className="text-app-text font-bold text-xl tracking-tight uppercase font-display leading-none">
-                Insertech <span className="text-primary font-black">Événements</span>
+            <div className="flex items-center gap-3">
+              <BrandLogo size="md" alt="" />
+              <h1 className="text-app-text font-bold text-xl tracking-tight font-display leading-none">
+                Insertech <span className="text-app-primary-ink font-bold">Événements</span>
               </h1>
             </div>
-            <VolunteerSurveyButton />
+            <div className="flex items-center gap-2">
+              <ThemeToggle isLightTheme={isLightTheme} onToggle={() => setIsLightTheme(!isLightTheme)} />
+              <VolunteerSurveyButton />
+            </div>
           </div>
-          <section aria-labelledby="join-title" className="bg-app-card border border-app-card-border rounded-3xl p-4 sm:p-8 court:p-3 space-y-3 court:space-y-2 text-center shadow-lg">
-            <h2 id="join-title" className="font-display font-black uppercase tracking-wider text-lg court:text-base">Rejoindre un événement</h2>
-            <p className="text-sm text-app-text-muted court:hidden">
+          <Card as="section" aria-labelledby="join-title" padding="lg" className="space-y-3 court:space-y-2 text-center">
+            <h2 id="join-title" className="font-display font-bold text-lg sm:text-xl court:text-base">Rejoindre un événement</h2>
+            <p className="text-xs sm:text-sm text-app-text-muted court:hidden">
               Cette tablette se connecte à une activité créée sur le PC hôte. Les activités se créent et se règlent sur le PC.
             </p>
             {sessionCode ? (
               <>
-                <p role="status" className="text-sm font-bold text-primary">
+                <p role="status" className="text-sm font-semibold text-app-primary-ink">
                   {availableEvents.length > 0
                     ? `Connectée à la session ${sessionCode}. Choisissez une activité active pour y revenir :`
                     : `Connectée à la session ${sessionCode}. En attente de l'activité du PC hôte…`}
@@ -1863,18 +1881,15 @@ export default function App() {
                 {renderReturnToEvents(
                   availableEvents.length > 1 ? 'Sessions actives sur le PC hôte' : 'Session active sur le PC hôte'
                 )}
-                <button
-                  type="button"
+                <Button
+                  variant={availableEvents.length > 0 ? 'secondary' : 'primary'}
+                  size="lg"
                   onClick={() => setShowNetModal(true)}
-                  className={
-                    availableEvents.length > 0
-                      ? 'w-full min-h-11 flex items-center justify-center gap-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-bold font-display uppercase tracking-wider text-xs hover:border-primary/60 transition cursor-pointer'
-                      : 'w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-primary text-secondary font-black font-display uppercase tracking-wider text-sm cursor-pointer'
-                  }
+                  className="w-full"
                 >
                   <Wifi size={16} aria-hidden="true" />
                   <span>Voir la connexion</span>
-                </button>
+                </Button>
               </>
             ) : (
               <>
@@ -1884,7 +1899,7 @@ export default function App() {
                 <RejoindreEvenement codePropose={proposedJoinCode} onJoined={(code) => setSessionCode(code)} />
               </>
             )}
-          </section>
+          </Card>
           <p className="text-center text-micro text-app-text-muted court:hidden">v{currentVersion}</p>
         </ScrollZone>
         {renderNetModal()}
@@ -1893,218 +1908,248 @@ export default function App() {
     );
   }
 
-  // Rendu de la page d'accueil (Sélecteur de matrice et historique)
+  // Rendu de la page d'accueil (Tableau de bord d'ouverture : activités récentes en haut, puis création)
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
       <ScrollZone kind="page" className="flex-1 flex flex-col justify-between">
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 lg:p-8 space-y-12">
-        {/* En-tête de bienvenue */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-app-card-border">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl overflow-hidden border-2 border-primary shadow-lg shadow-primary/20 shrink-0 bg-[#180A2b] transition-transform duration-300 hover:rotate-6 hover:scale-105">
-              <img
-                src={logoImage}
-                alt="Insertech Événements"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div>
-              <h1 className="text-app-text font-bold text-lg tracking-tight uppercase font-display flex items-center gap-1.5 leading-none">
-                Insertech <span className="text-primary font-black">Événements</span>
+      <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 lg:p-8 space-y-8">
+        {/* En-tête épuré (Réseau, Thème, menu Plus) */}
+        <header className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-app-card-border">
+          <div className="flex items-center gap-3 min-w-0">
+            <BrandLogo size="md" alt="Insertech Événements" />
+            <div className="min-w-0">
+              <h1 className="text-app-text font-bold text-xl tracking-tight font-display leading-none">
+                Insertech <span className="text-app-primary-ink">Événements</span>
               </h1>
-              <p className="text-[10px] text-app-text-muted font-semibold mt-1">Plateforme autonome de suivi en direct</p>
+              <p className="text-xs text-app-text-muted mt-1">Tableau de bord autonome hors-ligne</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Pastille de nouvelle version disponible (jamais pendant une session hôte) */}
             {availableRelease && !isUpdateDismissed && networkManager.role !== 'host' && (
-              <button
-                type="button"
+              <Button
+                variant="subtle"
+                size="sm"
                 onClick={() => setShowUpdateModal(true)}
                 title={`Version ${availableRelease.version} disponible — Voir les notes de mise à jour`}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/50 text-primary text-xs font-bold font-display uppercase tracking-wider hover:bg-primary/25 transition cursor-pointer shadow-sm"
+                className="!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
               >
-                <Sparkles size={13} aria-hidden="true" />
+                <Sparkles size={14} aria-hidden="true" />
                 <span>Nouvelle version ({availableRelease.version})</span>
-              </button>
+              </Button>
             )}
 
             {/* Avertissement de version différente entre tablette connectée et PC principal */}
             {mismatchedClientVersions.map((clientVer) => (
-              <span
+              <Badge
                 key={clientVer}
+                tone="warning"
                 role="status"
                 title="Une tablette connectée n'utilise pas la même version que le PC principal. La synchronisation continue normalement."
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border bg-warning/15 border-warning/50 text-warning text-xs font-bold font-display"
               >
                 <AlertTriangle size={13} aria-hidden="true" />
                 <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
-              </span>
+              </Badge>
             ))}
 
-            {/* Fiche bénévole remplie hors activité : elle va au registre des bénévoles */}
-            <VolunteerSurveyButton />
-
-            {/* Tous les contacts de toutes les activités dans un seul onglet xlsx */}
             <Button
+              variant={sessionCode ? 'subtle' : 'secondary'}
               size="sm"
-              onClick={async () => {
-                try {
-                  const count = await downloadAllContactsXlsx();
-                  // Sur Android, saveFile affiche déjà « Enregistré dans Documents/Insertech » (ou l'erreur)
-                  if (count >= 0 && !isAndroidApp()) showToast(`${count} contact${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (xlsx).`, 'success');
-                } catch (err) {
-                  console.error(err);
-                  showToast("Erreur lors de l'export des contacts.", 'error');
-                }
-              }}
-              title="Exporter tous les contacts de toutes les activités dans un seul fichier Excel"
+              onClick={() => setShowNetModal(true)}
+              className={sessionCode ? '!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink' : ''}
             >
-              <Download size={14} className="text-primary" aria-hidden="true" />
-              <span>Exporter tous les contacts (xlsx)</span>
+              <Wifi size={15} className={sessionCode ? 'text-app-primary-ink' : 'text-app-text-muted'} aria-hidden="true" />
+              <span>{sessionCode ? `Session active : ${sessionCode}` : 'Rejoindre une session réseau'}</span>
             </Button>
 
-            {/* Bouton Thème */}
             <ThemeToggle isLightTheme={isLightTheme} onToggle={() => setIsLightTheme(!isLightTheme)} />
 
-            {/* Bouton Installation PWA / Mobile */}
-            <button
-              onClick={() => setShowMobileInstallModal(true)}
-              title="Installer ou télécharger l'application sur smartphone ou tablette (Android / iOS / PWA)"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-secondary border border-primary/50 text-xs font-bold font-display uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition cursor-pointer shadow-sm"
-            >
-              <Smartphone size={14} />
-              <span>App Mobile (PWA & APK)</span>
-            </button>
+            <MoreMenu label="Plus">
+              {(close) => (
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      close();
+                      setShowHomeVolunteerModal(true);
+                    }}
+                    className="w-full !justify-start"
+                  >
+                    <HandHeart size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span>Devenir bénévole</span>
+                  </Button>
 
-            {/* Bouton Réseau */}
-            <button
-              onClick={() => setShowNetModal(true)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
-                sessionCode
-                  ? 'bg-primary/20 text-primary border-primary/50'
-                  : 'bg-app-card border-app-card-border text-app-text hover:border-primary/50'
-              }`}
-            >
-              <Wifi size={14} className={sessionCode ? 'animate-pulse' : ''} />
-              <span>{sessionCode ? `Session active : ${sessionCode}` : 'Rejoindre une session réseau'}</span>
-            </button>
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      close();
+                      try {
+                        const count = await downloadAllContactsXlsx();
+                        if (count >= 0 && !isAndroidApp()) {
+                          showToast(`${count} contact${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (xlsx).`, 'success');
+                        }
+                      } catch (err) {
+                        console.error(err);
+                        showToast("Erreur lors de l'export des contacts.", 'error');
+                      }
+                    }}
+                    title="Exporter tous les contacts de toutes les activités dans un seul fichier Excel"
+                    className="w-full !justify-start"
+                  >
+                    <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span>Exporter tous les contacts (xlsx)</span>
+                  </Button>
 
-            {/* Importation JSON */}
-            <div className="relative">
-              <label 
-                htmlFor="jsonImport"
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-app-card border border-app-card-border text-app-text hover:border-primary/50 text-xs font-bold cursor-pointer transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 shadow-sm"
-              >
-                <Upload size={14} className="text-primary" />
-                <span>Restaurer une sauvegarde JSON</span>
-                <input
-                  id="jsonImport"
-                  type="file"
-                  accept={fileAccept(".json")}
-                  onChange={handleImportData}
-                  className="sr-only"
-                />
-              </label>
-            </div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      close();
+                      setShowMobileInstallModal(true);
+                    }}
+                    title="Installer ou télécharger l'application sur tablette Android ou PWA"
+                    className="w-full !justify-start"
+                  >
+                    <Smartphone size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span>App Mobile (PWA & APK)</span>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      close();
+                      jsonImportRef.current?.click();
+                    }}
+                    className="w-full !justify-start"
+                  >
+                    <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span>Restaurer une sauvegarde JSON</span>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      close();
+                      handleManualUpdateCheck();
+                    }}
+                    disabled={isCheckingUpdate}
+                    className="w-full !justify-start"
+                  >
+                    <RefreshCw size={14} className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'} aria-hidden="true" />
+                    <span>Rechercher une mise à jour</span>
+                  </Button>
+                </>
+              )}
+            </MoreMenu>
+
+            <input
+              ref={jsonImportRef}
+              id="jsonImport"
+              type="file"
+              accept={fileAccept('.json')}
+              onChange={handleImportData}
+              className="sr-only"
+              aria-label="Restaurer une sauvegarde JSON"
+            />
           </div>
-        </div>
+        </header>
 
-        {/* Sélecteur de matrice */}
-        <MatrixSelector onCreateEvent={handleCreateEvent} onImportEvent={handleUniversalImport} />
-
-        {/* Historique des événements passés */}
+        {/* Historique des activités récentes remonté en haut dès qu'il existe des activités */}
         {pastEvents.length > 0 && (
-          <div className="space-y-4 pt-6 border-t border-app-card-border">
-            <h3 className="text-lg font-bold font-display text-app-text uppercase tracking-wider flex items-center gap-2">
-              <History size={18} className="text-primary" />
-              <span>Historique des Activités ({pastEvents.length})</span>
-            </h3>
+          <section aria-labelledby="recent-events-title" className="space-y-4">
+            <SectionHeader
+              title={<span id="recent-events-title">Activités récentes</span>}
+              icon={History}
+              count={pastEvents.length}
+              subtitle="Reprenez une activité existante en un clic ou créez-en une nouvelle ci-dessous."
+            />
 
-            <div className="matrix-grid grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {pastEvents.map((evt) => (
-                <div 
+                <Card
                   key={evt.id}
-                  className="bg-app-card border border-app-card-border p-4 rounded-2xl flex flex-col justify-between gap-4 hover:border-primary/40 transition shadow-sm"
+                  padding="md"
+                  className="flex flex-col justify-between gap-3 glass-card-hover"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-start justify-between">
-                      <h4 className="font-bold text-app-text font-display text-sm uppercase truncate max-w-[80%]">{evt.name}</h4>
-                      <span className="text-[8px] bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 rounded uppercase font-bold shrink-0">
-                        {evt.type.replace('_', ' ')}
-                      </span>
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-bold text-app-text font-display text-base leading-snug truncate">{evt.name}</h3>
+                      <Badge tone="primary">{getEventTypeLabel(evt.type)}</Badge>
                     </div>
-                    
-                    <div className="flex items-center gap-3 text-[10px] text-app-text-muted font-sans mt-2">
-                      <span className="flex items-center gap-1">
-                        <Calendar size={10} className="text-primary" />
-                        {new Date(evt.date + 'T00:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })}
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-app-text-muted font-sans">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar size={12} className="text-app-primary-ink" aria-hidden="true" />
+                        {new Date(evt.date + 'T00:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </span>
-                      <span className="flex items-center gap-1 truncate max-w-[120px]" title={evt.location}>
-                        <MapPin size={10} className="text-primary" />
-                        {evt.location}
-                      </span>
+                      {evt.location && (
+                        <span className="inline-flex items-center gap-1.5 truncate max-w-[180px]" title={evt.location}>
+                          <MapPin size={12} className="text-app-primary-ink" aria-hidden="true" />
+                          {evt.location}
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between border-t border-app-card-border pt-3">
-                    <button
+                    <Button
+                      variant="subtle"
+                      size="sm"
                       onClick={() => handleSelectPastEvent(evt)}
-                      className="flex items-center gap-1 text-primary hover:text-white text-xs font-bold font-display uppercase tracking-wider cursor-pointer"
+                      className="text-app-primary-ink"
                     >
                       <span>Ouvrir la console</span>
-                      <ArrowRight size={12} />
-                    </button>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Button>
 
                     {showDeleteConfirmId === evt.id ? (
-                      <div className="flex items-center gap-1.5 animate-fade-in">
-                        <button
-                          onClick={() => handleDeleteEvent(evt.id)}
-                          className="px-2 py-1 rounded bg-red-600 text-white text-[9px] font-bold uppercase cursor-pointer"
-                        >
-                          Confirmer
-                        </button>
-                        <button
-                          onClick={() => setShowDeleteConfirmId(null)}
-                          className="px-2 py-1 rounded bg-app-input text-app-text-muted text-[9px] font-bold uppercase cursor-pointer border border-app-card-border"
-                        >
-                          Non
-                        </button>
+                      <div className="flex items-center gap-1.5 enter-fade">
+                        <Button variant="danger" size="sm" onClick={() => handleDeleteEvent(evt.id)}>
+                          Supprimer
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setShowDeleteConfirmId(null)}>
+                          Annuler
+                        </Button>
                       </div>
                     ) : (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
                         onClick={() => setShowDeleteConfirmId(evt.id)}
-                        className="p-1 rounded-lg text-app-text-muted hover:text-red-400 hover:bg-red-500/10 cursor-pointer transition"
                         title="Supprimer définitivement l'événement"
                         aria-label={`Supprimer définitivement l'événement ${evt.name}`}
+                        className="hover:text-danger hover:bg-danger-soft"
                       >
-                        <Trash2 size={13} />
-                      </button>
+                        <Trash2 size={14} aria-hidden="true" />
+                      </Button>
                     )}
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
-          </div>
+          </section>
         )}
+
+        {/* Sélecteur de matrice */}
+        <MatrixSelector onCreateEvent={handleCreateEvent} onImportEvent={handleUniversalImport} />
       </main>
 
-      <footer className="py-6 px-4 border-t border-app-card-border bg-app-bg-footer text-center text-[10px] text-app-text-muted font-sans flex flex-wrap items-center justify-center gap-2 mt-12 transition-colors duration-300">
-        <Sparkles size={11} className="text-primary animate-pulse" />
-        <span>Insertech Éco-Concours & Réparothons • Outil hors-ligne autonome v{currentVersion}</span>
+      <footer className="py-4 px-4 border-t border-app-card-border bg-app-bg-footer text-center text-xs text-app-text-muted font-sans flex flex-wrap items-center justify-center gap-2.5 mt-8 transition-colors duration-150">
+        <span>Insertech Événements • Outil autonome hors-ligne v{currentVersion}</span>
         <span aria-hidden="true">•</span>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={handleManualUpdateCheck}
           disabled={isCheckingUpdate}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-app-text hover:border-primary/50 text-[10px] font-bold transition cursor-pointer disabled:opacity-50"
         >
-          <RefreshCw size={10} className={isCheckingUpdate ? 'animate-spin text-primary' : 'text-primary'} aria-hidden="true" />
+          <RefreshCw size={12} className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'} aria-hidden="true" />
           <span>Rechercher une mise à jour</span>
-        </button>
+        </Button>
       </footer>
       </ScrollZone>
+
+      <VolunteerSurveyModal isOpen={showHomeVolunteerModal} onClose={() => setShowHomeVolunteerModal(false)} />
 
       {renderNetModal()}
       {renderImportValidationModal()}

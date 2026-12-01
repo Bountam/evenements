@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Square, RotateCcw, Zap } from 'lucide-react';
+import { Play, Square, RotateCcw, Zap, Trophy } from 'lucide-react';
 import { StopwatchState } from '../../types';
 
 interface StopwatchProps {
@@ -40,7 +40,7 @@ function LcdSegment({ digits, label, digitColorClass, sizeClass = 'text-4xl sm:t
   return (
     <div className="stopwatch-segment-box px-2.5 py-1 rounded-xl bg-app-input border border-app-input-border">
       <span className={`${sizeClass} font-mono font-black tabular-nums ${digitColorClass}`}>{digits}</span>
-      <span className="block text-[8px] uppercase tracking-widest text-app-text-muted font-sans -mt-1 font-bold">
+      <span className="block text-micro uppercase tracking-wider text-app-text-muted font-sans -mt-0.5 font-semibold">
         {label}
       </span>
     </div>
@@ -60,16 +60,14 @@ export default function Stopwatch({
 
   useEffect(() => {
     if (state.isRunning && state.startTime !== null) {
-      // Mettre à jour en temps réel
       const tick = () => {
         const elapsed = Date.now() - state.startTime! + state.elapsedBeforeStart;
         setTime(elapsed);
       };
-      
-      tick(); // Premier appel immédiat
+
+      tick();
       intervalRef.current = window.setInterval(tick, 10);
     } else {
-      // Arrêté
       if (intervalRef.current !== null) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -86,7 +84,7 @@ export default function Stopwatch({
 
   const { mStr, sStr, msStr } = splitTimeParts(time);
   const digitColorClass = state.isRunning
-    ? 'text-primary stopwatch-digits-running'
+    ? 'text-app-primary-ink stopwatch-digits-running'
     : 'text-app-text stopwatch-digits-idle';
 
   // Calcul de la jauge de rythme par rapport au record (1re place)
@@ -96,36 +94,40 @@ export default function Stopwatch({
   const pacePercent = Math.min(100, Math.max(0, paceRatio * 100));
 
   let paceBarColor = 'bg-primary';
-  let paceStatusText = 'En avance sur le record 🏆';
+  let paceStatusText = 'En avance sur le record';
+  let paceTone: 'lead' | 'crit' | 'over' = 'lead';
   if (paceRatio >= 1) {
-    paceBarColor = 'bg-rose-500';
+    paceBarColor = 'bg-danger';
     paceStatusText = `Record dépassé (+${((time - bestTimeMs!) / 1000).toFixed(2)}s)`;
+    paceTone = 'over';
   } else if (paceRatio >= 0.75) {
-    paceBarColor = 'bg-amber-400 animate-pulse';
-    paceStatusText = 'Zone critique du record ⚡';
+    paceBarColor = 'bg-warning';
+    paceStatusText = 'Zone critique du record';
+    paceTone = 'crit';
   }
 
   return (
-    <div className="flex flex-col items-center justify-center p-5 bg-app-card border border-app-card-border rounded-3xl shadow-lg">
-      <div className="text-[10px] uppercase font-black tracking-widest text-app-text-muted mb-2 font-sans flex items-center gap-1.5">
+    <div className="flex flex-col items-center justify-center p-5 surface-card rounded-2xl">
+      <div className="text-micro font-semibold text-app-text-muted mb-2 font-sans flex items-center gap-1.5">
         <span
           className={`w-2 h-2 rounded-full ${
-            state.isRunning ? 'bg-primary animate-ping' : time > 0 ? 'bg-amber-400' : 'bg-slate-600'
+            state.isRunning ? 'bg-primary animate-ping' : time > 0 ? 'bg-warning' : 'bg-app-card-border'
           }`}
+          aria-hidden="true"
         />
-        <span>Télémétrie Chrono</span>
+        <span>Télémétrie chrono</span>
       </div>
 
       {/* Région accessible non intrusive pour lecteurs d'écran */}
       <div className="sr-only" aria-live="polite">
         {!state.isRunning && time > 0 ? `Chronomètre arrêté à ${formatTime(time)}` : ''}
       </div>
-      
+
       {/* Affichage digital télémétrique segmenté */}
       <div
         aria-hidden="true"
-        className={`stopwatch-lcd font-mono font-bold tracking-wider tabular-nums bg-app-input px-4 py-3.5 rounded-2xl border transition-all duration-300 mb-4 w-full text-center shadow-inner flex items-baseline justify-center gap-1 sm:gap-1.5 ${
-          state.isRunning ? 'border-primary/60 shadow-primary/10' : 'border-app-card-border'
+        className={`stopwatch-lcd font-mono font-bold tracking-wider tabular-nums px-4 py-3.5 rounded-2xl border transition-colors duration-200 mb-4 w-full text-center flex items-baseline justify-center gap-1 sm:gap-1.5 ${
+          state.isRunning ? 'border-app-primary-soft-border' : 'border-app-card-border'
         }`}
       >
         <LcdSegment digits={mStr} label="MIN" digitColorClass={digitColorClass} />
@@ -148,13 +150,17 @@ export default function Stopwatch({
       {/* Jauge de rythme en direct face au record (1re place) accélérée par GPU */}
       {showPaceGauge && (
         <div className="w-full mb-4 space-y-1">
-          <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-micro font-semibold">
             <span className="flex items-center gap-1 text-app-text-muted">
-              <Zap size={10} className="text-primary" />
+              {paceTone === 'lead' ? (
+                <Trophy size={11} className="text-app-primary-ink" aria-hidden="true" />
+              ) : (
+                <Zap size={11} className={paceTone === 'over' ? 'text-danger' : 'text-warning'} aria-hidden="true" />
+              )}
               <span>{paceStatusText}</span>
             </span>
-            <span className="font-mono text-app-text-muted font-bold">
-               Cible : {formatTime(bestTimeMs!)}
+            <span className="tabular-nums text-app-text-muted font-bold">
+              Cible : {formatTime(bestTimeMs!)}
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-app-input border border-app-input-border overflow-hidden p-0.5">
@@ -168,40 +174,41 @@ export default function Stopwatch({
 
       {/* Boutons de contrôle (masqués si affichage public uniquement) */}
       {!readOnly && (
-        <div className="flex items-center gap-3 w-full justify-center">
-          {state.isRunning ? (
+        <div className="flex items-center gap-2.5 w-full">
+          {!state.isRunning ? (
             <button
-              onClick={onStop}
-              aria-label="Arrêter le chronomètre"
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold font-display uppercase tracking-wider text-xs hover:bg-red-500 transition cursor-pointer shadow-md shadow-red-600/20"
+              type="button"
+              onClick={onStart}
+              aria-label={time > 0 ? 'Reprendre le chronomètre' : 'Démarrer le chronomètre'}
+              className="flex-grow min-h-11 flex items-center justify-center gap-2 py-2.5 px-5 rounded-xl bg-primary text-secondary font-display font-bold text-sm hover:brightness-95 transition-colors duration-150 cursor-pointer shadow-xs"
             >
-              <Square size={14} fill="white" />
-              <span>Arrêter</span>
+              <Play size={17} fill="currentColor" aria-hidden="true" />
+              <span>{time > 0 ? 'Reprendre' : 'Démarrer'}</span>
             </button>
           ) : (
             <button
-              onClick={onStart}
-              aria-label={time > 0 ? "Reprendre le chronomètre" : "Démarrer le chronomètre"}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-secondary font-bold font-display uppercase tracking-wider text-xs hover:scale-105 transition cursor-pointer shadow-md shadow-primary/15"
+              type="button"
+              onClick={onStop}
+              aria-label="Arrêter le chronomètre"
+              className="flex-grow min-h-11 flex items-center justify-center gap-2 py-2.5 px-5 rounded-xl bg-danger text-white font-display font-bold text-sm hover:brightness-95 transition-colors duration-150 cursor-pointer shadow-xs"
             >
-              <Play size={14} fill="currentColor" />
-              <span>{time > 0 ? 'Reprendre' : 'Démarrer'}</span>
+              <Square size={17} fill="currentColor" aria-hidden="true" />
+              <span>Arrêter</span>
             </button>
           )}
 
           <button
+            type="button"
             onClick={onReset}
             disabled={state.isRunning || time === 0}
-            aria-label="Réinitialiser le chronomètre"
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-app-input text-app-text-muted font-bold font-display uppercase tracking-wider text-xs border border-app-card-border hover:text-app-text hover:border-primary disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+            title="Remettre à zéro"
+            aria-label="Remettre à zéro"
+            className="min-h-11 min-w-11 p-3 rounded-xl bg-app-surface-subtle text-app-text-muted hover:text-app-text hover:border-app-primary-soft-border disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer border border-app-card-border"
           >
-            <RotateCcw size={14} />
-            <span>Réinit.</span>
+            <RotateCcw size={18} aria-hidden="true" />
           </button>
         </div>
       )}
     </div>
   );
 }
-
-

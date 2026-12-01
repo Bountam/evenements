@@ -91,13 +91,13 @@ function ModalDialog({
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ type: 'spring', damping: 25, stiffness: 350 }}
         // Cellulaire (portrait < 640 px, paysage < 480 px de haut) : feuille plein écran, boutons fixés en bas
-        className={`w-full ${maxWidth} bg-app-card border border-app-card-border p-6 rounded-3xl shadow-2xl flex flex-col max-h-[90dvh] text-app-text overflow-hidden max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+var(--app-safe-top))] court:max-w-none court:h-full court:max-h-none court:rounded-none court:p-3 court:pt-[calc(0.75rem+var(--app-safe-top))]`}
+        className={`w-full ${maxWidth} bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-2xl flex flex-col max-h-[90dvh] text-app-text overflow-hidden max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+var(--app-safe-top))] court:max-w-none court:h-full court:max-h-none court:rounded-none court:p-3 court:pt-[calc(0.75rem+var(--app-safe-top))]`}
       >
         {/* En-tête */}
         <div className="flex items-center justify-between pb-3.5 border-b border-app-card-border shrink-0">
           <div className="flex items-center gap-2.5 min-w-0 pr-2">
-            {Icon && <Icon size={20} className="text-primary shrink-0" />}
-            <h2 id={id} className="text-base sm:text-lg font-bold font-display uppercase tracking-wider truncate text-app-text">
+            {Icon && <Icon size={20} className="text-app-primary-ink shrink-0" />}
+            <h2 id={id} className="text-base sm:text-lg font-bold font-display truncate text-app-text">
               {title}
             </h2>
           </div>
@@ -105,7 +105,7 @@ function ModalDialog({
             type="button"
             onClick={onClose}
             aria-label="Fermer la boîte de dialogue"
-            className="p-2 rounded-xl bg-app-input border border-app-card-border text-app-text-muted hover:text-app-text transition cursor-pointer shrink-0"
+            className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text-muted hover:text-app-text transition-colors duration-150 cursor-pointer shrink-0"
           >
             <X size={18} aria-hidden="true" />
           </button>

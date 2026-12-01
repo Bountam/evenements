@@ -12,9 +12,9 @@ interface AdminMapAndGodModeProps {
 }
 
 const DELAY_BADGE_CLASSES = {
-  ok: 'bg-primary/15 text-primary border-primary/30',
-  warn: 'bg-warning/15 text-warning border-warning/40',
-  late: 'bg-danger/15 text-danger border-danger/40 animate-pulse'
+  ok: 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border',
+  warn: 'bg-warning-soft text-warning border-warning-border',
+  late: 'bg-danger-soft text-danger border-danger-border font-bold'
 } as const;
 
 export default function AdminMapAndGodMode({
@@ -92,7 +92,7 @@ export default function AdminMapAndGodMode({
       <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
           <h3 className="text-base font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-            <MapPin size={18} className="text-primary" aria-hidden="true" />
+            <MapPin size={18} className="text-app-primary-ink" aria-hidden="true" />
             <span>Vue « Map » des Tables & God Mode</span>
           </h3>
           <form onSubmit={sendFlash} className="flex flex-wrap items-center gap-2">
@@ -132,7 +132,7 @@ export default function AdminMapAndGodMode({
                         {tech.tableNumber ? `Table ${tech.tableNumber} • ` : ''}
                         {tech.name}
                       </span>
-                      <span className="text-micro font-mono font-bold text-primary">
+                      <span className="text-micro font-mono font-bold text-app-primary-ink">
                         {activeForTech.length} appareil{activeForTech.length > 1 ? 's' : ''}
                       </span>
                     </div>
@@ -161,7 +161,7 @@ export default function AdminMapAndGodMode({
                                 <button
                                   type="button"
                                   onClick={() => setMovingTicketId(movingTicketId === t.id ? null : t.id)}
-                                  className="text-micro text-primary font-bold uppercase cursor-pointer inline-flex items-center gap-1"
+                                  className="text-micro text-app-primary-ink font-bold uppercase cursor-pointer inline-flex items-center gap-1"
                                 >
                                   <ArrowLeftRight size={11} aria-hidden="true" />
                                   <span>Déplacer</span>
@@ -176,7 +176,7 @@ export default function AdminMapAndGodMode({
                                         key={other.id}
                                         type="button"
                                         onClick={() => assignTicketToTech(t.id, other)}
-                                        className="text-micro px-2 py-1 rounded bg-primary/15 text-primary font-bold cursor-pointer"
+                                        className="text-micro px-2 py-1 rounded bg-app-primary-soft text-app-primary-ink font-bold cursor-pointer"
                                       >
                                         → {other.tableNumber ? `T${other.tableNumber} ` : ''}
                                         {other.name}
@@ -203,7 +203,7 @@ export default function AdminMapAndGodMode({
                       </option>
                       {waitingTickets.map((wt) => (
                         <option key={wt.id} value={wt.id}>
-                          {wt.extraData?.priority ? '⚡ ' : ''}
+                          {wt.extraData?.priority ? 'Prioritaire — ' : ''}
                           {wt.objectName} ({wt.visitorName})
                         </option>
                       ))}

@@ -65,7 +65,7 @@ export default function MoreMenu({ label = 'Plus', iconOnly = false, alert = fal
       {isOpen && (
         <div
           id={panelId}
-          className="absolute right-0 top-full mt-2 z-50 w-64 max-w-[calc(100vw-2rem)] p-2 rounded-2xl bg-app-bg border border-app-card-border shadow-xl flex flex-col gap-1.5"
+          className="absolute right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] p-2 rounded-2xl bg-app-card border border-app-card-border shadow-xl flex flex-col gap-1"
         >
           {children(close)}
         </div>

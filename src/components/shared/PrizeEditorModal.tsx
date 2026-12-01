@@ -60,7 +60,7 @@ function PrizeFields({
 
   return (
     <fieldset className="space-y-2 p-3 rounded-2xl border border-app-card-border bg-app-input/40">
-      <legend className="px-1.5 text-micro font-black uppercase tracking-wider text-primary font-display">{label}</legend>
+      <legend className="px-1.5 text-micro font-black uppercase tracking-wider text-app-primary-ink font-display">{label}</legend>
 
       <div className="flex items-start gap-3">
         <div className="w-20 h-20 rounded-xl bg-white p-1.5 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
@@ -195,7 +195,7 @@ export default function PrizeEditorModal({ isOpen, prizes, onClose, onSave }: Pr
                 setDraft(draftBeforeReset);
                 setDraftBeforeReset(null);
               }}
-              className="mr-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-primary bg-primary/10 border border-primary/40 cursor-pointer transition"
+              className="mr-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-app-primary-ink bg-app-primary-soft border border-primary/40 cursor-pointer transition"
             >
               <Undo2 size={12} aria-hidden="true" />
               <span>Annuler la réinitialisation</span>

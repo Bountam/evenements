@@ -328,7 +328,7 @@ export default function IfixitGuidesPanel({
       <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-micro uppercase font-black text-primary block">
+            <span className="text-micro uppercase font-black text-app-primary-ink block">
               Guides ciblés selon l&apos;inscription • Hors-ligne + iFixit
             </span>
             <h4 className="text-base font-display font-bold uppercase text-app-text">
@@ -337,7 +337,7 @@ export default function IfixitGuidesPanel({
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {loadingSearch && hasAnyGuides && (
-              <span className="text-micro px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-bold uppercase inline-flex items-center gap-1">
+              <span className="text-micro px-2.5 py-1 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-bold uppercase inline-flex items-center gap-1">
                 <RefreshCw size={11} className="animate-spin" aria-hidden="true" />
                 <span>Recherche…</span>
               </span>
@@ -369,7 +369,7 @@ export default function IfixitGuidesPanel({
               <button
                 type="button"
                 onClick={onOpenLibrary}
-                className="min-h-9 px-2.5 py-1 rounded-full border bg-primary/15 border-primary/40 text-primary text-micro font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1"
+                className="min-h-9 px-2.5 py-1 rounded-full border bg-app-primary-soft border-primary/40 text-app-primary-ink text-micro font-display font-bold uppercase cursor-pointer inline-flex items-center gap-1"
               >
                 <Library size={12} aria-hidden="true" />
                 <span>Bibliothèque</span>
@@ -521,7 +521,7 @@ export default function IfixitGuidesPanel({
                         setQuery(nextQuery);
                         void runSearch(nextQuery, nextQuery, false, true);
                       }}
-                      className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-mono text-app-text-muted hover:text-primary hover:border-primary/50 cursor-pointer"
+                      className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-mono text-app-text-muted hover:text-app-primary-ink hover:border-primary/50 cursor-pointer"
                     >
                       + {tag}
                     </button>
@@ -623,7 +623,7 @@ export default function IfixitGuidesPanel({
       {/* Guides hors-ligne pertinents (distribués avec le participant + fiches maison ciblées) */}
       {filteredOffline.length > 0 && (
         <div className="space-y-2.5">
-          <p className="text-micro font-display font-black uppercase tracking-wider text-primary px-1">
+          <p className="text-micro font-display font-black uppercase tracking-wider text-app-primary-ink px-1">
             Guides disponibles hors-ligne pour ce ticket ({filteredOffline.length})
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -640,13 +640,13 @@ export default function IfixitGuidesPanel({
                     {thumb ? (
                       <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
                     ) : (
-                      <BookOpen size={18} className="text-primary opacity-80" aria-hidden="true" />
+                      <BookOpen size={18} className="text-app-primary-ink opacity-80" aria-hidden="true" />
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black uppercase">
+                      <span className="text-micro px-2 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
                         {guide.lang.toUpperCase()}
                       </span>
                       <span className="text-micro px-2 py-0.5 rounded-full bg-success/15 border border-success/40 text-success font-bold uppercase">
@@ -721,7 +721,7 @@ export default function IfixitGuidesPanel({
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black uppercase">
+                      <span className="text-micro px-2 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
                         {guide.lang.toUpperCase()}
                       </span>
                       {(guide.isCachedDetail || fromCache) && (
@@ -737,7 +737,7 @@ export default function IfixitGuidesPanel({
                       {guide.title}
                     </div>
                     {isOpening && (
-                      <span className="text-micro text-primary font-bold uppercase">Chargement…</span>
+                      <span className="text-micro text-app-primary-ink font-bold uppercase">Chargement…</span>
                     )}
                   </div>
 

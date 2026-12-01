@@ -223,11 +223,11 @@ export default function MobileInstallModal({
             </button>
 
             <div className="flex items-center gap-3 pr-8">
-              <div className="w-11 h-11 rounded-2xl bg-primary/20 border border-primary/40 text-primary flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
+              <div className="w-11 h-11 rounded-2xl bg-primary/20 border border-primary/40 text-app-primary-ink flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
                 <QrCode size={22} aria-hidden="true" />
               </div>
               <div>
-                <span className="text-micro font-black uppercase tracking-wider text-primary font-display block">
+                <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink font-display block">
                   Nouvelles tablettes & téléphones
                 </span>
                 <h3 id="mobile-install-title" className="text-lg sm:text-xl font-bold font-display uppercase tracking-tight text-app-text">
@@ -237,7 +237,7 @@ export default function MobileInstallModal({
             </div>
 
             {isStandalone && (
-              <div className="p-3 rounded-2xl bg-primary/15 border border-primary/40 text-xs text-primary flex items-center gap-2">
+              <div className="p-3 rounded-2xl bg-app-primary-soft border border-primary/40 text-xs text-app-primary-ink flex items-center gap-2">
                 <Check size={16} className="shrink-0" aria-hidden="true" />
                 <span>Cette application est déjà installée sur cet appareil.</span>
               </div>
@@ -437,7 +437,7 @@ export default function MobileInstallModal({
                           href={GITHUB_DIRECT_APK_URL}
                           target="_blank"
                           rel="noreferrer"
-                          className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-bold text-primary hover:border-primary/60 inline-flex items-center gap-1"
+                          className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-bold text-app-primary-ink hover:border-primary/60 inline-flex items-center gap-1"
                         >
                           <ExternalLink size={12} />
                           <span>Ouvrir</span>
@@ -453,25 +453,25 @@ export default function MobileInstallModal({
               <div className="space-y-3.5">
                 <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2.5 text-xs">
                   <div className="font-bold text-app-text flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-micro font-black">
+                    <span className="w-5 h-5 rounded-full bg-primary/20 text-app-primary-ink flex items-center justify-center text-micro font-black">
                       1
                     </span>
                     <span>Ouvrez la version Web dans <strong>Safari</strong> sur votre iPhone/iPad</span>
                   </div>
                   <div className="font-bold text-app-text flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-micro font-black">
+                    <span className="w-5 h-5 rounded-full bg-primary/20 text-app-primary-ink flex items-center justify-center text-micro font-black">
                       2
                     </span>
                     <span className="flex items-center gap-1.5">
-                      Appuyez sur <strong>Partager</strong> <Share size={14} className="text-primary inline" /> en bas
+                      Appuyez sur <strong>Partager</strong> <Share size={14} className="text-app-primary-ink inline" /> en bas
                     </span>
                   </div>
                   <div className="font-bold text-app-text flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-micro font-black">
+                    <span className="w-5 h-5 rounded-full bg-primary/20 text-app-primary-ink flex items-center justify-center text-micro font-black">
                       3
                     </span>
                     <span className="flex items-center gap-1.5">
-                      Choisissez <strong>« Sur l'écran d'accueil »</strong> <PlusSquare size={14} className="text-primary inline" />
+                      Choisissez <strong>« Sur l'écran d'accueil »</strong> <PlusSquare size={14} className="text-app-primary-ink inline" />
                     </span>
                   </div>
                 </div>
@@ -487,8 +487,8 @@ export default function MobileInstallModal({
               >
                 {downloadSuccess ? (
                   <>
-                    <Check size={14} className="text-primary" aria-hidden="true" />
-                    <span className="text-primary">Fichier téléchargé !</span>
+                    <Check size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span className="text-app-primary-ink">Fichier téléchargé !</span>
                   </>
                 ) : (
                   <>

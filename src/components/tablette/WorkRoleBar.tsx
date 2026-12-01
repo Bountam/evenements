@@ -54,7 +54,7 @@ export default function WorkRoleBar({ event, activeRole, onSelectRole, isTablet 
     <>
       <div className="bg-app-card border border-app-card-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-micro uppercase font-black tracking-wider text-primary bg-primary/15 border border-primary/30 px-2.5 py-1 rounded-full shrink-0">
+          <span className="text-micro uppercase font-black tracking-wider text-app-primary-ink bg-app-primary-soft border border-primary/30 px-2.5 py-1 rounded-full shrink-0">
             Rôle actif
           </span>
           <span className="text-sm font-display font-bold uppercase text-app-text truncate">
@@ -67,7 +67,7 @@ export default function WorkRoleBar({ event, activeRole, onSelectRole, isTablet 
           onClick={() => setIsOpen(true)}
           className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs hover:border-primary/60 transition-colors cursor-pointer flex items-center gap-2"
         >
-          <ArrowLeftRight size={15} className="text-primary" aria-hidden="true" />
+          <ArrowLeftRight size={15} className="text-app-primary-ink" aria-hidden="true" />
           <span>Changer mon rôle</span>
         </button>
       </div>
@@ -89,7 +89,7 @@ export default function WorkRoleBar({ event, activeRole, onSelectRole, isTablet 
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon size={24} className={isSelected ? 'text-secondary' : 'text-primary'} />
+                  <Icon size={24} className={isSelected ? 'text-secondary' : 'text-app-primary-ink'} />
                   <span className="text-sm font-display font-bold uppercase">{WORK_ROLE_LABELS[role]}</span>
                 </div>
                 <span className="text-xs font-sans opacity-85 leading-snug">{description}</span>

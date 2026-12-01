@@ -36,23 +36,21 @@ async function ensureVolunteerRegistry(): Promise<string> {
   return VOLUNTEER_REGISTRY_ID;
 }
 
-interface VolunteerSurveyButtonProps {
-  eventId?: string | null; // activité ouverte ; sans activité, la fiche va au registre des bénévoles
-  className?: string;
-  iconOnly?: boolean;
+interface VolunteerSurveyModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  eventId?: string | null;
 }
 
-// Bouton permanent « Devenir bénévole » : sondage complet à partir de zéro, enchaînable d'une personne à l'autre
-export default function VolunteerSurveyButton({ eventId, className = '', iconOnly = false }: VolunteerSurveyButtonProps) {
-  const [open, setOpen] = useState(false);
+export function VolunteerSurveyModal({ isOpen, onClose, eventId }: VolunteerSurveyModalProps) {
   const [draft, setDraft] = useState(() => emptyContactDraft('volunteer'));
   const [errors, setErrors] = useState<ContactErrors>({});
   const [saving, setSaving] = useState(false);
   const [resetKey, setResetKey] = useState(0);
 
-  const close = () => {
-    setOpen(false);
+  const handleClose = () => {
     setErrors({});
+    onClose();
   };
 
   const save = async (e: React.FormEvent) => {
@@ -92,6 +90,51 @@ export default function VolunteerSurveyButton({ eventId, className = '', iconOnl
   };
 
   return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Devenir bénévole"
+      icon={HandHeart}
+      maxWidth="max-w-2xl"
+      id="volunteer-survey-title"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={handleClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="volunteer-survey-form" disabled={saving}>
+            Enregistrer
+          </Button>
+        </div>
+      }
+    >
+      <form id="volunteer-survey-form" onSubmit={save} noValidate>
+        <ContactForm
+          idPrefix="vol"
+          mode="volunteer"
+          stepped
+          resetKey={resetKey}
+          value={draft}
+          onChange={(next) => {
+            setDraft(next);
+            setErrors({});
+          }}
+          errors={errors}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+interface VolunteerSurveyButtonProps {
+  eventId?: string | null; // activité ouverte ; sans activité, la fiche va au registre des bénévoles
+  className?: string;
+  iconOnly?: boolean;
+}
+
+// Bouton permanent « Devenir bénévole » : sondage complet à partir de zéro, enchaînable d'une personne à l'autre
+export default function VolunteerSurveyButton({ eventId, className = '', iconOnly = false }: VolunteerSurveyButtonProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
     <>
       <Button
         size={iconOnly ? 'icon-sm' : 'sm'}
@@ -100,40 +143,10 @@ export default function VolunteerSurveyButton({ eventId, className = '', iconOnl
         title="Remplir une fiche bénévole"
         className={`shrink-0 ${className}`}
       >
-        <HandHeart size={15} className="text-primary" aria-hidden="true" />
+        <HandHeart size={15} className="text-app-primary-ink" aria-hidden="true" />
         {!iconOnly && <span>Devenir bénévole</span>}
       </Button>
-      <Modal
-        isOpen={open}
-        onClose={close}
-        title="Devenir bénévole"
-        icon={HandHeart}
-        maxWidth="max-w-2xl"
-        id="volunteer-survey-title"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button onClick={close}>Annuler</Button>
-            <Button variant="primary" type="submit" form="volunteer-survey-form" disabled={saving}>
-              Enregistrer
-            </Button>
-          </div>
-        }
-      >
-        <form id="volunteer-survey-form" onSubmit={save} noValidate>
-          <ContactForm
-            idPrefix="vol"
-            mode="volunteer"
-            stepped
-            resetKey={resetKey}
-            value={draft}
-            onChange={(next) => {
-              setDraft(next);
-              setErrors({});
-            }}
-            errors={errors}
-          />
-        </form>
-      </Modal>
+      <VolunteerSurveyModal isOpen={open} onClose={() => setOpen(false)} eventId={eventId} />
     </>
   );
 }

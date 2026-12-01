@@ -77,7 +77,6 @@ export function ConfirmDialogHost() {
           <Button
             variant={isDestructive ? 'danger' : 'primary'}
             onClick={() => settle(true)}
-            className={isDestructive ? 'bg-danger/10' : ''}
           >
             {view?.confirmLabel ?? 'Confirmer'}
           </Button>

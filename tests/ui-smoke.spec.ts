@@ -46,7 +46,12 @@ for (const target of TARGETS) {
       const errors = collectErrors(page);
       await page.goto(target.url);
 
-      // Accueil : identité, actions principales et catalogue des activités
+      // Accueil : identité, actions principales, thème clair par défaut et catalogue des activités
+      await expect(page.locator('html')).toHaveClass(/\blight\b/);
+      await page.getByRole('button', { name: 'Passer au thème sombre' }).click();
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+      await page.getByRole('button', { name: 'Passer au thème clair' }).click();
+      await expect(page.locator('html')).toHaveClass(/\blight\b/);
       await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Rejoindre une session réseau' })).toBeVisible();
       await expect(page.getByRole('radio', { name: /Kiosque-concours/ })).toBeVisible();

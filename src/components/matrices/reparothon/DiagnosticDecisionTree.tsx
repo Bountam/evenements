@@ -133,7 +133,7 @@ export default function DiagnosticDecisionTree({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm sm:text-base font-display font-bold uppercase text-app-text flex items-center gap-2">
-            <Stethoscope size={17} className="text-primary shrink-0" aria-hidden="true" />
+            <Stethoscope size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
             <span>Diagnostic pas à pas</span>
           </h4>
 
@@ -142,7 +142,7 @@ export default function DiagnosticDecisionTree({
               <button
                 type="button"
                 onClick={handleEnterFreeMode}
-                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-micro font-display font-bold uppercase text-primary hover:border-primary/60 cursor-pointer inline-flex items-center gap-1"
+                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary/60 cursor-pointer inline-flex items-center gap-1"
               >
                 <Compass size={13} aria-hidden="true" />
                 <span>Passer au diagnostic libre / Guides</span>
@@ -184,7 +184,7 @@ export default function DiagnosticDecisionTree({
                 type="button"
                 aria-expanded={showAllTrees}
                 onClick={() => setShowAllTrees((prev) => !prev)}
-                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text-muted hover:text-primary hover:border-primary/50 cursor-pointer inline-flex items-center gap-1"
+                className="min-h-9 px-3 py-1 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text-muted hover:text-app-primary-ink hover:border-primary/50 cursor-pointer inline-flex items-center gap-1"
               >
                 <span>{showAllTrees ? 'Masquer les pistes' : 'Autre piste'}</span>
                 <ChevronDown
@@ -221,7 +221,7 @@ export default function DiagnosticDecisionTree({
                   {recommended && (
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-micro font-black ${
-                        active ? 'bg-secondary/20 text-secondary' : 'bg-primary/15 text-primary'
+                        active ? 'bg-secondary/20 text-secondary' : 'bg-app-primary-soft text-app-primary-ink'
                       }`}
                     >
                       Conseillé
@@ -247,10 +247,10 @@ export default function DiagnosticDecisionTree({
       )}
 
       {freeMode ? (
-        <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-primary/30 space-y-3">
+        <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-app-primary-soft-border space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-micro font-black uppercase tracking-wider text-primary block">
+              <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink block">
                 Diagnostic libre actif
               </span>
               <p className="text-sm font-semibold text-app-text mt-0.5">
@@ -271,14 +271,14 @@ export default function DiagnosticDecisionTree({
         <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-primary/40 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-micro font-bold uppercase tracking-wider text-primary block">
+              <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink block">
                 Étapes guidées · {activeTree.title}
               </span>
               <p className="text-xs text-app-text-muted mt-0.5">
                 Cochez chaque étape effectuée avec le participant.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-micro font-mono font-black">
+            <span className="px-2.5 py-1 rounded-full bg-app-primary-soft text-app-primary-ink text-micro font-mono font-black">
               {checklistDoneCount}/{checklistSteps.length} faites
             </span>
           </div>
@@ -320,7 +320,7 @@ export default function DiagnosticDecisionTree({
                   </div>
                   <span
                     className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
-                      checked ? 'bg-secondary text-primary border-secondary' : 'border-app-card-border'
+                      checked ? 'bg-secondary text-app-primary-ink border-secondary' : 'border-app-card-border'
                     }`}
                   >
                     {checked && <Check size={14} aria-hidden="true" />}
@@ -334,7 +334,7 @@ export default function DiagnosticDecisionTree({
             <button
               type="button"
               onClick={() => onSelectGuideKeyword(activeTree.checklistGuideKeyword!)}
-              className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-primary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-primary/10"
+              className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-app-primary-ink font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-app-primary-soft"
             >
               <BookOpenCheck size={15} aria-hidden="true" />
               <span>Cibler les guides ({activeTree.checklistGuideKeyword})</span>
@@ -344,8 +344,8 @@ export default function DiagnosticDecisionTree({
       ) : (
         <>
           {skippedReason && history.length === 0 && (
-            <div className="px-3 py-2 rounded-xl bg-primary/10 border border-primary/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-primary font-semibold">
+            <div className="px-3 py-2 rounded-xl bg-app-primary-soft border border-app-primary-soft-border flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-app-primary-ink font-semibold">
                 Pré-rempli depuis l&apos;accueil : {skippedReason}
               </span>
               <button
@@ -361,7 +361,7 @@ export default function DiagnosticDecisionTree({
           {node && node.type === 'question' ? (
             <div className="p-4 sm:p-5 rounded-2xl bg-app-input border-2 border-primary/40 space-y-4">
               <div className="space-y-1.5">
-                <span className="text-micro font-bold uppercase tracking-wider text-primary block" aria-live="polite">
+                <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink block" aria-live="polite">
                   Question {history.length + 1} · {activeTree.title}
                 </span>
                 <p className="text-base sm:text-lg font-display font-bold text-app-text leading-snug">
@@ -404,11 +404,11 @@ export default function DiagnosticDecisionTree({
             node &&
             node.type === 'leaf' && (
               <div
-                className="p-4 sm:p-5 rounded-2xl bg-primary/10 border-2 border-primary space-y-3.5"
+                className="p-4 sm:p-5 rounded-2xl bg-app-primary-soft border-2 border-primary space-y-3.5"
                 aria-live="polite"
               >
                 <div className="space-y-1">
-                  <span className="text-micro font-black uppercase tracking-wider text-primary block">
+                  <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink block">
                     Piste identifiée
                   </span>
                   <h5 className="text-base sm:text-lg font-display font-bold text-app-text">
@@ -447,7 +447,7 @@ export default function DiagnosticDecisionTree({
                     <button
                       type="button"
                       onClick={() => onSelectGuideKeyword(node.guideKeyword!)}
-                      className="min-h-12 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-primary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-primary/10"
+                      className="min-h-12 px-4 py-2 rounded-xl bg-app-card border border-primary/50 text-app-primary-ink font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2 hover:bg-app-primary-soft"
                     >
                       <BookOpenCheck size={15} aria-hidden="true" />
                       <span>Cibler les guides ({node.guideKeyword})</span>

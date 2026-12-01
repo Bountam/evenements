@@ -156,6 +156,7 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
 
+  await page.getByRole('button', { name: 'Plus' }).click();
   await page.getByRole('button', { name: 'Devenir bénévole' }).click();
   const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
   await expect(dialog).toBeVisible();
@@ -197,6 +198,7 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
 test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpage auto du nom', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
+  await page.getByRole('button', { name: 'Plus' }).click();
   await page.getByRole('button', { name: 'Devenir bénévole' }).click();
   const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
   await dialog.locator('#vol-displayName').fill('Nadia Pelletier');
@@ -218,6 +220,7 @@ test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpag
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Plus' }).click();
   await page.getByRole('button', { name: 'Exporter tous les contacts (xlsx)' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^contacts_insertech_\d{4}-\d{2}-\d{2}\.xlsx$/);

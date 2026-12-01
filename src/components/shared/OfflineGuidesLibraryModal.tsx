@@ -286,7 +286,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
             <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-app-input border border-app-card-border">
               <div className="text-xs text-app-text-muted">
                 <strong className="text-app-text">{BUILTIN_REPAIR_GUIDES.length} fiches Insertech</strong> pré-incluses +{' '}
-                <strong className="text-primary">{customOrDownloaded.length} fiche(s) ajoutée(s)</strong> (distribuées automatiquement aux tablettes avec les tickets).
+                <strong className="text-app-primary-ink">{customOrDownloaded.length} fiche(s) ajoutée(s)</strong> (distribuées automatiquement aux tablettes avec les tickets).
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -323,7 +323,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-micro px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary font-display font-black uppercase">
+                      <span className="text-micro px-2 py-0.5 rounded-full bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black uppercase">
                         {g.source === 'builtin' ? 'Insertech' : g.source === 'ifixit' ? `iFixit ${g.lang.toUpperCase()}` : 'Maison'}
                       </span>
                       {g.reluPar === '' && (
@@ -363,7 +363,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                         chooseTarget(g.id);
                         setTab('ifixit');
                       }}
-                      className="min-h-10 min-w-10 p-2 rounded-xl bg-app-card border border-app-card-border text-primary cursor-pointer flex items-center justify-center"
+                      className="min-h-10 min-w-10 p-2 rounded-xl bg-app-card border border-app-card-border text-app-primary-ink cursor-pointer flex items-center justify-center"
                     >
                       <Link2 size={15} aria-hidden="true" />
                     </button>
@@ -399,7 +399,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
             <div className="p-3.5 rounded-2xl bg-app-input border border-app-card-border space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
-                  <KeyRound size={14} className="text-primary" aria-hidden="true" />
+                  <KeyRound size={14} className="text-app-primary-ink" aria-hidden="true" />
                   <span>Clé API iFixit (stockée uniquement sur ce PC)</span>
                 </span>
                 {hasKey && <span className="text-micro text-success font-bold uppercase">Active</span>}
@@ -468,14 +468,14 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
 
             {targetGuide && (targetGuide.ifixitLinks?.length ?? 0) > 0 && (
               <div className="space-y-1.5">
-                <span className="text-micro font-display font-black uppercase text-primary">Articles liés</span>
+                <span className="text-micro font-display font-black uppercase text-app-primary-ink">Articles liés</span>
                 {targetGuide.ifixitLinks?.map((l) => (
                   <div
                     key={`${l.lang}-${l.guideId}`}
                     className="p-2.5 rounded-xl bg-app-input border border-app-card-border flex items-center justify-between gap-2"
                   >
                     <span className="text-sm text-app-text truncate">
-                      {l.title} <span className="text-micro font-black text-primary">{l.lang.toUpperCase()}</span>
+                      {l.title} <span className="text-micro font-black text-app-primary-ink">{l.lang.toUpperCase()}</span>
                     </span>
                     <button
                       type="button"
@@ -523,7 +523,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                     className="p-3.5 rounded-2xl bg-app-input border border-app-card-border flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <span className="text-micro font-black uppercase text-primary block">
+                      <span className="text-micro font-black uppercase text-app-primary-ink block">
                         {res.lang.toUpperCase()} • {res.device || 'Guide'}
                       </span>
                       <span className="text-sm font-bold text-app-text block truncate">{res.title}</span>

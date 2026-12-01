@@ -30,10 +30,10 @@ export function showToast(message: string, type: ToastType = 'info', action?: To
 
 // Couleurs par type, basées sur les tokens sémantiques (lisibles dans les deux thèmes)
 const TOAST_STYLES: Record<ToastType, { Icon: typeof Info; tone: { border: string; icon: string } }> = {
-  info: { Icon: Info, tone: { border: 'border-primary/50', icon: 'text-primary' } },
-  success: { Icon: CheckCircle2, tone: { border: 'border-success/60', icon: 'text-success' } },
-  error: { Icon: AlertCircle, tone: { border: 'border-danger/60', icon: 'text-danger' } },
-  warning: { Icon: AlertTriangle, tone: { border: 'border-warning/60', icon: 'text-warning' } }
+  info: { Icon: Info, tone: { border: 'border-app-primary-soft-border', icon: 'text-app-primary-ink' } },
+  success: { Icon: CheckCircle2, tone: { border: 'border-success-border', icon: 'text-success' } },
+  error: { Icon: AlertCircle, tone: { border: 'border-danger-border', icon: 'text-danger' } },
+  warning: { Icon: AlertTriangle, tone: { border: 'border-warning-border', icon: 'text-warning' } }
 };
 
 const MAX_VISIBLE_TOASTS = 3;
@@ -130,7 +130,7 @@ export function ToastContainer() {
           <div
             key={toast.id}
             role={isUrgent ? 'alert' : 'status'}
-            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border-2 shadow-xl bg-app-bg text-app-text transition-all duration-300 ${tone.border}`}
+            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border shadow-lg bg-app-card text-app-text transition-opacity transition-transform duration-200 ${tone.border}`}
           >
             <Icon size={18} className={`shrink-0 mt-0.5 ${tone.icon}`} aria-hidden="true" />
             <div className="flex-1 text-sm font-sans font-medium leading-relaxed">
@@ -143,7 +143,7 @@ export function ToastContainer() {
                   toast.action!.onClick();
                   dismiss(toast.id);
                 }}
-                className="shrink-0 -my-1 min-h-9 px-3 rounded-lg bg-primary/15 border border-primary/40 text-primary text-xs font-black uppercase font-display tracking-wider hover:bg-primary/25 transition cursor-pointer"
+                className="shrink-0 -my-1 min-h-9 px-3 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink text-xs font-bold hover:brightness-95 transition-colors duration-150 cursor-pointer"
               >
                 {toast.action.label}
               </button>
@@ -151,7 +151,7 @@ export function ToastContainer() {
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
-              className="shrink-0 p-2 -mr-2 -mt-2 rounded-lg text-app-text-muted hover:text-app-text transition cursor-pointer"
+              className="shrink-0 min-h-9 min-w-9 inline-flex items-center justify-center -mr-1.5 -mt-1.5 rounded-lg text-app-text-muted hover:text-app-text transition-colors duration-150 cursor-pointer"
               aria-label="Fermer la notification"
             >
               <X size={16} aria-hidden="true" />

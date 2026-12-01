@@ -3,6 +3,9 @@ import { Layers, LayoutGrid, Check, FileSpreadsheet, ChevronDown, Pin } from 'lu
 import type { EventSettings } from '../../types';
 import { db } from '../../db';
 import Modal from '../shared/Modal';
+import Button from './Button';
+import Badge from './Badge';
+import { getEventTypeLabel } from '../../utils/eventLabels';
 import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
 import { showToast } from '../shared/Toast';
 import ScrollZone from './ScrollZone';
@@ -106,23 +109,23 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         title={`${activeEvent.name} — Changer ou gérer plusieurs événements`}
-        className="inline-flex items-center gap-1.5 min-h-9 max-w-[150px] sm:max-w-[240px] md:max-w-[300px] px-2.5 py-1 rounded-xl bg-app-input border border-app-card-border hover:border-primary/60 text-app-text font-black text-sm uppercase font-display cursor-pointer transition"
+        className="inline-flex items-center gap-1.5 min-h-9 max-w-[150px] sm:max-w-[240px] md:max-w-[300px] px-2.5 py-1 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-app-text font-bold text-sm font-display cursor-pointer transition-colors duration-150"
       >
         <span className="truncate">{activeEvent.name}</span>
         {pinnedEvents.length > 1 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-primary/15 text-primary text-micro font-mono font-black shrink-0">
+          <span className="px-1.5 py-0.5 rounded-md bg-app-primary-soft text-app-primary-ink text-micro tabular-nums font-bold shrink-0">
             {pinnedEvents.length}
           </span>
         )}
-        <ChevronDown size={14} className={`shrink-0 text-app-text-muted transition-transform ${menuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <ChevronDown size={14} className={`shrink-0 text-app-text-muted transition-transform duration-150 ${menuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {menuOpen && (
         <div
           role="menu"
-          className="absolute left-0 top-full mt-1.5 w-80 max-w-[90vw] p-2 rounded-2xl bg-app-card border border-app-card-border shadow-2xl z-50 space-y-1.5 backdrop-blur-xl"
+          className="absolute left-0 top-full mt-1.5 w-80 max-w-[90vw] p-2 rounded-2xl bg-app-card border border-app-card-border shadow-xl z-50 space-y-1.5"
         >
-          <p className="px-2 py-1 text-micro font-bold uppercase text-app-text-muted">
+          <p className="px-2 py-1 text-micro font-semibold text-app-text-muted">
             Activités récentes ({pinnedEvents.length} épinglées)
           </p>
           <ScrollZone className="max-h-56 space-y-1">
@@ -137,10 +140,10 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                     setMenuOpen(false);
                     onSelectEvent(evt);
                   }}
-                  className={`w-full min-h-10 px-3 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer text-xs font-display font-bold uppercase ${
+                  className={`w-full min-h-10 px-3 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer text-xs font-display font-bold ${
                     isCurrent
                       ? 'bg-primary text-secondary border-primary'
-                      : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
+                      : 'bg-app-surface-subtle text-app-text border-app-card-border hover:border-app-primary-soft-border'
                   }`}
                 >
                   <span className="truncate">{evt.name}</span>
@@ -151,29 +154,31 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
           </ScrollZone>
           <div className="pt-1.5 border-t border-app-card-border flex flex-wrap gap-1.5">
             {pinnedEvents.length > 1 && (
-              <button
-                type="button"
+              <Button
+                variant="subtle"
+                size="sm"
                 onClick={() => {
                   setMenuOpen(false);
                   setShowTower(true);
                 }}
-                className="flex-1 min-h-9 px-2.5 py-1 rounded-xl bg-primary/15 border border-primary text-primary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                className="flex-1 !bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
               >
                 <LayoutGrid size={13} aria-hidden="true" />
                 <span>Tour de contrôle</span>
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setMenuOpen(false);
                 setShowPicker(true);
               }}
-              className="flex-1 min-h-9 px-2.5 py-1 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+              className="flex-1"
             >
-              <Pin size={13} className="text-primary" aria-hidden="true" />
+              <Pin size={13} className="text-app-primary-ink" aria-hidden="true" />
               <span>Épingler</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -182,28 +187,29 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {pinnedEvents.map((evt) => (
-              <div key={evt.id} className="p-4 rounded-2xl bg-app-input border border-app-card-border flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="text-micro uppercase font-black text-primary block">{evt.type.replace('_', ' ')}</span>
-                  <span className="font-display font-bold text-sm text-app-text uppercase truncate block">{evt.name}</span>
-                  <span className="text-xs text-app-text-muted">{counts[evt.id] ?? 0} fiches enregistrées</span>
+              <div key={evt.id} className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <Badge tone="primary">{getEventTypeLabel(evt.type)}</Badge>
+                  <span className="font-display font-bold text-sm text-app-text truncate block">{evt.name}</span>
+                  <span className="text-xs text-app-text-muted tabular-nums">{counts[evt.id] ?? 0} fiches enregistrées</span>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => {
                     setShowTower(false);
                     onSelectEvent(evt);
                   }}
-                  className="min-h-10 px-3 py-1.5 rounded-xl bg-primary text-secondary font-display font-bold uppercase text-xs cursor-pointer shrink-0"
                 >
                   Ouvrir
-                </button>
+                </Button>
               </div>
             ))}
           </div>
           <div className="pt-2 border-t border-app-card-border flex justify-end">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="md"
               onClick={async () => {
                 try {
                   const file = await exportConsolidatedMultiEventXlsx(effectiveIds);
@@ -212,11 +218,10 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                   showToast("Erreur lors de l'export consolidé.", 'error');
                 }
               }}
-              className="min-h-11 px-4 py-2 rounded-xl bg-primary text-secondary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2"
             >
               <FileSpreadsheet size={15} aria-hidden="true" />
-              <span>Bilan Consolidé (.xlsx)</span>
-            </button>
+              <span>Bilan consolidé (.xlsx)</span>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -231,11 +236,11 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                 type="button"
                 onClick={() => togglePin(evt.id)}
                 className={`w-full min-h-12 px-4 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer ${
-                  pinned ? 'bg-primary/15 border-primary text-app-text' : 'bg-app-input border-app-card-border text-app-text-muted'
+                  pinned ? 'bg-app-primary-soft border-app-primary-soft-border text-app-text' : 'bg-app-surface-subtle border-app-card-border text-app-text-muted'
                 }`}
               >
-                <span className="text-sm font-display font-bold uppercase">{evt.name}</span>
-                {pinned && <Check size={16} className="text-primary shrink-0" />}
+                <span className="text-sm font-display font-bold">{evt.name}</span>
+                {pinned && <Check size={16} className="text-app-primary-ink shrink-0" />}
               </button>
             );
           })}
@@ -257,64 +262,54 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
       <div className="bg-app-card border border-app-card-border rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {pinnedEvents.map((evt) => (
-            <button
+            <Button
               key={evt.id}
-              type="button"
+              variant={evt.id === activeEvent.id ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => onSelectEvent(evt)}
-              className={`min-h-10 px-3.5 py-1.5 rounded-xl font-display font-bold uppercase text-xs cursor-pointer border ${
-                evt.id === activeEvent.id
-                  ? 'bg-primary text-secondary border-primary'
-                  : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
-              }`}
             >
               {evt.name}
-            </button>
+            </Button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {pinnedEvents.length > 1 && (
-            <button
-              type="button"
+            <Button
+              variant="subtle"
+              size="sm"
               onClick={() => setShowTower((v) => !v)}
-              className="min-h-10 px-3 py-1.5 rounded-xl bg-primary/15 border border-primary text-primary font-display font-bold uppercase text-xs cursor-pointer flex items-center gap-1.5"
+              className="!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
             >
               <LayoutGrid size={14} aria-hidden="true" />
               <span>Tour de contrôle</span>
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowPicker(true)}
-            className="min-h-10 px-3 py-1.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer flex items-center gap-1.5"
-          >
-            <Layers size={14} className="text-primary" aria-hidden="true" />
+          <Button variant="secondary" size="sm" onClick={() => setShowPicker(true)}>
+            <Layers size={14} className="text-app-primary-ink" aria-hidden="true" />
             <span>Multi-événements</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {showTower && pinnedEvents.length > 1 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {pinnedEvents.map((evt) => (
-            <div key={evt.id} className="p-4 rounded-2xl bg-app-card border border-app-card-border flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="text-micro uppercase font-black text-primary block">{evt.type.replace('_', ' ')}</span>
-                <span className="font-display font-bold text-sm text-app-text uppercase truncate block">{evt.name}</span>
-                <span className="text-xs text-app-text-muted">{counts[evt.id] ?? 0} fiches enregistrées</span>
+            <div key={evt.id} className="p-4 rounded-2xl surface-card flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <Badge tone="primary">{getEventTypeLabel(evt.type)}</Badge>
+                <span className="font-display font-bold text-sm text-app-text truncate block">{evt.name}</span>
+                <span className="text-xs text-app-text-muted tabular-nums">{counts[evt.id] ?? 0} fiches enregistrées</span>
               </div>
-              <button
-                type="button"
-                onClick={() => onSelectEvent(evt)}
-                className="min-h-10 px-3 py-1.5 rounded-xl bg-primary text-secondary font-display font-bold uppercase text-xs cursor-pointer shrink-0"
-              >
+              <Button variant="primary" size="sm" onClick={() => onSelectEvent(evt)}>
                 Ouvrir
-              </button>
+              </Button>
             </div>
           ))}
           <div className="sm:col-span-2 pt-2 border-t border-app-card-border flex justify-end">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="md"
               onClick={async () => {
                 try {
                   const file = await exportConsolidatedMultiEventXlsx(effectiveIds);
@@ -323,11 +318,10 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
                   showToast("Erreur lors de l'export consolidé.", 'error');
                 }
               }}
-              className="min-h-11 px-4 py-2 rounded-xl bg-primary text-secondary font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-2"
             >
               <FileSpreadsheet size={15} />
-              <span>Bilan Consolidé (.xlsx)</span>
-            </button>
+              <span>Bilan consolidé (.xlsx)</span>
+            </Button>
           </div>
         </div>
       )}
@@ -342,11 +336,11 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
                 type="button"
                 onClick={() => togglePin(evt.id)}
                 className={`w-full min-h-12 px-4 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer ${
-                  pinned ? 'bg-primary/15 border-primary text-app-text' : 'bg-app-input border-app-card-border text-app-text-muted'
+                  pinned ? 'bg-app-primary-soft border-app-primary-soft-border text-app-text' : 'bg-app-surface-subtle border-app-card-border text-app-text-muted'
                 }`}
               >
-                <span className="text-sm font-display font-bold uppercase">{evt.name}</span>
-                {pinned && <Check size={16} className="text-primary shrink-0" />}
+                <span className="text-sm font-display font-bold">{evt.name}</span>
+                {pinned && <Check size={16} className="text-app-primary-ink shrink-0" />}
               </button>
             );
           })}

@@ -1,8 +1,8 @@
 import React from 'react';
 
-export const fieldLabelClass = 'text-micro font-bold uppercase text-app-text-muted block';
+export const fieldLabelClass = 'text-xs font-semibold text-app-text block';
 export const fieldInputClass =
-  'w-full bg-app-input border border-app-input-border rounded-xl px-2.5 py-1.5 text-app-text text-xs focus:outline-none focus:border-primary transition';
+  'w-full min-h-10 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm focus:outline-none focus:border-app-primary-ink transition-colors duration-150 placeholder:text-app-text-muted/75';
 
 interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -17,22 +17,22 @@ interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
 export default function TextField({ id, label, icon: Icon, error, className = '', inputClassName = '', ...inputProps }: TextFieldProps) {
   const errorId = `${id}-error`;
   return (
-    <div className={`space-y-0.5 ${className}`}>
+    <div className={`space-y-1 ${className}`}>
       <label htmlFor={id} className={fieldLabelClass}>
         {label}
       </label>
       <div className="relative">
-        {Icon && <Icon size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none" aria-hidden="true" />}
+        {Icon && <Icon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none" aria-hidden="true" />}
         <input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           {...inputProps}
-          className={`${fieldInputClass} min-h-9 ${Icon ? 'pl-8' : ''} ${inputClassName}`}
+          className={`w-full min-h-10 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm focus:outline-none focus:border-app-primary-ink transition-colors duration-150 placeholder:text-app-text-muted/75 ${Icon ? 'pl-9' : ''} ${inputClassName}`}
         />
       </div>
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-bold text-danger">
+        <p id={errorId} role="alert" className="text-xs font-semibold text-danger">
           {error}
         </p>
       )}

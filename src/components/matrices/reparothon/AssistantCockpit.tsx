@@ -107,12 +107,12 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
         >
           {showFullQueue ? (
             <>
-              <Focus size={14} className="text-primary" aria-hidden="true" />
+              <Focus size={14} className="text-app-primary-ink" aria-hidden="true" />
               <span>Vue 1 action</span>
             </>
           ) : (
             <>
-              <List size={14} className="text-primary" aria-hidden="true" />
+              <List size={14} className="text-app-primary-ink" aria-hidden="true" />
               <span>Voir toute la file</span>
             </>
           )}
@@ -138,7 +138,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-micro font-black uppercase tracking-wider text-primary" aria-live="polite">
+                <span className="text-micro font-black uppercase tracking-wider text-app-primary-ink" aria-live="polite">
                   Action {(cursor % priorityActions.length) + 1} sur {priorityActions.length} ·{' '}
                   {activeAction.kind === 'help'
                     ? 'Aide demandée'
@@ -211,7 +211,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                     <h4 className="text-lg font-display font-bold uppercase text-app-text">
                       {activeAction.ticket.visitorName} — {activeAction.ticket.objectName}
                     </h4>
-                    <p className="text-sm font-bold text-primary">
+                    <p className="text-sm font-bold text-app-primary-ink">
                       {FOLLOW_UP_LABELS[activeAction.ticket.extraData?.followUpType as keyof typeof FOLLOW_UP_LABELS]}
                       {activeAction.ticket.extraData?.followUpPart ? ` : ${activeAction.ticket.extraData.followUpPart}` : ''}
                       {activeAction.ticket.extraData?.followUpDetail ? ` (${activeAction.ticket.extraData.followUpDetail})` : ''}
@@ -276,7 +276,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
 
           <section className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3">
             <h3 className="text-base font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-              <Megaphone size={18} className="text-primary" aria-hidden="true" />
+              <Megaphone size={18} className="text-app-primary-ink" aria-hidden="true" />
               <span>Visiteurs appelés aux tables ({pendingCalls.length})</span>
             </h3>
             {pendingCalls.length === 0 ? (
@@ -299,7 +299,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                     <button
                       type="button"
                       onClick={() => void confirmInstalled(t)}
-                      className="min-h-12 px-5 py-2.5 rounded-2xl bg-primary/15 border-2 border-primary text-primary font-display font-black uppercase text-xs cursor-pointer flex items-center justify-center gap-2 shrink-0"
+                      className="min-h-12 px-5 py-2.5 rounded-2xl bg-app-primary-soft border-2 border-primary text-app-primary-ink font-display font-black uppercase text-xs cursor-pointer flex items-center justify-center gap-2 shrink-0"
                     >
                       <CheckCircle size={16} aria-hidden="true" />
                       <span>Installé à la table</span>
@@ -312,7 +312,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
 
           <section className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3">
             <h3 className="text-base font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-              <Store size={18} className="text-primary" aria-hidden="true" />
+              <Store size={18} className="text-app-primary-ink" aria-hidden="true" />
               <span>Orientations de sortie & Boutique ({exitOrientations.length})</span>
             </h3>
             {exitOrientations.length === 0 ? (
@@ -325,10 +325,10 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                     <div key={t.id} className="p-3.5 rounded-2xl bg-app-input border border-app-card-border space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-display font-bold text-sm text-app-text uppercase">{t.visitorName}</span>
-                        <Wrench size={14} className="text-primary shrink-0" aria-hidden="true" />
+                        <Wrench size={14} className="text-app-primary-ink shrink-0" aria-hidden="true" />
                       </div>
                       <p className="text-xs text-app-text-muted">{t.objectName}</p>
-                      <p className="text-xs font-bold text-primary">
+                      <p className="text-xs font-bold text-app-primary-ink">
                         {FOLLOW_UP_LABELS[followType]}
                         {t.extraData?.followUpPart ? ` : ${t.extraData.followUpPart}` : ''}
                         {t.extraData?.followUpDetail ? ` (${t.extraData.followUpDetail})` : ''}

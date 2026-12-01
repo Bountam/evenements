@@ -22,7 +22,7 @@ export const PRIZE_STYLES: Record<
     badge: 'Tirage au sort',
     shortBadge: 'Tirage',
     badgeClass: 'bg-accent/20 text-accent border border-accent/40',
-    valueClass: 'bg-primary/20 text-primary border border-primary/40',
+    valueClass: 'bg-app-primary-soft text-app-primary-ink border border-primary/40',
     gradient: 'from-purple-500/10',
     border: 'border-primary/50'
   }

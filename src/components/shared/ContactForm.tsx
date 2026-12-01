@@ -261,18 +261,18 @@ export default function ContactForm({
       {stepped && steps.length > 1 && (
         <div className="space-y-2 court:space-y-0 pb-2 court:pb-1 border-b border-app-card-border">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-micro font-bold uppercase tracking-wider text-primary" aria-live="polite">
+            <span className="text-xs font-semibold text-app-primary-ink" aria-live="polite">
               Question {currentIndex + 1} sur {steps.length} · {meta.title}
             </span>
             <div className="flex items-center gap-1" aria-hidden="true">
               {steps.map((s, idx) => (
                 <span
                   key={s}
-                  className={`h-1.5 rounded-full transition-all ${
+                  className={`h-1.5 rounded-full transition-[width] duration-200 ${
                     idx === currentIndex
                       ? 'w-5 bg-primary'
                       : idx < currentIndex
-                        ? 'w-2.5 bg-primary/60'
+                        ? 'w-2.5 bg-app-primary-ink/60'
                         : 'w-2 bg-app-card-border'
                   }`}
                 />
@@ -385,7 +385,7 @@ export default function ContactForm({
                       set('phone', applyQuebecAreaCode(value.phone, code));
                       document.getElementById(id('phone'))?.focus();
                     }}
-                    className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-mono font-bold text-app-text-muted hover:text-primary hover:border-primary/60 transition cursor-pointer"
+                    className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-mono font-bold text-app-text-muted hover:text-app-primary-ink hover:border-primary/60 transition cursor-pointer"
                   >
                     {code}
                   </button>
@@ -422,7 +422,7 @@ export default function ContactForm({
                         set('email', applyEmailDomainSuggestion(value.email, domain));
                         document.getElementById(id('email'))?.focus();
                       }}
-                      className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-bold text-app-text-muted hover:text-primary hover:border-primary/60 disabled:opacity-40 transition cursor-pointer"
+                      className="min-h-8 px-2.5 py-0.5 rounded-full bg-app-input border border-app-card-border text-micro font-bold text-app-text-muted hover:text-app-primary-ink hover:border-primary/60 disabled:opacity-40 transition cursor-pointer"
                     >
                       {domain}
                     </button>
@@ -501,7 +501,7 @@ export default function ContactForm({
               />
               <HandHeart
                 size={18}
-                className={value.wantsToVolunteer ? 'text-secondary shrink-0' : 'text-primary shrink-0'}
+                className={value.wantsToVolunteer ? 'text-secondary shrink-0' : 'text-app-primary-ink shrink-0'}
                 aria-hidden="true"
               />
               <span>Je souhaite donner des heures de bénévolat</span>
@@ -714,7 +714,7 @@ export default function ContactForm({
                   <button
                     type="button"
                     onClick={row.onEdit}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-primary hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -736,7 +736,7 @@ export default function ContactForm({
                   <button
                     type="button"
                     onClick={() => setActiveStep('identity')}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-primary hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -753,7 +753,7 @@ export default function ContactForm({
                   <button
                     type="button"
                     onClick={() => setActiveStep('contact')}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-primary hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -776,7 +776,7 @@ export default function ContactForm({
                 <button
                   type="button"
                   onClick={() => setActiveStep('vol_roles')}
-                  className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-primary hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                  className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                 >
                   <Pencil size={11} aria-hidden="true" />
                   <span>Modifier</span>
