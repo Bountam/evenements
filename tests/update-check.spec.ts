@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 const GITHUB_RELEASE_API = 'https://api.github.com/repos/Bountam/evenements/releases/latest';
 
+async function clickCheckUpdates(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Menu administrateur' }).click();
+  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+}
+
 function makeReleasePayload(overrides: Record<string, any> = {}) {
   const tag = overrides.tag_name ?? 'v1.10.0';
   const ver = String(tag).replace(/^[vV]/, '');
@@ -49,23 +54,23 @@ test('Mise à jour — nouvelle version détectée, pastille, Plus tard et Ignor
 
   // Aucun appel à internet au lancement : la vérification se fait seulement à la demande
   const dialog = page.getByRole('dialog', { name: 'Version 1.10.0 disponible' });
-  await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
   await page.waitForTimeout(500);
   expect(apiCalls).toBe(0);
   await expect(dialog).toBeHidden();
 
   // Fenêtre ouverte par le bouton, avec le titre, les notes et le lien vers la release
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Ajout de la détection de mises à jour (#35)')).toBeVisible();
   const releaseLink = dialog.getByRole('link', { name: 'Voir la release sur GitHub' });
   await expect(releaseLink).toHaveAttribute('href', 'https://github.com/Bountam/evenements/releases/tag/V1.10.0');
   await expect(dialog.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled();
 
-  // Fermer avec la croix : la pastille « Nouvelle version » reste dans l'en-tête et rouvre la fenêtre
+  // Fermer avec la croix : la pastille reste dans l'en-tête et rouvre la fenêtre
   await dialog.getByRole('button', { name: 'Fermer la boîte de dialogue' }).click();
   await expect(dialog).toBeHidden();
-  const pill = page.getByRole('button', { name: /Nouvelle version \(1\.10\.0\)/ });
+  const pill = page.getByRole('button', { name: /v1\.10\.0|Nouvelle version \(1\.10\.0\)/ });
   await expect(pill).toBeVisible();
   await pill.click();
   await expect(dialog).toBeVisible();
@@ -75,12 +80,12 @@ test('Mise à jour — nouvelle version détectée, pastille, Plus tard et Ignor
   await expect(dialog).toBeHidden();
   await expect(pill).toBeHidden();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(pill).toBeHidden();
 
   // Le bouton « Rechercher une mise à jour » réaffiche la fenêtre même après « Plus tard »
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   await expect(dialog).toBeVisible();
 
   // « Ignorer cette version » masque 1.10.0 jusqu'à la version suivante
@@ -92,7 +97,7 @@ test('Mise à jour — nouvelle version détectée, pastille, Plus tard et Ignor
   // Une version suivante (1.10.1) n'est pas ignorée et s'affiche
   currentTag = 'v1.10.1';
   await page.reload();
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   await expect(page.getByRole('dialog', { name: 'Version 1.10.1 disponible' })).toBeVisible();
 });
 
@@ -125,29 +130,29 @@ test('Mise à jour — version identique, pré-version, hors ligne et limite att
 
   // 1. Version identique : rien ne s'affiche au lancement ; recherche manuelle informe l'utilisateur
   await page.goto('http://localhost:4173/');
-  await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Nouvelle version/ })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /v1\.2\.7|Nouvelle version/ })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   await expect(page.getByText(/Vous utilisez déjà la dernière version/)).toBeVisible();
 
   // 2. Pré-version ignorée
   mode = 'prerelease';
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   await expect(page.getByRole('dialog', { name: /Version 9\.9\.9 disponible/ })).toBeHidden();
 
   // 3. Limite GitHub atteinte : silence au lancement, message clair en recherche manuelle
   mode = 'rate_limit';
   await page.reload();
-  await expect(page.getByRole('button', { name: /Nouvelle version/ })).toBeHidden();
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await expect(page.getByRole('button', { name: /Nouvelle version/ })).toHaveCount(0);
+  await clickCheckUpdates(page);
   await expect(page.getByText(/Limite de vérifications GitHub atteinte/)).toBeVisible();
 
   // 4. Hors ligne : silence au lancement, message clair en recherche manuelle
   mode = 'offline';
   await page.reload();
-  await expect(page.getByRole('button', { name: /Nouvelle version/ })).toBeHidden();
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await expect(page.getByRole('button', { name: /Nouvelle version/ })).toHaveCount(0);
+  await clickCheckUpdates(page);
   await expect(page.getByText(/Impossible de vérifier les mises à jour hors ligne/)).toBeVisible();
 });
 
@@ -171,7 +176,7 @@ test('Mise à jour — bloquée pendant un chrono en cours ou une session active
   });
 
   await page.goto('http://localhost:4173/');
-  await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
+  await clickCheckUpdates(page);
   const dialog = page.getByRole('dialog', { name: 'Version 1.10.0 disponible' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Termine la session pour mettre à jour')).toBeVisible();

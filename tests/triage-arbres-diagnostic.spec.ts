@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -15,10 +16,8 @@ test('Pré-triage & arbres stricts : Cellulaire et PC Tour ne voient jamais de c
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Triage Catégories');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Triage Catégories');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   // 1. Cellulaire : aucune carte Ventilateur / Charnière / Clavier en matériel
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Cellulaire' }).click();
@@ -133,10 +132,8 @@ test('Portable : Clavier cible la piste Clavier/Charnière (jamais HDMI) & Insta
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Clavier & Linux');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Clavier & Linux');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   // Appareil 1 : Portable avec souci Clavier
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();

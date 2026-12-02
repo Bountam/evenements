@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { allerSurRole, creerEvenement } from './adminNav';
 
 // Écrans du plan v1.9 (§ 6.5) et façon d'y arriver, pour le test « zéro défilement » et la galerie de captures.
 export const URL = 'http://localhost:4173/';
@@ -40,10 +41,7 @@ export interface Ecran {
 async function creerActivite(page: Page, type: RegExp, nom: string) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: type }).click();
-  await page.locator('#eventName').fill(nom);
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, type, nom);
 }
 
 async function versTablette(page: Page) {
@@ -53,7 +51,7 @@ async function versTablette(page: Page) {
 
 async function concoursSurTablette(page: Page) {
   await creerActivite(page, /Kiosque-concours/, 'Kiosque captures');
-  await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
   await versTablette(page);
   await expect(page.getByRole('heading', { name: "Quel est votre rôle aujourd'hui ?" })).toBeVisible();
 }
@@ -78,6 +76,7 @@ async function inscrireAppareil(page: Page, nom: string) {
 
 async function reparateurSurTablette(page: Page) {
   await creerActivite(page, /^Réparothon/, 'Réparothon captures');
+  await allerSurRole(page, /Animateur d'Accueil/i);
   await inscrireAppareil(page, 'Marc Tremblay');
   await page.route('https://*.ifixit.com/**', (route) => route.abort());
   await versTablette(page);
@@ -177,16 +176,54 @@ export const ECRANS: Ecran[] = [
     tailles: TAILLES_TV,
     preparer: async (page) => {
       await creerActivite(page, /Kiosque-concours/, 'Kiosque écran public');
-      await page.getByRole('tab', { name: /Écran public/i }).click();
+      await page.getByRole('tab', { name: 'Public' }).click();
     }
   },
   {
     id: 'pc-pistes',
-    titre: 'Laptop : pistes du concours',
+    titre: 'Admin Direct : Kiosque-concours',
     tailles: TAILLES_LAPTOP,
     preparer: async (page) => {
       await creerActivite(page, /Kiosque-concours/, 'Kiosque laptop');
-      await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-tour-controle',
+    titre: 'Admin : Tour de contrôle',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(URL);
+      await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-direct-mobile',
+    titre: 'Admin : Vue Direct (Réparothon)',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Direct');
+      await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-roles',
+    titre: 'Admin : Bascule de rôles',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Rôles');
+      await page.getByRole('tab', { name: 'Rôles' }).click();
+      await expect(page.getByRole('heading', { name: /Basculer vers un poste terrain/i })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-reglages',
+    titre: 'Admin : Hub Réglages',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Réglages');
+      await page.getByRole('tab', { name: 'Réglages' }).click();
     }
   }
 ];

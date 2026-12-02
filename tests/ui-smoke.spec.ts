@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 
 // Le même bundle doit afficher la même interface quelle que soit la façon dont il est ouvert.
 const TARGETS = [
@@ -46,22 +47,21 @@ for (const target of TARGETS) {
       const errors = collectErrors(page);
       await page.goto(target.url);
 
-      // Accueil : identité, actions principales, thème clair par défaut et catalogue des activités
+      // Accueil : Tour de contrôle, thème clair par défaut et bouton Nouvel événement
       await expect(page.locator('html')).toHaveClass(/\blight\b/);
-      await page.getByRole('button', { name: 'Passer au thème sombre' }).click();
+      await page.getByRole('button', { name: 'Menu administrateur' }).click();
+      await page.getByRole('button', { name: 'Thème sombre' }).click();
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-      await page.getByRole('button', { name: 'Passer au thème clair' }).click();
+      await page.getByRole('button', { name: 'Menu administrateur' }).click();
+      await page.getByRole('button', { name: 'Thème clair' }).click();
       await expect(page.locator('html')).toHaveClass(/\blight\b/);
-      await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Rejoindre une session réseau' })).toBeVisible();
-      await expect(page.getByRole('radio', { name: /Kiosque-concours/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Synchronisation réseau/i })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Nouvel événement/i })).toBeVisible();
       await expectIntactUi(page);
 
-      // Création d'un kiosque-concours : la console et son en-tête collant s'affichent
-      await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-      await page.locator('#eventName').fill('Test de rendu CI');
-      await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-      await page.getByRole('button', { name: "Créer l'activité" }).click();
+      // Création d'un kiosque-concours : vue Direct unifiée et en-tête épuré à 3 éléments max
+      await creerEvenement(page, /Kiosque-concours/, 'Test de rendu CI');
       const header = page.locator('header').first();
       await expect(header).toBeVisible();
       const box = await header.boundingBox();
@@ -84,7 +84,6 @@ for (const target of TARGETS) {
           for (let j = i + 1; j < items.length; j++) {
             const a = items[i].rect;
             const b = items[j].rect;
-            // Ignore parent/child containment
             const contained =
               (a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom) ||
               (b.left <= a.left && b.right >= a.right && b.top <= a.top && b.bottom >= a.bottom);
@@ -100,21 +99,20 @@ for (const target of TARGETS) {
       });
       expect(headerOverlap, 'chevauchement dans header').toBeNull();
 
-      await expect(page.getByRole('tablist')).toHaveCount(1);
-      await expect(page.getByRole('tablist')).toBeVisible();
+      await expect(page.getByRole('tablist').last()).toBeVisible();
       if (viewport.width < 640) {
-        const tablistBox = await page.getByRole('tablist').boundingBox();
+        const tablistBox = await page.getByRole('tablist').last().boundingBox();
         expect(tablistBox?.y ?? 0, 'barre mobile fixée en bas').toBeGreaterThan(viewport.height - 100);
       }
 
-      await expect(page.getByRole('button', { name: 'Menu principal' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Changer d'événement/i })).toBeVisible();
       await expect(page.getByRole('button', { name: /Synchronisation réseau/i })).toBeVisible();
       await expectIntactUi(page);
 
-      // En-tête allégé : commandes rares + options d'accessibilité 1 clic dans « Plus »
+      // Options d'accessibilité 1 clic dans « Plus » (depuis l'onglet Rôles ou Réglages)
+      await page.getByRole('tab', { name: 'Rôles' }).click();
       const moreButton = page.getByRole('button', { name: /^Plus/ });
       await moreButton.click();
-      await expect(page.getByRole('button', { name: "Rapport d'Impact & Exports" })).toBeVisible();
       await page.getByRole('button', { name: 'Texte agrandi' }).click();
       await expect(page.locator('html')).toHaveClass(/a11y-large-text/);
       await page.getByRole('button', { name: 'Contraste élevé' }).click();
@@ -123,10 +121,14 @@ for (const target of TARGETS) {
       await page.getByRole('button', { name: 'Texte agrandi' }).click();
       await page.getByRole('button', { name: 'Contraste élevé' }).click();
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('button', { name: "Rapport d'Impact & Exports" })).toHaveCount(0);
       await expect(moreButton).toBeFocused();
 
-      // Régie en onglets : chaque onglet n'affiche que sa tâche
+      // Rapport d'Impact accessible dans Réglages -> Rapports
+      await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
+      await expect(page.getByTestId('btn-open-impact-report')).toBeVisible();
+
+      // Basculer en Animateur d'Accueil (1 tap) pour tester les onglets Pistes / Participants et Retour Admin
+      await allerSurRole(page, /Animateur d'Accueil/i);
       await expect(page.getByRole('tab', { name: 'Pistes' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#participant-displayName')).toHaveCount(0);
       await page.getByRole('tab', { name: 'Participants' }).click();
@@ -136,8 +138,7 @@ for (const target of TARGETS) {
       await page.locator('#participant-email').fill('brouillon@exemple.com');
       await page.getByRole('button', { name: 'Suivant' }).click();
       await page.locator('#participant-consentActivity').check();
-      await page.getByRole('tab', { name: 'Tirage' }).click();
-      await expect(page.locator('#launch-raffle')).toBeVisible();
+      await page.getByRole('tab', { name: 'Pistes' }).click();
       await page.getByRole('tab', { name: 'Participants' }).click();
       await expect(page.locator('#participant-displayName')).toHaveValue('Brouillon conservé');
 
@@ -162,6 +163,8 @@ for (const target of TARGETS) {
       await page.getByRole('button', { name: 'Inscrire et assigner à la première piste libre' }).click();
       await page.getByRole('button', { name: 'Voir les pistes' }).click();
       await expect(page.getByRole('tab', { name: /^Pistes/ })).toHaveAttribute('aria-selected', 'true');
+      await page.getByRole('button', { name: 'Retour Admin' }).click();
+      await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
       await expectIntactUi(page);
 
       expect(errors, 'erreurs JavaScript').toEqual([]);

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -11,11 +12,9 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(URL);
 
-  // 1. Créer un Réparothon et inscrire un appareil
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Impact CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  // 1. Créer un Réparothon et inscrire un appareil depuis le rôle Accueil
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Impact CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
@@ -52,13 +51,15 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.getByRole('button', { name: /Inscrire le prochain visiteur/i }).click();
   await expect(page.getByText(/Billet de Confirmation/i)).toHaveCount(0);
 
-  // 2. Vérifier le badge dynamique sur l'Écran Public (ne doit plus afficher « Concours Insertech »)
-  await page.getByRole('tab', { name: 'Écran Public' }).click();
+  // 2. Revenir en Admin et vérifier le badge dynamique sur l'Écran Public (ne doit plus afficher « Concours Insertech »)
+  await page.getByRole('button', { name: 'Retour Admin' }).click();
+  await page.getByRole('tab', { name: 'Public' }).click();
   await expect(page.getByText('Concours Insertech')).toHaveCount(0);
   await page.mouse.move(100, 100);
   await page.getByRole('button', { name: /Basculer vers la console/i }).click();
 
-  // 3. Ouvrir le Centre de Rapport d'Impact et télécharger le classeur Excel (.xlsx) à 3 onglets
+  // 3. Ouvrir le Centre de Rapport d'Impact depuis Réglages -> Rapports et télécharger le classeur Excel (.xlsx) à 3 onglets
+  await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
   await page.getByTestId('btn-open-impact-report').click();
   await expect(page.getByRole('heading', { name: /Centre de Rapport d'Impact/i })).toBeVisible();
   await expect(page.getByText(/1\. Impact Écologique/i)).toBeVisible();

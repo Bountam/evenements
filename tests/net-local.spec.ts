@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FakeTablette } from './helpers/fakeTablette';
+import { creerEvenement } from './helpers/adminNav';
 import { FauxNatifMaj } from './helpers/fauxNatifMaj';
 
 // Synchro 100 % réseau local : la page du PC hôte appelle une tablette simulée (serveur WebSocket Node sur
@@ -36,11 +37,7 @@ async function preparerPc(page: Page, tablettes: () => FakeTablette[]) {
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill('Synchro locale CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
-  await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+  await creerEvenement(page, /Kiosque-concours/, 'Synchro locale CI');
   await page.getByRole('button', { name: /Synchronisation réseau/ }).click();
   await page.getByRole('button', { name: 'Créer la session hôte' }).click();
   const code = (await page.getByTestId('code-session').innerText()).trim();

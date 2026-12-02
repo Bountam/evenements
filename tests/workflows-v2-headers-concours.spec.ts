@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -16,23 +17,22 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
 
-  // 1. Laptop (Admin) crée le Kiosque-Concours et vérifie les éléments réservés au Laptop Admin
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill('Concours Juges CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  // 1. Laptop (Admin) crée le Kiosque-Concours et vérifie l'interface unifiée
+  await creerEvenement(page, /Kiosque-concours/, 'Concours Juges CI');
 
-  await expect(page.getByRole('tab', { name: 'Tirage' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Écran public/i })).toBeVisible();
-  await expect(page.getByTestId('btn-open-impact-report')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Rôles' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Réglages' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Public' })).toBeVisible();
   // Icône synchro sans texte (uniquement aria-label « Synchronisation réseau : ... »)
   const syncBtn = page.getByRole('button', { name: /Synchronisation réseau/i });
   await expect(syncBtn).toBeVisible();
   await expect(syncBtn).toHaveText('');
-  // Le menu principal est dans le logo Insertech cliquable
-  await expect(page.getByRole('button', { name: 'Menu principal' })).toBeVisible();
+  // Le sélecteur d'événement + Tour de contrôle est dans le bouton d'icône d'événement à gauche
+  await expect(page.getByRole('button', { name: /Changer d'événement/i })).toBeVisible();
 
-  // 2. Verrouillage optionnel du Laptop via le code par défaut 0000
+  // 2. Verrouillage optionnel du Laptop via le code par défaut 0000 (depuis Plus dans Réglages)
+  await page.getByRole('tab', { name: 'Réglages' }).click();
   await page.getByRole('button', { name: /^Plus/ }).click();
   await page.getByRole('button', { name: /Verrouiller le poste/i }).click();
   await expect(page.getByRole('dialog', { name: 'Déverrouiller la tablette' })).toBeVisible();

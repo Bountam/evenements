@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { creerEvenement } from './helpers/adminNav';
 import QRCode from 'qrcode';
 
 // La tablette rejoint l'événement en scannant le QR affiché par le PC hôte. La caméra est simulée :
@@ -48,11 +49,7 @@ const TABLETTE_AVEC_CAMERA = () => {
 async function qrDuPc(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill('Kiosque QR CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
-  await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+  await creerEvenement(page, /Kiosque-concours/, 'Kiosque QR CI');
   await page.getByRole('button', { name: /Synchronisation réseau/ }).click();
   await page.getByRole('button', { name: 'Créer la session hôte' }).click();
   const code = (await page.getByTestId('code-session').innerText()).trim();
