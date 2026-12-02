@@ -4,6 +4,26 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.7] — 2026-12-01
+
+### Ajouté
+- **Contrat de Design System & persistance `/learn` (`DESIGN.md` v2.1, `GEMINI.md`, `.agents/skills/insertech-mobile-first-design/SKILL.md`) :**
+  - Formalisation des règles mobile-first (portrait `< 640 px`, paysage `court:` ≤ 480 px en 2 colonnes, tablette, PC), en-tête à ≤ 3 emplacements, séparation Opérations vs Réglages, anti-duplication DOM et validation multi-écrans.
+- **Composant canonique `KpiFilterBar` (`src/components/shared/KpiFilterBar.tsx`) :**
+  - Tuiles KPI cliquables filtrantes (`aria-pressed`, cibles ≥ 44 px, valeurs `tabular-nums`, tons sémantiques) déployées sur les rôles terrain.
+- **Garde-fous automatisés (`scripts/check-design-tokens.js`) :**
+  - Interdiction bloquante au lint de `rounded-3xl`, `tracking-widest` et `confirm()` natif (en plus des règles tokens, `dark:`, `transition-all`, emojis, `h-screen`/`vh` et défilements hors `ScrollZone`).
+
+### Amélioré
+- **Alignement mobile-first de tous les rôles terrain & écrans d'entrée :**
+  - En-tête unifié à ≤ 3 emplacements dans `src/components/DashboardShell.tsx` (`Changer de rôle` et `Devenir bénévole` consolidés dans `MoreMenu`, en conservant `Retour Admin` et le verrou Kiosque visibles uniquement lorsque requis).
+  - Mise en page `h-full min-h-0` + grille 2 colonnes paysage `court:` + `<ScrollZone>` unique + primitives `Card`/`Badge`/`Button`/`EmptyState` sur `AccueilQueueView`, `AssistantCockpit`, `ReparothonMatrix` (`accueil`), `JudgeConcoursCockpit`, `TeardownMatrix`, `FormateurEvaluationPanel`, `GenericMatrix`, `InstallFestMatrix`, `KioskFormFrame`, `ModePicker` et modales partagées (esthétique TV Écran Public préservée).
+
+### Tests
+- Extension de `tests/helpers/ecrans.ts` et `tests/zero-defilement.spec.ts` aux rôles `Accueil : Inscription Réparothon`, `Accueil : File d'attente & Tables`, `Assistant : Cockpit prioritaire`, `Formateur : Évaluation guidée` et `Install Fest : Inscription` sur les 7 formats d'écran ; mise à jour de `tests/roles-workflows.spec.ts`, `tests/workflows-v2-headers-concours.spec.ts` et `tests/tablette-modes.spec.ts`.
+
+---
+
 ## [1.9.6] — 2026-12-01
 
 ### Ajouté
