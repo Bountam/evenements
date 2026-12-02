@@ -87,9 +87,9 @@ Définis dans `src/types.ts` et gérés par `src/utils/modeLock.ts` + `src/compo
 
 ## 5. Garde-fous du Design System (`DESIGN.md` & `scripts/check-design-tokens.js`)
 
-Toujours respecter le contrat [`DESIGN.md`](DESIGN.md) dans tout `src/` (thème clair mat par défaut, sombre via `.dark`) :
-- **Interdit :** `text-[...px]`, couleurs hexadécimales `[#...]`, espacements `p-0.2` / `m-0.2`, variantes `dark:`, classes Tailwind dynamiques (`bg-${color}`), `transition-all`, `alert()` natifs et emojis Unicode dans `src/components/`.
-- **Obligatoire :** tokens sémantiques (`bg-primary text-secondary`, `text-app-primary-ink` sur fond clair, `bg-app-card`, `bg-app-surface-subtle`, `text-app-text`, `text-app-text-muted`, `border-app-card-border`, `bg-*-soft` / `text-*`), primitives partagées (`Button`, `Card`, `Badge`, `EmptyState`, `SectionHeader`, `Modal`, `ScrollZone`) et casse phrase par défaut.
+Toujours respecter le contrat [`DESIGN.md`](DESIGN.md) et activer le skill projet `.agents/skills/insertech-mobile-first-design/SKILL.md` avant toute création ou refonte d'écran dans `src/` (thème clair mat par défaut, sombre via `.dark`) :
+- **Interdit (bloqué par `npm run lint`) :** `text-[...px]`, couleurs hexadécimales `[#...]`, espacements `p-0.2` / `m-0.2`, variantes `dark:`, classes Tailwind dynamiques (`bg-${color}`), `transition-all`, `rounded-3xl`, `tracking-widest`, `overflow-auto`/`scroll` hors `<ScrollZone>`, `h-screen`/`vh`, `alert()`/`confirm()` natifs et emojis Unicode dans `src/components/`.
+- **Obligatoire :** tokens sémantiques (`bg-primary text-secondary`, `text-app-primary-ink` sur fond clair, `bg-app-card`, `bg-app-surface-subtle`, `text-app-text`, `text-app-text-muted`, `border-app-card-border`, `bg-*-soft` / `text-*`), primitives partagées (`Button`, `Card`, `Badge`, `EmptyState`, `SectionHeader`, `Modal`, `ScrollZone`, `KpiFilterBar`), en-tête ≤ 3 emplacements, gabarit paysage 2 colonnes `court:`, 0 duplication DOM d'`id`, `<input type="file" className="hidden">`, casse phrase par défaut et validation `tests/zero-defilement.spec.ts` sur tous les rôles.
 
 ---
 
