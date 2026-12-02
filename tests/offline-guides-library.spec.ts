@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -25,14 +26,10 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
     await route.abort();
   });
 
-  // 1. Sur Laptop : ouvrir la Bibliothèque de guides hors-ligne depuis Plus et créer un guide Dell batterie + un guide Lenovo Linux
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Bibliothèque CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
-
-  await page.getByRole('button', { name: 'Plus' }).click();
-  await page.getByRole('button', { name: 'Bibliothèque de guides hors-ligne' }).click();
+  // 1. Sur Laptop : ouvrir la Bibliothèque de guides hors-ligne depuis Réglages -> Options et créer un guide Dell batterie
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Bibliothèque CI');
+  await allerSurReglages(page, /Options de l'activité/i);
+  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
   await expect(page.getByRole('heading', { name: 'Bibliothèque de guides hors-ligne' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Nouvelle fiche' }).click();
@@ -97,6 +94,7 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   }, TINY_PNG_DATA_URL);
 
   // 2. Inscrire un participant avec un Lenovo ThinkPad sous Linux souffrant de lenteur
+  await allerSurRole(page, /Animateur d'Accueil/i);
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();

@@ -27,11 +27,16 @@ import {
   Ticket,
   ClipboardCheck,
   BarChart3,
-  Smartphone
+  Smartphone,
+  Activity,
+  SlidersHorizontal,
+  ShieldCheck,
+  Zap
 } from 'lucide-react';
 import type { FileBackupState } from '../utils/backupFile';
 import type { SqliteBackupStatus } from '../utils/sqliteBackup';
 import type { SyncIndicatorColor } from '../network';
+import type { EventLiveSummary } from '../utils/adminMetrics';
 import { WORK_ROLE_LABELS } from '../utils/modeLock';
 import { readA11yPrefs, subscribeA11yPrefs, toggleA11yPref, type A11yPrefs } from '../utils/accessibility';
 import { motion, AnimatePresence } from 'motion/react';
@@ -41,6 +46,7 @@ import MoreMenu from './shared/MoreMenu';
 import VolunteerSurveyButton from './shared/VolunteerSurveyButton';
 import TabSwitcher, { type TabBadge, type TabItem } from './shared/TabSwitcher';
 import { MultiEventHeaderSelector } from './shared/MultiEventControlBar';
+import EventIconSwitcher from './admin/EventIconSwitcher';
 import BrandLogo from './shared/BrandLogo';
 import ScrollZone from './shared/ScrollZone';
 import Button from './shared/Button';
@@ -82,6 +88,16 @@ interface DashboardShellProps {
   modeControls?: React.ReactNode;
   // Kiosque verrouillé : pas de retour au menu principal ni de fenêtre réseau
   hideNavigation?: boolean;
+  // Nouvelle expérience Admin Mobile-First unifiée
+  isAdminSession?: boolean;
+  activeViewRole?: WorkRole;
+  onReturnToAdmin?: () => void;
+  onQuickActions?: () => void;
+  onCreateNewEvent?: () => void;
+  otherEventsAlertCount?: number;
+  currentEventAlertCount?: number;
+  allEvents?: EventSettings[];
+  eventSummaries?: Record<string, EventLiveSummary>;
   children: React.ReactNode;
 }
 
@@ -131,20 +147,34 @@ export default function DashboardShell({
   onOpenMobileInstall,
   modeControls = null,
   hideNavigation = false,
+  isAdminSession = false,
+  activeViewRole = workRole,
+  onReturnToAdmin,
+  onQuickActions,
+  onCreateNewEvent,
+  otherEventsAlertCount = 0,
+  currentEventAlertCount = 0,
+  allEvents = [],
+  eventSummaries = {},
   children
 }: DashboardShellProps) {
   const matrixInfo = MATRICES_LIST.find((m) => m.type === event.type) || MATRICES_LIST[0];
   const Icon = matrixInfo.icon;
-  const isPublicView = currentTab === 'public';
-  // Mode « Kiosque formulaire » d'une tablette : en-tête permanent épuré
-  const isKioskFormView = currentTab === 'formulaire';
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [a11yPrefs, setA11yPrefs] = useState<A11yPrefs>(readA11yPrefs);
   // Onglets en bas sur cellulaire en portrait (< 640 px), en colonne à gauche sur cellulaire en paysage (< 480 px de haut)
   const NARROW_QUERY = '(max-width: 639px), (max-height: 480px)';
   const [isNarrowScreen, setIsNarrowScreen] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia(NARROW_QUERY).matches : false
   );
+  const isUnifiedAdmin = Boolean(isAdminSession && activeViewRole === 'admin' && !isPublicWindow);
+  // Sur PC (grand écran), l'onglet Public affiche la vue projecteur épurée (avec bouton Mode Régie + Projecteur en en-tête).
+  // Sur cellulaire / tablette, il reste dans l'interface Admin comme Télécommande Écran Public.
+  const isProjectorView =
+    currentTab === 'public' && (isPublicWindow || !isAdminSession || (!isMobileDevice && !isNarrowScreen));
+  const isPublicView = isProjectorView;
+  // Mode « Kiosque formulaire » d'une tablette (ou Admin testant Kiosque) : en-tête permanent épuré
+  const isKioskFormView = currentTab === 'formulaire';
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [a11yPrefs, setA11yPrefs] = useState<A11yPrefs>(readA11yPrefs);
 
   useEffect(() => subscribeA11yPrefs(setA11yPrefs), []);
 
@@ -220,46 +250,63 @@ export default function DashboardShell({
   const partnerLogos: PartnerLogo[] = event.extraData?.partnerLogos || [];
 
   // Les onglets de régie du kiosque partagent un seul module : il reste monté (saisie, chronos, tirage)
-  const panelKey = event.type === 'kiosque_concours' && !isPublicView ? 'regie' : currentTab;
+  const panelKey = event.type === 'kiosque_concours' && !isPublicView && !isUnifiedAdmin ? 'regie' : currentTab;
 
   // Définir et filtrer les onglets selon la matrice active, le rôle et l'appareil
-  // - Écran Public : uniquement sur Laptop (!isMobileDevice)
-  // - Onglet Tirage : uniquement Admin
-  // - Juge Concours : uniquement le cockpit Pistes
-  // - Réparateur / Assistant : cockpit unique plein écran
   let tabs: TabItem[] = [];
-  if (event.type === 'reparothon') {
-    if (workRole === 'reparateur' || workRole === 'assistant') {
+  if (isUnifiedAdmin) {
+    tabs = [
+      {
+        id: 'direct',
+        label: 'Direct',
+        icon: Activity,
+        ...(currentEventAlertCount > 0
+          ? {
+              badge: {
+                text: String(currentEventAlertCount),
+                srText: `${currentEventAlertCount} alerte${currentEventAlertCount > 1 ? 's' : ''}`,
+                tone: 'warning',
+                pulse: true
+              }
+            }
+          : {})
+      },
+      { id: 'roles', label: 'Rôles', icon: UserCheck },
+      { id: 'reglages', label: 'Réglages', icon: SlidersHorizontal },
+      { id: 'public', label: 'Public', icon: Monitor }
+    ];
+  } else if (event.type === 'reparothon') {
+    if (activeViewRole === 'reparateur' || activeViewRole === 'assistant') {
       tabs = [];
     } else {
       tabs = [
         { id: 'accueil', label: "Console d'accueil", icon: ClipboardList },
-        { id: 'techniciens', label: workRole === 'accueil' ? "File d'attente & Tables" : 'Gestion Techniciens', icon: Wrench },
-        ...(!isMobileDevice ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
+        { id: 'techniciens', label: activeViewRole === 'accueil' ? "File d'attente & Tables" : 'Gestion Techniciens', icon: Wrench },
+        ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
       ];
     }
   } else if (event.type === 'install_fest_linux') {
     tabs = [
       { id: 'accueil', label: 'Accueil et suivi', icon: ClipboardList },
       { id: 'techniciens', label: 'Bénévoles', icon: Users },
-      ...(!isMobileDevice ? [{ id: 'public', label: 'Écran public', icon: Monitor }] : [])
+      ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran public', icon: Monitor }] : [])
     ];
   } else if (event.type === 'kiosque_concours') {
-    if (workRole === 'juge') {
+    if (activeViewRole === 'juge') {
       tabs = [];
     } else {
       tabs = [
         { id: 'pistes', label: 'Pistes', icon: Timer },
         { id: 'participants', label: 'Participants', icon: Users },
-        ...(workRole === 'admin' ? [{ id: 'tirage', label: 'Tirage', icon: Ticket }] : []),
-        ...(!isMobileDevice ? [{ id: 'public', label: 'Écran public', icon: Monitor }] : [])
+        ...(activeViewRole === 'admin' ? [{ id: 'tirage', label: 'Tirage', icon: Ticket }] : []),
+        ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran public', icon: Monitor }] : [])
       ];
     }
   } else {
     tabs = [
       { id: 'enregistrements', label: 'Présences & Inscriptions', icon: ClipboardCheck },
       { id: 'bilan', label: 'Bilan & Évaluation', icon: BarChart3 },
-      ...(!isMobileDevice ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
+      ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
     ];
   }
 
@@ -299,7 +346,21 @@ export default function DashboardShell({
               {a11yPrefs.highContrast && <Check size={13} aria-hidden="true" />}
             </Button>
 
-            {!isMobileDevice && !isNetworkClient && (
+            {isUnifiedAdmin && onQuickActions && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onQuickActions();
+                }}
+                className="w-full !justify-start"
+              >
+                <Zap size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Actions rapides</span>
+              </Button>
+            )}
+
+            {!isUnifiedAdmin && !isMobileDevice && !isNetworkClient && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -334,7 +395,7 @@ export default function DashboardShell({
               <span>{isLightTheme ? 'Passer au thème sombre' : 'Passer au thème clair'}</span>
             </Button>
 
-            {workRole === 'admin' && (
+            {!isUnifiedAdmin && activeViewRole === 'admin' && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -349,7 +410,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isMobileDevice && workRole === 'admin' && onOpenGuidesLibrary && (
+            {!isUnifiedAdmin && !isMobileDevice && activeViewRole === 'admin' && onOpenGuidesLibrary && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -364,7 +425,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isMobileDevice && workRole === 'admin' && onOpenMobileInstall && (
+            {!isUnifiedAdmin && !isMobileDevice && activeViewRole === 'admin' && onOpenMobileInstall && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -379,7 +440,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {fileBackupState !== 'unsupported' && onFileBackupClick && (
+            {!isUnifiedAdmin && fileBackupState !== 'unsupported' && onFileBackupClick && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -468,7 +529,18 @@ export default function DashboardShell({
             </button>
           )}
           <div className="flex items-center gap-1.5 shrink-0">
-            {!hideNavigation && isMobileDevice && onOpenRolePicker && (
+            {isAdminSession && !hideNavigation && onReturnToAdmin && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onReturnToAdmin}
+                title="Revenir au tableau de bord Administrateur"
+              >
+                <ShieldCheck size={14} aria-hidden="true" />
+                <span>Retour Admin</span>
+              </Button>
+            )}
+            {!isAdminSession && !hideNavigation && isMobileDevice && onOpenRolePicker && (
               <Button
                 size="sm"
                 onClick={onOpenRolePicker}
@@ -481,7 +553,7 @@ export default function DashboardShell({
             )}
             <VolunteerSurveyButton eventId={event.id} iconOnly />
             {modeControls}
-            {!hideNavigation && renderMoreMenu()}
+            {!hideNavigation && !isAdminSession && renderMoreMenu()}
           </div>
           </div>
         </header>
@@ -575,13 +647,25 @@ export default function DashboardShell({
               {!isPublicWindow && !hideNavigation && (
               <Button
                 size="sm"
-                onClick={() => onTabChange(tabs[0].id)}
+                onClick={() => onTabChange(tabs[0]?.id || 'direct')}
                 title="Basculer vers la console de régie"
                 aria-label="Basculer vers la console d'administration"
               >
                 <Settings2 size={14} className="text-app-primary-ink" aria-hidden="true" />
                 <span className="hidden md:inline">Mode Régie</span>
               </Button>
+              )}
+
+              {!isPublicWindow && !isMobileDevice && !isNetworkClient && (
+                <Button
+                  size="sm"
+                  onClick={onOpenPublicWindow}
+                  title="Ouvrir l'écran public dans une fenêtre dédiée au projecteur"
+                  aria-label="Ouvrir le projecteur"
+                >
+                  <MonitorUp size={14} className="text-app-primary-ink" aria-hidden="true" />
+                  <span className="hidden xl:inline">Projecteur</span>
+                </Button>
               )}
 
               <ThemeToggle isLightTheme={isLightTheme} onToggle={onToggleTheme} />
@@ -607,38 +691,52 @@ export default function DashboardShell({
           className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
         >
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
-          {/* Logo Insertech (Menu principal) + Titre court cliquable sur Laptop */}
-          <div className="flex items-center gap-2 shrink">
-            {hideNavigation ? (
-              <div className="shrink-0">
-                <BrandLogo size="md" alt="Insertech Événements" />
-              </div>
+          {/* Gauche : Icône Événement cliquable (Admin) ou Logo Insertech (Rôle terrain) */}
+          <div className="flex items-center gap-2 min-w-0 shrink">
+            {isUnifiedAdmin && onSelectEvent ? (
+              <EventIconSwitcher
+                activeEvent={event}
+                allEvents={allEvents.length > 0 ? allEvents : [event]}
+                summaries={eventSummaries}
+                otherAlertsCount={otherEventsAlertCount}
+                onSelectEvent={onSelectEvent}
+                onLeaveToControlTower={onLeaveEvent}
+                onCreateNewEvent={onCreateNewEvent}
+              />
             ) : (
-              <button
-                type="button"
-                onClick={onLeaveEvent}
-                title="Menu principal (l'activité reste enregistrée)"
-                aria-label="Menu principal"
-                className="shrink-0 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-xl"
-              >
-                <BrandLogo size="md" alt="Insertech Événements" />
-              </button>
-            )}
+              <>
+                {hideNavigation ? (
+                  <div className="shrink-0">
+                    <BrandLogo size="md" alt="Insertech Événements" />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onLeaveEvent}
+                    title="Menu principal (l'activité reste enregistrée)"
+                    aria-label="Menu principal"
+                    className="shrink-0 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-xl"
+                  >
+                    <BrandLogo size="md" alt="Insertech Événements" />
+                  </button>
+                )}
 
-            <Icon size={15} className="text-app-primary-ink shrink-0 hidden sm:block" aria-hidden="true" />
-            {!isMobileDevice && !isPublicWindow && onSelectEvent ? (
-              <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
-            ) : (
-              <h1
-                className="text-sm sm:text-base font-bold text-app-text truncate font-display max-w-[130px] sm:max-w-[240px] md:max-w-[300px]"
-                title={event.name}
-              >
-                {event.name}
-              </h1>
+                <Icon size={15} className="text-app-primary-ink shrink-0 hidden sm:block" aria-hidden="true" />
+                {!isMobileDevice && !isPublicWindow && !isAdminSession && onSelectEvent ? (
+                  <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
+                ) : (
+                  <h1
+                    className="text-sm sm:text-base font-bold text-app-text truncate font-display max-w-[130px] sm:max-w-[240px] md:max-w-[300px]"
+                    title={event.name}
+                  >
+                    {event.name}
+                  </h1>
+                )}
+              </>
             )}
           </div>
 
-          {/* Onglets compacts dans l'en-tête sur >= 640px (sur mobile, barre fixe en bas) */}
+          {/* Onglets compacts dans l'en-tête sur >= 640px (sur mobile, barre fixe en bas / rail gauche) */}
           {!isNarrowScreen && tabsWithBadges.length > 0 && (
             <TabSwitcher
               tabs={tabsWithBadges}
@@ -649,9 +747,22 @@ export default function DashboardShell({
             />
           )}
 
-          {/* Actions icônes seules & commandes par rôle */}
+          {/* Droite : strictement minimaliste en Admin (Wi-Fi + Action rapide / Menu), Retour Admin sur rôle terrain */}
           <div className="flex items-center justify-end gap-1.5 shrink-0">
-            {isMobileDevice && !hideNavigation && onOpenRolePicker && (
+            {isAdminSession && activeViewRole !== 'admin' && !hideNavigation && onReturnToAdmin && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onReturnToAdmin}
+                title={`Quitter ${WORK_ROLE_LABELS[activeViewRole]} et revenir en Administrateur`}
+                className="min-h-9 px-2.5 sm:px-3"
+              >
+                <ShieldCheck size={14} aria-hidden="true" />
+                <span>Retour Admin</span>
+              </Button>
+            )}
+
+            {!isAdminSession && isMobileDevice && !hideNavigation && onOpenRolePicker && (
               <Button
                 size="sm"
                 onClick={onOpenRolePicker}
@@ -663,7 +774,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {workRole === 'kiosque_formulaire' && modeControls}
+            {activeViewRole === 'kiosque_formulaire' && modeControls}
 
             {!hideNavigation && (
               <Button
@@ -677,34 +788,41 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {mismatchedClientVersions.map((clientVer) => (
-              <span
-                key={clientVer}
-                role="status"
-                title={`Version différente : tablette en ${clientVer}, PC en ${currentVersion}`}
-                className="hidden sm:inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border bg-warning-soft border-warning-border text-warning text-micro font-semibold shrink-0"
-              >
-                <AlertTriangle size={13} aria-hidden="true" />
-                <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
-              </span>
-            ))}
+            {isUnifiedAdmin ? (
+              onQuickActions && currentTab === 'direct' ? (
+                <Button
+                  variant="primary"
+                  size="icon-sm"
+                  onClick={onQuickActions}
+                  aria-label="Actions rapides"
+                  title="Actions rapides (Message flash, appel, tirage, état)"
+                >
+                  <Zap size={16} aria-hidden="true" />
+                </Button>
+              ) : (
+                renderMoreMenu()
+              )
+            ) : (
+              <>
+                {mismatchedClientVersions.map((clientVer) => (
+                  <span
+                    key={clientVer}
+                    role="status"
+                    title={`Version différente : tablette en ${clientVer}, PC en ${currentVersion}`}
+                    className="hidden sm:inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border bg-warning-soft border-warning-border text-warning text-micro font-semibold shrink-0"
+                  >
+                    <AlertTriangle size={13} aria-hidden="true" />
+                    <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
+                  </span>
+                ))}
 
-            {workRole !== 'reparateur' && <VolunteerSurveyButton eventId={event.id} iconOnly />}
+                {activeViewRole !== 'reparateur' && !isAdminSession && (
+                  <VolunteerSurveyButton eventId={event.id} iconOnly />
+                )}
 
-            {workRole === 'admin' && (
-              <Button
-                size="icon-sm"
-                onClick={onExportData}
-                data-testid="btn-open-impact-report"
-                aria-label="Rapport d'Impact"
-                title="Rapport d'Impact (Excel, Markdown, LaTeX, CSV, JSON)"
-                className="!bg-app-primary-soft text-app-primary-ink !border-app-primary-soft-border shrink-0"
-              >
-                <BarChart3 size={16} aria-hidden="true" />
-              </Button>
+                {!isAdminSession && renderMoreMenu()}
+              </>
             )}
-
-            {renderMoreMenu()}
           </div>
           </div>
         </header>
@@ -715,8 +833,9 @@ export default function DashboardShell({
       {(() => {
         const hasInternalScroll =
           isPublicView ||
+          isUnifiedAdmin ||
           event.type === 'kiosque_concours' ||
-          (event.type === 'reparothon' && (workRole === 'reparateur' || (workRole === 'accueil' && currentTab === 'gestion')));
+          (event.type === 'reparothon' && (activeViewRole === 'reparateur' || (activeViewRole === 'accueil' && currentTab === 'gestion')));
         const mainSpacing = isPublicView
           ? 'p-2 sm:p-4 flex flex-col'
           : event.type === 'kiosque_concours'

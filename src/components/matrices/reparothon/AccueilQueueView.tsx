@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Megaphone, PackagePlus, Search, Clock } from 'lucide-react';
+import { Clock, HandHeart, Megaphone, PackagePlus, Search } from 'lucide-react';
 import type { EventSettings, RepairTicket, Technician } from '../../../types';
 import { networkManager } from '../../../network';
 import { TICKET_STATUS_LABELS } from '../../../utils/repairLexicon';
@@ -138,6 +138,11 @@ export default function AccueilQueueView({
             const waitMin = Math.max(0, Math.round((Date.now() - t.createdAt) / 60000));
             const tech = technicians.find((tc) => tc.id === t.assignedTechId);
             const tableNum = t.extraData?.tableNumber ?? tech?.tableNumber;
+            const isVolunteerCandidate = Boolean(t.extraData?.contact?.wantsToVolunteer);
+            const visitorPronouns =
+              typeof t.extraData?.contact?.pronouns === 'string'
+                ? t.extraData.contact.pronouns.trim()
+                : '';
             return (
               <div
                 key={t.id}
@@ -146,9 +151,18 @@ export default function AccueilQueueView({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="font-bold font-display text-app-text text-base uppercase">{t.visitorName}</h4>
+                    {visitorPronouns && (
+                      <span className="text-xs text-app-text-muted">({visitorPronouns})</span>
+                    )}
                     <span className="text-micro px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border font-bold uppercase">
                       {t.objectName}
                     </span>
+                    {isVolunteerCandidate && (
+                      <span className="text-micro bg-app-primary-soft text-app-primary-ink border border-primary/40 px-2 py-0.5 rounded-full font-bold uppercase inline-flex items-center gap-1">
+                        <HandHeart size={11} aria-hidden="true" />
+                        <span>Futur bénévole</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-app-text-muted">
                     {t.status === 'en_attente'

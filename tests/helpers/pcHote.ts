@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { FakeTablette } from './fakeTablette';
+import { creerEvenement } from './adminNav';
 
 // PC hôte dans la page : crée un kiosque-concours, ouvre la session réseau et renvoie code + clé.
 // Le compagnon du lanceur est simulé (liste /tablettes) ; toute requête qui sortirait de la machine est bloquée.
@@ -30,11 +31,7 @@ export async function preparerPcHote(page: Page, tablettes: () => FakeTablette[]
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`http://localhost:4173/?stockage=${compagnon}&cle=test`);
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill(nom);
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
-  await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+  await creerEvenement(page, /Kiosque-concours/, nom);
   await page.getByRole('button', { name: /Synchronisation réseau/ }).click();
   await page.getByRole('button', { name: 'Créer la session hôte' }).click();
   const code = (await page.getByTestId('code-session').innerText()).trim();

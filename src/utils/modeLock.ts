@@ -284,6 +284,33 @@ export const MOBILE_ONBOARDED_KEY = 'insertech_mobile_onboarded';
 export const MOBILE_VOLUNTEER_NAME_KEY = 'insertech_mobile_volunteer_name';
 export const MOBILE_TECH_ID_KEY = 'insertech_mobile_tech_id';
 export const JUDGE_DEVICE_ID_KEY = 'insertech_judge_device_id';
+export const ADMIN_UNLOCKED_SESSION_KEY = 'insertech_admin_unlocked';
+
+export function readAdminUnlocked(): boolean {
+  if (getDeviceRole() !== 'tablette') return true;
+  try {
+    return sessionStorage.getItem(ADMIN_UNLOCKED_SESSION_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveAdminUnlocked(unlocked: boolean) {
+  try {
+    if (unlocked) sessionStorage.setItem(ADMIN_UNLOCKED_SESSION_KEY, 'true');
+    else sessionStorage.removeItem(ADMIN_UNLOCKED_SESSION_KEY);
+  } catch {
+    // Stockage de session indisponible
+  }
+}
+
+/** Rôles terrain disponibles pour un type d'événement donné (hors Admin et Écran Public). */
+export function getAvailableRolesForEvent(eventType: EventSettings['type']): WorkRole[] {
+  if (eventType === 'reparothon') return ['accueil', 'reparateur', 'assistant', 'kiosque_formulaire'];
+  if (eventType === 'kiosque_concours') return ['juge', 'accueil', 'kiosque_formulaire'];
+  if (eventType === 'install_fest_linux') return ['accueil', 'reparateur', 'kiosque_formulaire'];
+  return ['formateur', 'accueil', 'kiosque_formulaire'];
+}
 
 export const WORK_ROLES: WorkRole[] = [
   'admin',

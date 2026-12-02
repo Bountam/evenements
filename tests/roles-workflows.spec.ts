@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -16,10 +17,8 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.goto(URL);
 
   // 1. Laptop (Admin) : Créer un Réparothon et inscrire un appareil (1 question/écran)
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Rôles CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Rôles CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
@@ -105,10 +104,8 @@ test('Formateur sur tablette : évaluation Avant / Pendant / Après (+X niveaux 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /Formation Réparothon/i }).click();
-  await page.locator('#eventName').fill('Formation CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /Formation Réparothon/i, 'Formation CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.locator('#att-displayName').fill('Camille Bouchard');
   await page.getByRole('button', { name: 'Suivant' }).click();

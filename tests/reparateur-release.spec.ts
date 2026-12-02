@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -30,10 +31,8 @@ test('Réparateur : Remettre en file un appareil pris par erreur puis en prendre
   await page.goto(URL);
 
   // 1. Créer un Réparothon et inscrire deux appareils
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Retour File');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Retour File');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await inscrireAppareil(page, 'Sophie Côté', '514 555-1001');
   await inscrireAppareil(page, 'Marc Bouchard', '514 555-1002');
@@ -79,10 +78,8 @@ test('Réparothon : Premier arrivé, premier servi et remise en fin de file pour
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon FIFO');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon FIFO');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   // Inscrire Alice (2 appareils : Tablette en 1er puis Portable) avant Bruno (Portable compatible)
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Tablette' }).click();

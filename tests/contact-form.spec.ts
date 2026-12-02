@@ -2,16 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = pathToFileURL(path.resolve('dist/index.html')).href;
 
 async function openContest(page: Page) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill('Formulaire de contact CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /Kiosque-concours/, 'Formulaire de contact CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
   await page.getByRole('tab', { name: 'Participants' }).click();
 }
 
@@ -107,10 +106,8 @@ test('Formulaire de contact : réparothon et activité générique', async ({ pa
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Cellulaire' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Samsung' }).click();
   await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'Galaxy S' }).click();
@@ -128,14 +125,14 @@ test('Formulaire de contact : réparothon et activité générique', async ({ pa
   await expect(page.getByText('Cochez ce consentement ou retirez les coordonnées.')).toBeVisible();
   await page.locator('#rp-consentActivity').check();
   await page.locator('form button[type="submit"]').first().click();
-  await page.getByRole('tab', { name: 'Gestion Techniciens' }).click();
+  await page.getByRole('tab', { name: "File d'attente & Tables" }).click();
   await expect(page.getByText('Sophie Côté').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Menu principal' }).click();
-  await page.getByRole('radio', { name: /Fresque du Numérique/ }).click();
-  await page.locator('#eventName').fill('Fresque CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await page.getByRole('button', { name: 'Retour Admin' }).click();
+  await page.getByRole('button', { name: /Changer d'événement/i }).click();
+  await page.getByRole('button', { name: 'Tour de contrôle' }).click();
+  await creerEvenement(page, /Fresque du Numérique/, 'Fresque CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
   await page.locator('#att-displayName').fill('Jean Tremblay');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#att-email').fill('jean');
@@ -156,7 +153,7 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
 
-  await page.getByRole('button', { name: 'Plus' }).click();
+  await page.getByRole('button', { name: 'Menu administrateur' }).click();
   await page.getByRole('button', { name: 'Devenir bénévole' }).click();
   const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
   await expect(dialog).toBeVisible();
@@ -198,7 +195,7 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
 test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpage auto du nom', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('button', { name: 'Plus' }).click();
+  await page.getByRole('button', { name: 'Menu administrateur' }).click();
   await page.getByRole('button', { name: 'Devenir bénévole' }).click();
   const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
   await dialog.locator('#vol-displayName').fill('Nadia Pelletier');
@@ -220,8 +217,8 @@ test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpag
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Plus' }).click();
-  await page.getByRole('button', { name: 'Exporter tous les contacts (xlsx)' }).click();
+  await page.getByRole('button', { name: 'Menu administrateur' }).click();
+  await page.getByRole('button', { name: 'Exporter tous les contacts (.xlsx)' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^contacts_insertech_\d{4}-\d{2}-\d{2}\.xlsx$/);
 
@@ -250,10 +247,8 @@ test("Réparothon : Étape 4 bénévolat conditionnelle et sobriété de l'Étap
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Étape 4 CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Étape 4 CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
@@ -301,7 +296,7 @@ test("Réparothon : Étape 4 bénévolat conditionnelle et sobriété de l'Étap
   await page.getByRole('button', { name: /Valider et enregistrer 1 appareil/i }).click();
   await expect(page.getByText('Appareil enregistré pour Marc Lavoie !')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Gestion Techniciens' }).click();
+  await page.getByRole('tab', { name: "File d'attente & Tables" }).click();
   await expect(page.getByText('Marc Lavoie').first()).toBeVisible();
   await expect(page.getByText('(il / iel)').first()).toBeVisible();
   await expect(page.getByText('Futur bénévole').first()).toBeVisible();

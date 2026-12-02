@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -143,10 +144,8 @@ test('ReparateurCockpit tablette : diagnostic multi-choix, encyclopédie locale 
   await page.goto(URL);
 
   // 1. Créer un Réparothon et inscrire un appareil ThinkPad T480 (Alimentation + Surchauffe)
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Diagnostic CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Diagnostic CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
@@ -236,10 +235,8 @@ test('Guides : aucun flicker ni perte de défilement ou de fiche ouverte lors d�
 
   await page.setViewportSize({ width: 412, height: 800 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Anti-Flicker');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Anti-Flicker');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Asus' }).click();
@@ -318,13 +315,10 @@ test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien ve
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon iFixit CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon iFixit CI');
 
-  await page.getByRole('button', { name: 'Plus' }).click();
-  await page.getByRole('button', { name: 'Bibliothèque de guides hors-ligne' }).click();
+  await allerSurReglages(page, /Options de l'activité/i);
+  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
   await expect(page.getByText(/\d+ fiches Insertech/)).toBeVisible();
   await page.getByRole('tab', { name: 'Articles iFixit' }).click();
 

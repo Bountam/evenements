@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = pathToFileURL(path.resolve('dist/index.html')).href;
 
@@ -11,10 +12,8 @@ test('Install Fest : inscription, assignation et installation terminée', async 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
 
-  await page.getByRole('radio', { name: /Install Fest/ }).click();
-  await page.locator('#eventName').fill('Install Fest CI');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /Install Fest/, 'Install Fest CI');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('tab', { name: 'Bénévoles' }).click();
   await page.getByLabel('Nom', { exact: true }).fill('Gabriel Roy');

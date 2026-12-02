@@ -13,6 +13,6 @@ test('PWA — démarrage hors ligne depuis le cache du service worker', async ({
 
   await context.setOffline(true);
   await page.goto('http://localhost:4173/?rejoindre=HORSLIGNE');
-  await expect(page.getByRole('heading', { name: 'Insertech Événements' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
   await context.setOffline(false);
 });

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { FakeTablette } from './helpers/fakeTablette';
 import { preparerPcHote } from './helpers/pcHote';
+import { allerSurRole } from './helpers/adminNav';
 
 // Plan v1.9, étape 4 : chaque juge a ses pistes, réservées par le PC hôte. Deux juges qui agissent dans
 // la même seconde ne peuvent plus écraser le joueur de l'autre.
@@ -67,6 +68,7 @@ test('Juges : pistes réservées par le PC, refus clair, aucun joueur écrasé e
 
     // 6. Sur le laptop, « Libérer » rend la piste 2 (réservée, libre) disponible
     await page.keyboard.press('Escape');
+    await allerSurRole(page, /Animateur d'Accueil/i);
     await page.getByRole('tab', { name: 'Pistes' }).click();
     autre.recus.length = 0;
     await page.getByRole('button', { name: /Libérer la piste 2 réservée/ }).click();

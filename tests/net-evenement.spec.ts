@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FakeTablette } from './helpers/fakeTablette';
 import { evenementsAEffacer } from '../src/net/purge';
+import { creerEvenement } from './helpers/adminNav';
 
 // Plan v1.9, étape 2 : une tablette ne reçoit que les données de l'événement auquel elle est inscrite,
 // à la connexion comme en direct, et ne peut pas écrire dans un autre événement.
@@ -33,11 +34,7 @@ async function preparerPc(page: Page, tablettes: () => FakeTablette[]) {
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
-  await page.locator('#eventName').fill('Événement A');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
-  await expect(page.getByRole('tab', { name: 'Pistes' })).toBeVisible();
+  await creerEvenement(page, /Kiosque-concours/, 'Événement A');
 
   // Un 2e événement et des participants des deux côtés, écrits directement dans la base du PC
   const eventA = await page.evaluate(async () => {

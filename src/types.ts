@@ -8,6 +8,8 @@ export type EventType =
   | 'conference_pollution'
   | 'communaute_pratique';
 
+export type EventStatus = 'a_venir' | 'en_cours' | 'termine' | 'archive';
+
 export interface EventSettings {
   id: string;
   name: string;
@@ -16,6 +18,7 @@ export interface EventSettings {
   location: string;
   partner?: string;
   place?: string;
+  status?: EventStatus;
   extraData?: Record<string, any>; // Pour la flexibilité sans mise à jour de schéma
   tags?: string[];
   createdAt: number;

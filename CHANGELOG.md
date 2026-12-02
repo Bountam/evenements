@@ -4,6 +4,27 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.6] — 2026-12-01
+
+### Ajouté
+- **Tour de contrôle Administrateur mobile-first (`src/components/admin/AdminControlTower.tsx`, `src/utils/adminMetrics.ts`) :**
+  - Accueil Administrateur repensé « 1 coup d'œil » avec priorité aux événements `En cours`, 3 KPIs temps réel, pastille d'alerte, 1 CTA principal contextuel (`Piloter` / `Préparer` / `Consulter`) et 4 filtres de statut (`En cours`, `À venir`, `Terminé`, `Archivé`).
+- **Cycle de vie explicite des événements (`src/types.ts`, `src/utils/eventStatus.ts`) :**
+  - Statuts `a_venir`, `en_cours`, `termine` et `archive` gérables depuis la création, le panneau `Infos, État & Partenaires`, la feuille d'actions rapides et les filtres de la Tour de contrôle (rétrocompatibilité automatique avec `archived` et les dates existantes).
+- **Assistant de création en 3 étapes (`src/components/admin/EventCreationWizard.tsx`) :**
+  - Parcours modale séquentiel (1. Type d'activité → 2. Nom, date, ville et état → 3. Options, logos partenaires compressés et importation de gabarit).
+- **Navigation Admin unifiée à 4 onglets & pouvoirs complets sur cellulaire (`src/components/DashboardShell.tsx`, `src/components/admin/AdminDirectView.tsx`, `src/components/admin/AdminRoleSwitcherView.tsx`, `src/components/admin/AdminSettingsHub.tsx`, `src/components/admin/AdminPublicControlView.tsx`, `src/components/admin/AdminQuickActionsSheet.tsx`, `src/components/admin/EventIconSwitcher.tsx`) :**
+  - 4 onglets identiques pour les 8 types d'événements (`Direct`, `Rôles`, `Réglages`, `Public`), bascule de rôle terrain en 1 tap avec pilule persistante `Retour Admin`, hub Réglages en 5 cartes sur mobile, télécommande Écran Public sur cellulaire/tablette, sélecteur multi-événements par icône avec badge d'alertes des autres événements actifs, et accès Admin protégé par NIP (4 chiffres) sur mobile Web/PWA et Android (`src/utils/modeLock.ts`, `src/network.ts`).
+
+### Amélioré
+- **Ergonomie paysage & zéro chevauchement (`src/components/DashboardShell.tsx`, `src/components/matrices/reparothon/AccueilQueueView.tsx`, `src/components/matrices/reparothon/ReparateurCockpit.tsx`, `src/App.tsx`) :**
+  - En-tête Administrateur compact à 3 emplacements sans superposition, rail latéral étroit en mode paysage court (`court:`), affichage des pronoms et du badge `Futur bénévole` dans la vue file de l'Animateur d'Accueil, et synchronisation immédiate de la suggestion de diagnostic dans `ReparateurCockpit`.
+
+### Tests
+- Ajout de `tests/admin-mobile-first.spec.ts` et `tests/helpers/adminNav.ts` ; mise à jour des tests E2E multiplateformes et de non-défilement (`tests/zero-defilement.spec.ts`, `tests/ui-smoke.spec.ts`, `tests/contact-form.spec.ts`, `tests/encyclopedie-complete.spec.ts`, etc.).
+
+---
+
 ## [1.9.5] — 2026-12-01
 
 ### Ajouté

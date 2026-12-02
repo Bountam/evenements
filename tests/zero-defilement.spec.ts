@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ECRANS, mesurer, SIMULATE_ANDROID, URL, type Mesure } from './helpers/ecrans';
+import { creerEvenement } from './helpers/adminNav';
 
 // Plan v1.9, étape 7 : pour chaque écran et chaque taille, la page ne défile pas, rien ne défile en dehors
 // d'une ScrollZone, la zone « page » de l'écran tient sans défiler, et le bouton principal est visible.
@@ -53,10 +54,7 @@ test('Stabilité du défilement en tablette paysage (14 appareils en attente, sa
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Scroll Paysage');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Scroll Paysage');
 
   // Injecter 14 tickets en attente dans IndexedDB pour tester une vraie liste longue
   await page.evaluate(async () => {
@@ -139,10 +137,7 @@ test('En-tête mobile : réserve l’espace de la barre d’état Android (--saf
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Safe Area');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Safe Area');
 
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();

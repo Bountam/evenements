@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 import { deflateSync } from 'node:zlib';
 import { GUIDES_LOCAUX } from '../src/data/guidesLocaux';
 import { BIOS_KEYS_CATALOG, ERROR_CODES_CATALOG, QUICK_COMMANDS_CATALOG } from '../src/data/boiteAOutils';
@@ -91,10 +92,8 @@ test('Cockpit Réparateur complet : diagnostic multi-choix, pont, boîte à outi
   await page.goto(URL);
 
   // 1. Créer un Réparothon + inscrire un ThinkPad T480 (Ne démarre pas)
-  await page.getByRole('radio', { name: /^Réparothon/ }).click();
-  await page.locator('#eventName').fill('Réparothon Encyclopédie E2E');
-  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await creerEvenement(page, /^Réparothon/, 'Réparothon Encyclopédie E2E');
+  await allerSurRole(page, /Animateur d'Accueil/i);
 
   await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
   await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
@@ -199,8 +198,8 @@ test('Cockpit Réparateur complet : diagnostic multi-choix, pont, boîte à outi
     delete (window as any).androidBridge;
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Plus' }).click();
-  await page.getByRole('button', { name: 'Bibliothèque de guides hors-ligne' }).click();
+  await allerSurReglages(page, /Options de l'activité/i);
+  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
 
   await page.getByRole('tab', { name: /Notes & Retours/i }).click();
   await expect(page.getByText('Penser à couper le TPM avant clonage ThinkPad T480')).toBeVisible();
