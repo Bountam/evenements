@@ -47,11 +47,13 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.locator('#mob-vol-displayName').fill('Marc Juge');
   await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
 
-  // En rôle Juge : pas d'Écran Public, pas de Tirage, pas de Rapport d'Impact, un seul bouton Rôle
+  // En rôle Juge : pas d'Écran Public, pas de Tirage, pas de Rapport d'Impact ; Changer de rôle est dans Plus
   await expect(page.getByRole('tab', { name: /Tirage/i })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /Écran public/i })).toHaveCount(0);
   await expect(page.getByTestId('btn-open-impact-report')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Animateur Juge' })).toBeVisible();
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Changer de rôle \(Animateur Juge\)/i })).toBeVisible();
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
 
   // 4. Inscrire 2 joueurs directement devant le juge (1 question par écran -> Récapitulatif)
   await page.getByRole('button', { name: /Inscrire mon 1er joueur/i }).click();

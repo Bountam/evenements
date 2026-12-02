@@ -225,6 +225,59 @@ export const ECRANS: Ecran[] = [
       await creerActivite(page, /^Réparothon/, 'Réparothon Réglages');
       await page.getByRole('tab', { name: 'Réglages' }).click();
     }
+  },
+  {
+    id: 'accueil-inscription',
+    titre: 'Accueil : Inscription Réparothon',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Accueil');
+      await allerSurRole(page, /Animateur d'Accueil/i);
+      await expect(page.getByRole('group', { name: "Catégorie d'appareil" })).toBeVisible();
+    }
+  },
+  {
+    id: 'accueil-file',
+    titre: "Accueil : File d'attente & Tables",
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon File');
+      await allerSurRole(page, /Animateur d'Accueil/i);
+      await inscrireAppareil(page, 'Luc Tremblay');
+      await page.getByRole('tab', { name: "File d'attente & Tables" }).click();
+      await expect(page.getByText('Luc Tremblay').first()).toBeVisible();
+    }
+  },
+  {
+    id: 'assistant-cockpit',
+    titre: 'Assistant : Cockpit prioritaire',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Assistant');
+      await allerSurRole(page, /Animateur Assistant/i);
+      await expect(page.getByRole('region', { name: "Action prioritaire de l'assistant" })).toBeVisible();
+    }
+  },
+  {
+    id: 'formateur-eval',
+    titre: 'Formateur : Évaluation guidée',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /Formation Réparothon/i, 'Formation Eval');
+      await allerSurRole(page, /Formateur/i);
+      await page.getByRole('tab', { name: 'Bilan & Évaluation' }).click();
+      await expect(page.getByText(/Évaluation Formateur/i)).toBeVisible();
+    }
+  },
+  {
+    id: 'installfest-accueil',
+    titre: 'Install Fest : Inscription',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await creerActivite(page, /Install Fest/i, 'InstallFest Accueil');
+      await allerSurRole(page, /Animateur d'Accueil/i);
+      await expect(page.getByRole('heading', { name: 'Nouvelle inscription' })).toBeVisible();
+    }
   }
 ];
 
