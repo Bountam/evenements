@@ -21,6 +21,8 @@ function problemes(m: Mesure): string[] {
   for (const z of m.zonesPage) p.push(`l'écran ne tient pas (+${z.oy}px de haut, +${z.ox}px de large)`);
   for (const z of m.zonesImbriquees) p.push(`ScrollZone imbriquée : <${z.tag} class="${z.cls}"> (+${z.oy}/${z.ox}px)`);
   for (const z of m.horsZone) p.push(`défilement hors ScrollZone : <${z.tag} class="${z.cls}"> (+${z.oy}/${z.ox}px)`);
+  for (const d of m.debordementsControles) p.push(d);
+  if (m.champActif && !m.champActif.visible) p.push(`champ actif hors écran : « ${m.champActif.label} »`);
   if (m.principal && !m.principal.visible) p.push(`bouton principal hors écran : « ${m.principal.texte} »`);
   return p;
 }
@@ -31,17 +33,39 @@ for (const ecran of ECRANS) {
     await ecran.preparer(page);
     const echecs: string[] = [];
     for (const taille of ecran.tailles) {
-      const hauteurs = ecran.clavier ? [taille.height, Math.round(taille.height * 0.6)] : [taille.height];
+      const hauteurs = ecran.clavier ? [taille.height, Math.round(taille.height * 0.55)] : [taille.height];
       for (const height of hauteurs) {
         await page.setViewportSize({ width: taille.width, height });
-        await page.waitForTimeout(350);
+        if (ecran.clavier && height < taille.height) {
+          const textInput = page.locator(
+            'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea'
+          ).first();
+          if (await textInput.count()) {
+            await textInput.focus();
+          }
+          await page.waitForTimeout(350);
+        } else {
+          await page.evaluate(() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            delete document.documentElement.dataset.keyboardOpen;
+          });
+          await page.waitForTimeout(350);
+        }
         const m = await mesurer(page);
         const nom = `${ecran.id}--${taille.width}x${height}`;
         fs.mkdirSync(DOSSIER, { recursive: true });
         await page.screenshot({ path: path.join(DOSSIER, `${nom}.png`) });
         const p = problemes(m);
-        // Clavier ouvert : seul le bouton principal doit rester visible (le reste peut défiler dans sa zone)
-        const retenus = height === taille.height ? p : p.filter((x) => x.startsWith('bouton principal') || x.startsWith('page'));
+        // Clavier ouvert : le champ actif, le bouton principal et le cadrage global doivent rester visibles
+        const retenus =
+          height === taille.height
+            ? p
+            : p.filter(
+                (x) =>
+                  x.startsWith('bouton principal') ||
+                  x.startsWith('champ actif') ||
+                  x.startsWith('page')
+              );
         if (retenus.length) echecs.push(`${taille.nom} ${taille.width}x${height} : ${retenus.join(' ; ')}`);
       }
     }
