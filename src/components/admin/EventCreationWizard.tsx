@@ -292,10 +292,10 @@ export default function EventCreationWizard({
       }
     >
       {step === 1 && (
-        <div role="radiogroup" aria-label="Choisir le type d'activité" className="space-y-4">
+        <div role="radiogroup" aria-label="Choisir le type d'activité" className="@container space-y-4">
           <div className="space-y-2">
             <p className="text-xs font-semibold text-app-text-muted">Activités terrain & réparation</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
               {terrainMatrices.map((matrix) => {
                 const Icon = matrix.icon;
                 const selected = selectedType === matrix.type;
@@ -363,7 +363,7 @@ export default function EventCreationWizard({
       )}
 
       {step === 2 && (
-        <div className="space-y-4">
+        <div className="@container space-y-4">
           {activeMatrix && (
             <div className="flex items-center justify-between gap-2">
               <Badge tone={activeMatrix.badgeTone}>{activeMatrix.title}</Badge>
@@ -371,8 +371,8 @@ export default function EventCreationWizard({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1 sm:col-span-2">
+          <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
+            <div className="space-y-1 @md:col-span-2">
               <label htmlFor="eventName" className={fieldLabelClass}>
                 Nom de l'événement <span className="text-app-primary-ink">*</span>
               </label>

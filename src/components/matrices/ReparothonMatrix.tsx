@@ -1522,10 +1522,28 @@ export default function ReparothonMatrix({
           }
         >
           {/* Barre d'étapes 1 - 2 - 3 (- 4 conditionnelle) + fil d'Ariane cliquable */}
-          <div className="shrink-0 bg-app-card border border-app-card-border p-3.5 sm:p-5 court:p-3 rounded-2xl shadow-lg space-y-3 court:space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 bg-app-card border border-app-card-border p-3 sm:p-4 court:p-3 clavier:p-2 rounded-2xl shadow-lg space-y-2.5 court:space-y-2 clavier:space-y-0">
+            <div className="hidden clavier:flex items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-app-primary-ink">
+                Étape {wizardStep} sur {showVolunteerStep ? 4 : 3} ·{' '}
+                {wizardStep === 1
+                  ? 'Appareil'
+                  : wizardStep === 2
+                    ? 'Problème'
+                    : wizardStep === 3
+                      ? 'Participant'
+                      : 'Bénévolat'}
+              </span>
+              {queuedDevices.length > 0 && (
+                <span className="text-app-text-muted">
+                  {queuedDevices.length} appareil{queuedDevices.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 clavier:hidden">
               <div>
-                <span className="text-micro font-bold text-app-primary-ink block">
+                <span className="text-micro font-semibold text-app-primary-ink block">
                   Accueil Réparothon • 1 question à la fois
                 </span>
                 <h2 className="text-base sm:text-xl font-display font-bold text-app-text tracking-wide">
@@ -1543,9 +1561,9 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={handleOpenCartFromBadge}
-                  className="min-h-11 px-3.5 py-2 rounded-2xl bg-app-primary-soft border-2 border-primary text-app-primary-ink font-display font-bold uppercase text-xs flex items-center gap-2 cursor-pointer hover:bg-primary/25 transition-colors"
+                  className="min-h-11 px-3 py-1.5 rounded-xl bg-app-primary-soft border-2 border-primary text-app-primary-ink font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer hover:bg-primary/25 transition-colors"
                 >
-                  <PackagePlus size={16} aria-hidden="true" />
+                  <PackagePlus size={15} aria-hidden="true" />
                   <span>
                     Fiche : {queuedDevices.length} appareil{queuedDevices.length > 1 ? 's' : ''}
                   </span>
@@ -1555,11 +1573,11 @@ export default function ReparothonMatrix({
 
             {/* Étapes principales 1 - 2 - 3 (- 4) */}
             <div
-              className={
+              className={`clavier:hidden ${
                 showVolunteerStep
-                  ? 'grid grid-cols-2 sm:grid-cols-4 court:grid-cols-2 gap-2'
-                  : 'grid grid-cols-3 court:grid-cols-2 gap-2'
-              }
+                  ? 'grid grid-cols-2 sm:grid-cols-4 court:grid-cols-1 gap-2'
+                  : 'grid grid-cols-3 court:grid-cols-1 gap-2'
+              }`}
               role="navigation"
               aria-label="Étapes d'inscription de l'appareil"
             >
@@ -1571,7 +1589,7 @@ export default function ReparothonMatrix({
                     : setWizardScreen('category')
                 }
                 aria-current={wizardStep === 1 ? 'step' : undefined}
-                className={`min-h-12 court:min-h-10 p-2.5 sm:p-3 court:p-2 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 1
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 1
@@ -1580,22 +1598,19 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-display font-black text-sm sm:text-base shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 1
-                      ? 'bg-secondary text-app-primary-ink'
+                      ? 'bg-secondary text-primary'
                       : wizardStep > 1
                         ? 'bg-primary text-secondary'
                         : 'bg-app-card text-app-text-muted'
                   }`}
                 >
-                  {wizardStep > 1 ? <Check size={15} /> : '1'}
+                  {wizardStep > 1 ? <Check size={14} /> : '1'}
                 </span>
-                <div className="min-w-0">
-                  <span className="text-micro uppercase font-black tracking-wider block opacity-80">Étape 1</span>
-                  <span className="text-xs sm:text-sm font-display font-bold uppercase truncate block">
-                    Appareil
-                  </span>
-                </div>
+                <span className="text-xs sm:text-sm font-display font-bold leading-tight">
+                  Appareil
+                </span>
               </button>
 
               <button
@@ -1606,7 +1621,7 @@ export default function ReparothonMatrix({
                     : setWizardScreen('domain')
                 }
                 aria-current={wizardStep === 2 ? 'step' : undefined}
-                className={`min-h-12 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 2
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 2
@@ -1615,29 +1630,26 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-display font-black text-sm sm:text-base shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 2
-                      ? 'bg-secondary text-app-primary-ink'
+                      ? 'bg-secondary text-primary'
                       : wizardStep > 2
                         ? 'bg-primary text-secondary'
                         : 'bg-app-card text-app-text-muted'
                   }`}
                 >
-                  {wizardStep > 2 ? <Check size={15} /> : '2'}
+                  {wizardStep > 2 ? <Check size={14} /> : '2'}
                 </span>
-                <div className="min-w-0">
-                  <span className="text-micro uppercase font-black tracking-wider block opacity-80">Étape 2</span>
-                  <span className="text-xs sm:text-sm font-display font-bold uppercase truncate block">
-                    Problème
-                  </span>
-                </div>
+                <span className="text-xs sm:text-sm font-display font-bold leading-tight">
+                  Problème
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleProceedToParticipant}
                 aria-current={wizardStep === 3 ? 'step' : undefined}
-                className={`min-h-12 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 3
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 3
@@ -1646,22 +1658,19 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-display font-black text-sm sm:text-base shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 3
-                      ? 'bg-secondary text-app-primary-ink'
+                      ? 'bg-secondary text-primary'
                       : wizardStep > 3
                         ? 'bg-primary text-secondary'
                         : 'bg-app-card text-app-text-muted'
                   }`}
                 >
-                  {wizardStep > 3 ? <Check size={15} /> : '3'}
+                  {wizardStep > 3 ? <Check size={14} /> : '3'}
                 </span>
-                <div className="min-w-0">
-                  <span className="text-micro uppercase font-black tracking-wider block opacity-80">Étape 3</span>
-                  <span className="text-xs sm:text-sm font-display font-bold uppercase truncate block">
-                    Participant
-                  </span>
-                </div>
+                <span className="text-xs sm:text-sm font-display font-bold leading-tight">
+                  Participant
+                </span>
               </button>
 
               {showVolunteerStep && (
@@ -1669,25 +1678,22 @@ export default function ReparothonMatrix({
                   type="button"
                   onClick={handleProceedToVolunteer}
                   aria-current={wizardStep === 4 ? 'step' : undefined}
-                  className={`min-h-12 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
+                  className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                     wizardStep === 4
                       ? 'bg-primary text-secondary border-primary font-black shadow-md'
                       : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
                   }`}
                 >
                   <span
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-display font-black text-sm sm:text-base shrink-0 ${
-                      wizardStep === 4 ? 'bg-secondary text-app-primary-ink' : 'bg-app-card text-app-text-muted'
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
+                      wizardStep === 4 ? 'bg-secondary text-primary' : 'bg-app-card text-app-text-muted'
                     }`}
                   >
                     4
                   </span>
-                  <div className="min-w-0">
-                    <span className="text-micro uppercase font-black tracking-wider block opacity-80">Étape 4</span>
-                    <span className="text-xs sm:text-sm font-display font-bold uppercase truncate block">
-                      Bénévolat
-                    </span>
-                  </div>
+                  <span className="text-xs sm:text-sm font-display font-bold leading-tight">
+                    Bénévolat
+                  </span>
                 </button>
               )}
             </div>
@@ -1696,7 +1702,7 @@ export default function ReparothonMatrix({
             {showDeviceBreadcrumb && (
               <nav
                 aria-label="Sélections précédentes"
-                className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-app-card-border text-xs"
+                className="clavier:hidden flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-app-card-border text-xs"
               >
                 <button
                   type="button"
@@ -1769,17 +1775,17 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 1A : TYPE D'APPAREIL (1 QUESTION, PASSAGE AUTO)               */}
           {/* ================================================================== */}
           {wizardScreen === 'category' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-6 court:p-4 rounded-2xl shadow-lg space-y-4">
               <div>
-                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
+                <span className="text-micro font-bold text-app-primary-ink block mb-1">
                   Question 1 sur 3 • Appareil
                 </span>
-                <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
+                <h3 className="text-lg sm:text-2xl font-display font-bold text-app-text">
                   Quel type d'appareil est apporté ?
                 </h3>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3" role="group" aria-label="Catégorie d'appareil">
+              <div className="grid grid-cols-2 @md:grid-cols-3 @2xl:grid-cols-5 gap-3" role="group" aria-label="Catégorie d'appareil">
                 {DEVICE_CATEGORIES.map((cat) => {
                   const IconComp = cat.icon;
                   const isSelected = draftCategory === cat.id;
@@ -1789,14 +1795,14 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`min-h-24 p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-2.5 text-center transition-colors cursor-pointer ${
+                      className={`min-w-0 min-h-24 p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
                       }`}
                     >
-                      <IconComp size={30} className={isSelected ? 'text-secondary' : 'text-app-primary-ink'} />
-                      <span className="text-xs sm:text-sm font-display font-bold uppercase tracking-wide leading-tight">
+                      <IconComp size={28} className={isSelected ? 'text-secondary shrink-0' : 'text-app-primary-ink shrink-0'} />
+                      <span className="text-xs sm:text-sm font-display font-bold leading-tight break-words w-full">
                         {cat.label}
                       </span>
                     </button>
@@ -1809,7 +1815,7 @@ export default function ReparothonMatrix({
                   <button
                     type="button"
                     onClick={() => setWizardScreen('cart')}
-                    className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                    className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                   >
                     <ArrowLeft size={16} aria-hidden="true" />
                     <span>
@@ -1825,18 +1831,18 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 1B : MARQUE (1 QUESTION, PASSAGE AUTO)                       */}
           {/* ================================================================== */}
           {wizardScreen === 'brand' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-6 court:p-4 rounded-2xl shadow-lg space-y-4">
               <div>
-                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
+                <span className="text-micro font-bold text-app-primary-ink block mb-1">
                   Question 2 sur 3 • Appareil
                 </span>
-                <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
+                <h3 className="text-lg sm:text-2xl font-display font-bold text-app-text">
                   Quelle est la marque ?
                 </h3>
               </div>
 
               <div
-                className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3"
+                className="grid grid-cols-2 @sm:grid-cols-3 @lg:grid-cols-4 @2xl:grid-cols-6 gap-2.5"
                 role="group"
                 aria-label="Marque de l'appareil"
               >
@@ -1848,7 +1854,7 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handleSelectBrand(brand)}
-                      className={`min-h-16 px-3.5 py-3 rounded-2xl border-2 font-display font-bold uppercase text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center text-center ${
+                      className={`min-w-0 min-h-14 px-3 py-2.5 rounded-xl border-2 font-display font-bold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center text-center break-words ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-md'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -1864,7 +1870,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('category')}
-                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -1877,13 +1883,13 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 1C : MODÈLE (1 QUESTION, PASSAGE AUTO AU TAP)                */}
           {/* ================================================================== */}
           {wizardScreen === 'model' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-6 court:p-4 rounded-2xl shadow-lg space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
+                  <span className="text-micro font-bold text-app-primary-ink block mb-1">
                     Question 3 sur 3 • Appareil
                   </span>
-                  <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
+                  <h3 className="text-lg sm:text-2xl font-display font-bold text-app-text">
                     Quel modèle ({draftBrand}) ?
                   </h3>
                 </div>
@@ -1901,7 +1907,7 @@ export default function ReparothonMatrix({
               </div>
 
               <div
-                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"
+                className="grid grid-cols-2 @md:grid-cols-3 @xl:grid-cols-4 gap-2.5"
                 role="group"
                 aria-label="Gamme ou modèle"
               >
@@ -1913,7 +1919,7 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handleSelectModel(model)}
-                      className={`min-h-16 px-4 py-3 rounded-2xl border-2 font-display font-bold uppercase text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center text-center ${
+                      className={`min-w-0 min-h-14 px-3 py-2.5 rounded-xl border-2 font-display font-bold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center text-center break-words ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-md'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -2011,7 +2017,7 @@ export default function ReparothonMatrix({
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-mono font-black shrink-0 ${
                         draftProblemDomain === 'materiel'
-                          ? 'bg-secondary text-app-primary-ink'
+                          ? 'bg-secondary text-primary'
                           : 'bg-primary text-secondary'
                       }`}
                     >
@@ -2048,7 +2054,7 @@ export default function ReparothonMatrix({
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-mono font-black shrink-0 ${
                         draftProblemDomain === 'logiciel'
-                          ? 'bg-secondary text-app-primary-ink'
+                          ? 'bg-secondary text-primary'
                           : 'bg-primary text-secondary'
                       }`}
                     >
@@ -2489,11 +2495,11 @@ export default function ReparothonMatrix({
           {/* ÉTAPE 3 : INSCRIPTION D'UN PARTICIPANT (FORMULAIRE SEUL À L'ÉCRAN) */}
           {/* ================================================================== */}
           {wizardScreen === 'participant' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-6 court:p-3 clavier:p-2.5 rounded-2xl shadow-lg space-y-4 court:space-y-2 clavier:space-y-2">
               {/* Barre compacte 1 ligne indiquant les appareils prêts */}
-              <div className="bg-app-input border border-app-card-border rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="clavier:hidden court:hidden bg-app-input border border-app-card-border rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="text-micro bg-primary text-secondary px-2.5 py-0.5 rounded-full font-display font-black uppercase shrink-0">
+                  <span className="text-micro bg-primary text-secondary px-2.5 py-0.5 rounded-full font-display font-bold shrink-0">
                     {queuedDevices.length} appareil{queuedDevices.length > 1 ? 's' : ''} prêt{queuedDevices.length > 1 ? 's' : ''}
                   </span>
                   <span className="text-xs font-sans text-app-text-muted truncate">
@@ -2511,9 +2517,9 @@ export default function ReparothonMatrix({
                 </button>
               </div>
 
-              <form onSubmit={handleStep3Submit} className="space-y-5" noValidate>
-                <h3 className="text-base sm:text-lg font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-                  <UserCheck size={18} className="text-app-primary-ink" aria-hidden="true" />
+              <form onSubmit={handleStep3Submit} className="space-y-4 court:space-y-2 clavier:space-y-2" noValidate>
+                <h3 className="text-base sm:text-lg court:hidden clavier:hidden font-display font-bold text-app-text flex items-center gap-2">
+                  <UserCheck size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
                   <span>3. Inscription d'un participant</span>
                 </h3>
 
@@ -2533,7 +2539,7 @@ export default function ReparothonMatrix({
                   renderSubmitActions={() => (
                     <button
                       type="submit"
-                      className="min-h-12 px-6 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-xs sm:text-sm hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                      className="min-h-12 px-5 py-2.5 rounded-xl bg-primary text-secondary font-display font-bold text-xs sm:text-sm hover:opacity-95 active:scale-95 transition-opacity cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                     >
                       {showVolunteerStep ? (
                         <>
@@ -2617,9 +2623,9 @@ export default function ReparothonMatrix({
               </>
             );
             return kioskForm ? (
-              <div className="space-y-4">{screenNodes}</div>
+              <div className="@container space-y-4">{screenNodes}</div>
             ) : (
-              <ScrollZone className="flex-1 min-h-0 space-y-4 pr-1">{screenNodes}</ScrollZone>
+              <ScrollZone className="flex-1 min-h-0 @container space-y-4 pr-1">{screenNodes}</ScrollZone>
             );
           })()}
         </div>

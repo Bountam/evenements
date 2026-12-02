@@ -96,6 +96,7 @@ export default function AccueilQueueView({
         </div>
 
         <KpiFilterBar
+          className="clavier:hidden"
           ariaLabel="Filtrer la file d'attente"
           items={[
             { id: 'all', label: 'Tous', value: tickets.length, tone: 'primary', active: filter === 'all', onClick: () => setFilter('all'), icon: Users },

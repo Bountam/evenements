@@ -22,7 +22,11 @@ const CONFIRM_RULE = /\b(?:window\.)?confirm\(/g;
 const EMOJI_RULE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
 const COMPONENT_GEOMETRY_RULES = [
   { pattern: /\brounded-3xl\b/g, message: 'rounded-3xl interdit : utiliser rounded-2xl maximum (DESIGN.md §5)' },
-  { pattern: /\btracking-widest\b/g, message: 'tracking-widest interdit : utiliser tracking-wide ou normal (DESIGN.md §5)' }
+  { pattern: /\btracking-widest\b/g, message: 'tracking-widest interdit : utiliser tracking-wide ou normal (DESIGN.md §5)' },
+  {
+    pattern: /(?<![/:])\bbg-secondary(?![/\w-])[^:'"]*\btext-app-primary-ink\b|\btext-app-primary-ink\b[^:'"]*(?<![/:])\bbg-secondary(?![/\w-])/g,
+    message: 'contraste insuffisant (vert foncé sur violet) : utiliser bg-secondary text-primary ou text-white'
+  }
 ];
 
 let errors = 0;

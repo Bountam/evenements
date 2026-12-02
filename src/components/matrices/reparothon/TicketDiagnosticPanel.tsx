@@ -170,7 +170,7 @@ export default function TicketDiagnosticPanel({
                 <span
                   className={`w-6 h-6 rounded-full border shrink-0 mt-0.5 flex items-center justify-center ${
                     checked
-                      ? 'bg-secondary text-app-primary-ink border-secondary'
+                      ? 'bg-secondary text-primary border-secondary'
                       : 'bg-app-card border-app-card-border text-transparent'
                   }`}
                   aria-hidden="true"
@@ -230,7 +230,7 @@ export default function TicketDiagnosticPanel({
                 <span
                   className={`w-6 h-6 rounded-full border shrink-0 flex items-center justify-center ${
                     checked
-                      ? 'bg-secondary text-app-primary-ink border-secondary'
+                      ? 'bg-secondary text-primary border-secondary'
                       : 'bg-app-card border-app-card-border text-transparent'
                   }`}
                   aria-hidden="true"

@@ -251,11 +251,11 @@ export default function AdminSettingsHub({
   const renderSectionContent = (sectionId: SettingsSectionId) => {
     if (sectionId === 'infos') {
       return (
-        <form onSubmit={handleSaveInfos} className="space-y-4">
+        <form onSubmit={handleSaveInfos} className="@container space-y-4">
           <Card padding="md" className="space-y-4">
             <div className="space-y-1.5">
               <span className={fieldLabelClass}>État de l'événement</span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 @md:grid-cols-4 gap-2">
                 {EVENT_STATUSES.map((st) => {
                   const active = status === st;
                   return (
@@ -277,8 +277,8 @@ export default function AdminSettingsHub({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1 sm:col-span-2">
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
+              <div className="space-y-1 @md:col-span-2">
                 <label htmlFor="settings-event-name" className={fieldLabelClass}>
                   Nom de l'activité
                 </label>
@@ -368,15 +368,15 @@ export default function AdminSettingsHub({
 
       return (
         <div className="space-y-4">
-          <Card padding="md" className="space-y-3">
+          <Card padding="md" className="@container space-y-3">
             <h3 className="font-display font-bold text-base text-app-text">Ajouter un membre ou une table</h3>
-            <form onSubmit={handleAddTech} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <form onSubmit={handleAddTech} className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
               <input
                 type="text"
                 placeholder="Nom du technicien / bénévole"
                 value={newTechName}
                 onChange={(e) => setNewTechName(e.target.value)}
-                className={`${fieldInputClass} sm:col-span-2`}
+                className={`${fieldInputClass} @md:col-span-2`}
               />
               <input
                 type="number"

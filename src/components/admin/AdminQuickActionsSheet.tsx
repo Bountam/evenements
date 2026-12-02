@@ -211,9 +211,9 @@ export default function AdminQuickActionsSheet({
         </div>
 
         {/* État de l'événement */}
-        <div className="space-y-2 pt-3 border-t border-app-card-border">
+        <div className="@container space-y-2 pt-3 border-t border-app-card-border">
           <span className={fieldLabelClass}>État de l'événement</span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 @md:grid-cols-4 gap-1.5">
             {EVENT_STATUSES.map((st) => {
               const active = st === currentStatus;
               return (

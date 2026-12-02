@@ -196,7 +196,7 @@ export default function MobileOnboardingWizard({
 
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
-      <header className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs">
+      <header className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] clavier:pb-1 clavier:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs">
         <button
           type="button"
           onClick={onLeaveSession}
@@ -206,10 +206,15 @@ export default function MobileOnboardingWizard({
         >
           <BrandLogo />
           <div className="min-w-0">
-            <p className="text-micro font-semibold text-app-primary-ink truncate">
-              {step === 'event' ? 'Étape 1 • Événement' : step === 'role' ? 'Étape 2 • Votre rôle' : 'Étape 3 • Identification'}
+            <p className="text-micro font-semibold text-app-primary-ink">
+              <span className="sm:hidden">
+                {step === 'event' ? 'Étape 1 sur 3' : step === 'role' ? 'Étape 2 sur 3' : 'Étape 3 sur 3'}
+              </span>
+              <span className="hidden sm:inline">
+                {step === 'event' ? 'Étape 1 • Événement' : step === 'role' ? 'Étape 2 • Votre rôle' : 'Étape 3 • Identification'}
+              </span>
             </p>
-            <h1 className="font-display font-bold text-base sm:text-lg truncate text-app-text">
+            <h1 className="max-sm:hidden font-display font-bold text-base sm:text-lg truncate text-app-text">
               {selectedEvent.name}
             </h1>
           </div>
@@ -440,23 +445,23 @@ export default function MobileOnboardingWizard({
 
         {/* ÉTAPE 3B : IDENTIFICATION RAPIDE BÉNÉVOLE (1 seul champ Nom/surnom, même si introuvable en BD) */}
         {step === 'volunteer' && pendingRole !== 'reparateur' && (
-          <section className="max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 rounded-2xl space-y-4 court:space-y-2">
+          <section className="max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 clavier:p-3 rounded-2xl space-y-4 court:space-y-2 clavier:space-y-2">
             <div>
-              <span className="text-xs font-semibold text-app-primary-ink block court:hidden">
+              <span className="text-xs font-semibold text-app-primary-ink block court:hidden clavier:hidden">
                 Identification rapide • {WORK_ROLE_LABELS[pendingRole]}
               </span>
-              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base text-app-text">
+              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base clavier:text-base text-app-text">
                 Comment doit-on vous appeler aujourd'hui ?
               </h2>
-              <p className="text-xs text-app-text-muted mt-1 court:hidden">
+              <p className="text-xs text-app-text-muted mt-1 court:hidden clavier:hidden">
                 Entrez simplement votre nom, prénom ou surnom — aucune fiche complète requise.
               </p>
             </div>
 
-            {/* Clavier ouvert en paysage : champ et bouton côte à côte pour que le bouton reste visible */}
+            {/* Clavier ouvert en paysage ou portrait réduit : garder le champ et le bouton visibles ensemble */}
             <form
               onSubmit={handleQuickVolunteerSubmit}
-              className="space-y-4 court:space-y-0 court:flex court:items-end court:gap-2"
+              className="space-y-4 court:space-y-0 clavier:space-y-2.5 court:flex court:items-end court:gap-2"
               noValidate
             >
               <div className="court:flex-1 court:min-w-0">
@@ -478,7 +483,7 @@ export default function MobileOnboardingWizard({
                   }}
                   placeholder="Ex. Marc ou Julie Martin"
                   maxLength={100}
-                  className="w-full min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-input-border text-base text-app-text focus:outline-none focus:border-app-primary-ink"
+                  className="w-full min-h-12 court:min-h-10 clavier:min-h-10 px-4 py-2 rounded-xl bg-app-input border border-app-input-border text-base text-app-text focus:outline-none focus:border-app-primary-ink"
                 />
                 {nameError && (
                   <p role="alert" className="text-xs font-bold text-danger mt-1">
@@ -493,10 +498,10 @@ export default function MobileOnboardingWizard({
                 size="lg"
                 data-primary-action
                 aria-label={`Confirmer et ouvrir mon espace (${WORK_ROLE_LABELS[pendingRole]})`}
-                className="w-full court:w-auto court:shrink-0 min-h-12"
+                className="w-full court:w-auto court:shrink-0 min-h-12 court:min-h-10 clavier:min-h-10"
               >
-                <span className="court:hidden" aria-hidden="true">Confirmer et ouvrir mon espace ({WORK_ROLE_LABELS[pendingRole]})</span>
-                <span className="hidden court:inline" aria-hidden="true">Confirmer</span>
+                <span className="court:hidden clavier:hidden" aria-hidden="true">Confirmer et ouvrir mon espace ({WORK_ROLE_LABELS[pendingRole]})</span>
+                <span className="hidden court:inline clavier:inline" aria-hidden="true">Confirmer</span>
               </Button>
             </form>
           </section>

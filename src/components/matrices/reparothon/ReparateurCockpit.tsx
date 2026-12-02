@@ -557,11 +557,11 @@ export default function ReparateurCockpit({
                 ))}
               </div>
             )}
-            <form onSubmit={handleQuickCreateTech} className="pt-4 border-t border-app-card-border space-y-3">
+            <form onSubmit={handleQuickCreateTech} className="@container pt-4 border-t border-app-card-border space-y-3">
               <span className="text-xs font-bold text-app-text-muted block">
                 Ou créer mon poste rapidement :
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
                 <input
                   type="text"
                   placeholder="Votre prénom"
@@ -1029,7 +1029,7 @@ export default function ReparateurCockpit({
         </>
       ) : (
         /* RAPPORT FINAL EN 3 QUESTIONS (pré-rempli depuis diagnostic + fiches) */
-        <ScrollZone kind="page" className="flex-1 court:col-span-2">
+        <ScrollZone kind="page" className="flex-1 @container court:col-span-2">
           <Card padding="lg" className="space-y-5 court:space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge tone="primary" aria-live="polite">
@@ -1044,7 +1044,7 @@ export default function ReparateurCockpit({
             {reportSubStep === 1 && (
               <div className="space-y-4">
                 <h4 className="text-xl font-extrabold text-app-text">Quel est le résultat ?</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
                   {[
                     { id: 'repare' as TicketStatus, label: 'Réparé !' },
                     { id: 'semi_repare' as TicketStatus, label: 'Réparable (pièce à commander)' },
@@ -1165,7 +1165,7 @@ export default function ReparateurCockpit({
                 </div>
 
                 {followUpType === 'piece_rechange' && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                  <div className="grid grid-cols-2 @lg:grid-cols-4 gap-2 pt-2">
                     {REPLACEMENT_PARTS_OPTIONS.map((part) => (
                       <button
                         key={part}
