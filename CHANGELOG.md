@@ -4,6 +4,22 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.8] — 2026-12-02
+
+### Corrigé
+- **Clavier virtuel mobile (`src/utils/virtualKeyboard.ts`, `src/index.css`, `src/App.tsx`, `src/components/shared/TabSwitcher.tsx`, `src/components/shared/ContactForm.tsx`, `src/components/tablette/MobileOnboardingWizard.tsx`) :**
+  - Détection globale du clavier virtuel (`clavier:` via `data-keyboard-open="true"`) sur focus d'un champ texte et `visualViewport.resize` : masque la barre d'onglets basse, compresse l'en-tête et réduit steppers, aides FALC et champs optionnels à 1 ligne pour garder le champ focalisé et le bouton `Suivant` / `Confirmer` 100 % visibles au-dessus du clavier.
+  - Restriction stricte de la variante paysage `court:` à `@media (max-height: 480px) and (min-width: 560px)` afin qu'un téléphone portrait réduit par le clavier (`360×352`) ne bascule jamais par erreur en mise en page paysage 2 colonnes.
+- **Débordements de texte, troncatures & contraste mobile (`src/components/DashboardShell.tsx`, `src/components/matrices/ReparothonMatrix.tsx`, `src/components/matrices/reparothon/TicketDiagnosticPanel.tsx`, `FormateurEvaluationPanel.tsx`, `ReparateurCockpit.tsx`, `InstallFestMatrix.tsx`, `GenericMatrix.tsx`, `AdminSettingsHub.tsx`, `AdminQuickActionsSheet.tsx`, `EventCreationWizard.tsx`) :**
+  - Passage aux container queries `@container` (`@sm:`, `@md:`, `@lg:`) pour toutes les grilles internes multi-colonnes et casse phrase généralisée pour éliminer toute collision (`Ordinateur Tour`, `Cellulaire / Tablette`) en paysage étroit.
+  - Refonte du stepper Réparothon sans troncature (`Appareil`, `Problème`, `Participant`, `Bénévolat`), `shortLabel` lisibles dans le rail gauche `TabSwitcher`, masquage du titre tronqué sous `640 px` dans l'en-tête et correction du contraste `bg-secondary text-primary` sur les pastilles.
+
+### Tests & Documentation
+- Ajout du détecteur `bg-secondary text-app-primary-ink` dans `scripts/check-design-tokens.js`, mise à jour de `DESIGN.md`, `GEMINI.md` et `.agents/skills/insertech-mobile-first-design/SKILL.md`.
+- Extension de `tests/helpers/ecrans.ts` et `tests/zero-defilement.spec.ts` pour vérifier automatiquement les débordements de texte de boutons, les collisions de grille CSS et la visibilité réelle du champ actif et du bouton principal lorsque le clavier virtuel est ouvert (`Accueil : Inscription Réparothon (Participant)`).
+
+---
+
 ## [1.9.7] — 2026-12-01
 
 ### Ajouté
