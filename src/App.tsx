@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { EventSettings, EventType, WorkRole } from './types';
+import { EventSettings, EventStatus, EventType, WorkRole } from './types';
 import { db, notifySync, registerSyncListener, clearAllData, seedDemoData, saveAutoSnapshot } from './db';
 import { SqliteBackupStatus, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, startSqliteBackup } from './utils/sqliteBackup';
 import { FileBackupState, buildEventBackup, enableFileBackup, getFileBackupName, getFileBackupState, requestPersistentStorage, writeFileBackup } from './utils/backupFile';
@@ -48,10 +48,19 @@ import {
 import { confirmDialog } from './components/shared/ConfirmDialog';
 import {
   canLockWorkRole, createDefaultPinLock, getDeviceRole, getEffectivePinLock, getOrCreateJudgeDeviceId,
-  readEventPinLock, readLandscapeLock, readLocked, readMobileOnboarded, readMobileTechId, readMobileVolunteerName,
-  readSavedMode, readSavedWorkRole, saveLandscapeLock, saveLocked, saveMobileOnboarded, saveMode, saveWorkRole,
-  storePinCopy, tabForMode, type ModeUsage
+  readAdminUnlocked, readEventPinLock, readLandscapeLock, readLocked, readMobileOnboarded, readMobileTechId,
+  readMobileVolunteerName, readSavedMode, readSavedWorkRole, saveAdminUnlocked, saveLandscapeLock, saveLocked,
+  saveMobileOnboarded, saveMode, saveWorkRole, storePinCopy, tabForMode, type ModeUsage
 } from './utils/modeLock';
+import { otherActiveAlertsCount, useAllEventsLiveSummaries } from './utils/adminMetrics';
+import AdminControlTower from './components/admin/AdminControlTower';
+import EventCreationWizard from './components/admin/EventCreationWizard';
+import AdminDirectView from './components/admin/AdminDirectView';
+import AdminRoleSwitcherView from './components/admin/AdminRoleSwitcherView';
+import AdminSettingsHub from './components/admin/AdminSettingsHub';
+import AdminPublicControlView from './components/admin/AdminPublicControlView';
+import AdminQuickActionsSheet from './components/admin/AdminQuickActionsSheet';
+import { ShieldCheck } from 'lucide-react';
 import MobileOnboardingWizard from './components/tablette/MobileOnboardingWizard';
 import TabletUpdateOverlay from './components/tablette/TabletUpdateOverlay';
 import ModeControls from './components/tablette/ModeControls';
@@ -106,8 +115,10 @@ export default function App() {
   const [showHomeVolunteerModal, setShowHomeVolunteerModal] = useState<boolean>(false);
   const jsonImportRef = useRef<HTMLInputElement>(null);
 
-  // Tablette / Mobile : onboarding 4 étapes, rôle actif et verrouillage Kiosque uniquement
+  // Tablette / Mobile : onboarding 4 étapes, rôle actif et session Admin PIN
   const [tabletMode, setTabletMode] = useState<ModeUsage | null>(() => (IS_TABLET ? readSavedMode() : null));
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => !IS_TABLET || readAdminUnlocked());
+  const [showMobileAdminPin, setShowMobileAdminPin] = useState(false);
   const [workRole, setWorkRole] = useState<WorkRole>(() => (IS_TABLET ? readSavedWorkRole('accueil') : 'admin'));
   const [mobileOnboarded, setMobileOnboarded] = useState<boolean>(() => !IS_TABLET || readMobileOnboarded());
   const [showRoleWizardStep, setShowRoleWizardStep] = useState<'event' | 'role' | null>(null);
@@ -118,8 +129,24 @@ export default function App() {
   const [showPinDialog, setShowPinDialog] = useState(false);
   const [isLaptopLocked, setIsLaptopLocked] = useState(false);
   const [isLandscapeLocked, setIsLandscapeLocked] = useState<boolean>(() => IS_TABLET && readLandscapeLock());
-  const effectiveWorkRole: WorkRole = IS_TABLET ? workRole : 'admin';
-  const estSurEcranArrivee = IS_TABLET && (!activeEvent || !mobileOnboarded || showRoleWizardStep !== null);
+  const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px), (max-height: 480px)').matches : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px), (max-height: 480px)');
+    const sync = () => setIsNarrowViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const [showCreationWizard, setShowCreationWizard] = useState(false);
+  const [showQuickActionsSheet, setShowQuickActionsSheet] = useState(false);
+  const [requestedDirectSection, setRequestedDirectSection] = useState<string | null>(null);
+  const [impactReportEvent, setImpactReportEvent] = useState<EventSettings | null>(null);
+  const isAdminSession = !IS_TABLET || adminUnlocked;
+  const effectiveWorkRole: WorkRole = workRole;
+  const estSurEcranArrivee = IS_TABLET && !adminUnlocked && (!activeEvent || !mobileOnboarded || showRoleWizardStep !== null);
   useEffect(() => {
     if (!IS_TABLET) return;
     networkManager.setSurEcranArrivee(estSurEcranArrivee);
@@ -505,15 +532,21 @@ export default function App() {
     if (activeEvent && !IS_PUBLIC_WINDOW) networkManager.setHostEvent(activeEvent.id);
   }, [activeEvent?.id]);
 
-  // Synchronisation et validation automatique de currentTab selon le type de matrice active
+  // Synchronisation et validation automatique de currentTab selon le type de matrice active et le rôle
   useEffect(() => {
     if (activeEvent) {
-      const modeTab = IS_TABLET && tabletMode ? tabForMode(tabletMode) : null;
+      const modeTab = IS_TABLET && !isAdminSession && tabletMode ? tabForMode(tabletMode) : null;
       if (IS_PUBLIC_WINDOW) {
         if (currentTab !== 'public') setCurrentTab('public');
+      } else if (isAdminSession && effectiveWorkRole === 'admin') {
+        if (!['direct', 'roles', 'reglages', 'public'].includes(currentTab)) {
+          setCurrentTab('direct');
+        }
+      } else if (effectiveWorkRole === 'kiosque_formulaire') {
+        if (currentTab !== 'formulaire') setCurrentTab('formulaire');
       } else if (modeTab) {
         if (currentTab !== modeTab) setCurrentTab(modeTab);
-      } else if (IS_TABLET && currentTab === 'public') {
+      } else if (IS_TABLET && !isAdminSession && currentTab === 'public') {
         setCurrentTab(defaultTabFor(activeEvent.type));
       } else if (activeEvent.type === 'reparothon' || activeEvent.type === 'install_fest_linux') {
         if (!['accueil', 'techniciens', 'public'].includes(currentTab)) {
@@ -530,7 +563,7 @@ export default function App() {
         }
       }
     }
-  }, [activeEvent?.id, activeEvent?.type, currentTab, tabletMode]);
+  }, [activeEvent?.id, activeEvent?.type, currentTab, tabletMode, isAdminSession, effectiveWorkRole]);
 
   // Tablette : garder une copie du code reçu du PC, pour déverrouiller même hors de portée du PC
   const eventPinLock = readEventPinLock(activeEvent);
@@ -753,9 +786,13 @@ export default function App() {
     };
 
     try {
-      // 1. Ajouter à Dexie
-      await db.events.add(newEvent);
-      
+      // 1. Ajouter à Dexie (et propager sur le réseau si Admin connecté depuis mobile)
+      if (networkManager.role === 'client') {
+        await networkManager.writeToDatabase('events', 'put', newEvent);
+      } else {
+        await db.events.add(newEvent);
+      }
+
       // 2. Pré-remplir avec des données de démonstration pour montrer un état vivant.
       // Facultatif : un échec ici ne doit pas empêcher d'ouvrir l'activité qui vient d'être enregistrée.
       try {
@@ -767,9 +804,11 @@ export default function App() {
       // 3. Définir comme actif
       localStorage.setItem('insertech_active_event_id', newEvent.id);
       setActiveEvent(newEvent);
-      
-      // 4. Définir l'onglet selon le type de matrice
-      if (newEvent.type === 'reparothon' || newEvent.type === 'install_fest_linux') {
+
+      // 4. Ouvrir directement le tableau de bord Direct en mode Admin
+      if (isAdminSession && effectiveWorkRole === 'admin') {
+        setCurrentTab('direct');
+      } else if (newEvent.type === 'reparothon' || newEvent.type === 'install_fest_linux') {
         setCurrentTab('accueil');
       } else if (newEvent.type === 'kiosque_concours') {
         setCurrentTab('pistes');
@@ -789,10 +828,12 @@ export default function App() {
   // CHARGER UN ÉVÉNEMENT EXISTANT
   const handleSelectPastEvent = (event: EventSettings) => {
     // Tablette : s'inscrire à cet événement auprès du PC hôte (elle ne recevra que ses données)
-    if (IS_TABLET) networkManager.selectEvent(event.id);
+    if (IS_TABLET && networkManager.role === 'client') networkManager.selectEvent(event.id);
     localStorage.setItem('insertech_active_event_id', event.id);
     setActiveEvent(event);
-    if (IS_TABLET && workRole === 'kiosque_formulaire') {
+    if (isAdminSession && effectiveWorkRole === 'admin') {
+      setCurrentTab('direct');
+    } else if (effectiveWorkRole === 'kiosque_formulaire') {
       setCurrentTab('formulaire');
     } else if (event.type === 'reparothon' || event.type === 'install_fest_linux') {
       setCurrentTab('accueil');
@@ -802,6 +843,28 @@ export default function App() {
       setCurrentTab('enregistrements');
     }
     notifySync();
+  };
+
+  const handleChangeEventStatus = async (evt: EventSettings, status: EventStatus) => {
+    const updated: EventSettings = { ...evt, status };
+    await networkManager.writeToDatabase('events', 'put', updated);
+    if (activeEvent?.id === evt.id) setActiveEvent(updated);
+    await loadPastEvents();
+  };
+
+  const handleSwitchAdminRole = (role: WorkRole, techId?: string) => {
+    setWorkRole(role);
+    if (IS_TABLET) saveWorkRole(role);
+    if (techId) setMobileTechId(techId);
+    if (activeEvent) {
+      setCurrentTab(role === 'kiosque_formulaire' ? 'formulaire' : defaultTabFor(activeEvent.type));
+    }
+  };
+
+  const handleReturnToAdmin = () => {
+    setWorkRole('admin');
+    if (IS_TABLET) saveWorkRole('admin');
+    setCurrentTab('direct');
   };
 
   // QUITTER L'ÉVÉNEMENT (retour au sélecteur)
@@ -1454,6 +1517,17 @@ export default function App() {
             </div>
           </div>
 
+          {mismatchedClientVersions.map((clientVer) => (
+            <div
+              key={clientVer}
+              role="status"
+              className="p-2.5 rounded-xl border bg-warning-soft border-warning-border text-warning text-xs font-semibold flex items-center gap-2"
+            >
+              <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+              <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
+            </div>
+          ))}
+
           {/* PC hôte : code qui protège la sortie d'un mode verrouillé sur les tablettes de cette activité */}
           {!IS_TABLET && activeEvent && (
             <TabletPinSettings event={activeEvent} onSave={handleSaveEventSettings} />
@@ -1666,6 +1740,11 @@ export default function App() {
     );
   };
 
+  const allKnownEvents = pastEvents.length > 0 ? pastEvents : activeEvent ? [activeEvent] : [];
+  const eventSummaries = useAllEventsLiveSummaries(allKnownEvents);
+  const otherAlertsCount = otherActiveAlertsCount(eventSummaries, activeEvent?.id);
+  const currentAlertsCount = activeEvent ? (eventSummaries[activeEvent.id]?.alerts.length ?? 0) : 0;
+
   // Affichage du chargement
   if (isLoading) {
     return (
@@ -1676,8 +1755,8 @@ export default function App() {
     );
   }
 
-  // Tablette / Mobile : onboarding guidé en 4 étapes (1. Événement si >1, 2. Rôle, 3. Fiche bénévole/réparateur, 4. Vue)
-  if (activeEvent && IS_TABLET && (!mobileOnboarded || showRoleWizardStep !== null)) {
+  // Tablette / Mobile (non-admin) : onboarding guidé en 4 étapes (1. Événement si >1, 2. Rôle, 3. Fiche bénévole/réparateur, 4. Vue)
+  if (activeEvent && IS_TABLET && !isAdminSession && (!mobileOnboarded || showRoleWizardStep !== null)) {
     const selectableEvents = hostActiveEvents.length > 0 ? hostActiveEvents : pastEvents.length > 0 ? pastEvents : [activeEvent];
     return (
       <>
@@ -1687,6 +1766,10 @@ export default function App() {
           onSelectEvent={(evt) => handleSelectPastEvent(evt)}
           initialStep={showRoleWizardStep ?? undefined}
           onComplete={({ event: chosenEvent, role, volunteerName, techId }) => {
+            if (role === 'admin') {
+              saveAdminUnlocked(true);
+              setAdminUnlocked(true);
+            }
             handleSelectPastEvent(chosenEvent);
             setWorkRole(role);
             saveWorkRole(role);
@@ -1695,7 +1778,7 @@ export default function App() {
             const nextMode: ModeUsage = role === 'kiosque_formulaire' ? 'kiosque_formulaire' : 'animateur';
             saveMode(nextMode);
             setTabletMode(nextMode);
-            setCurrentTab(role === 'kiosque_formulaire' ? 'formulaire' : defaultTabFor(chosenEvent.type));
+            setCurrentTab(role === 'admin' ? 'direct' : role === 'kiosque_formulaire' ? 'formulaire' : defaultTabFor(chosenEvent.type));
             saveMobileOnboarded(true);
             setMobileOnboarded(true);
             setShowRoleWizardStep(null);
@@ -1710,6 +1793,41 @@ export default function App() {
 
   // Rendu de la vue active
   if (activeEvent) {
+    const renderMatrix = (forcedTab?: string) => {
+      const effectiveTab = forcedTab ?? currentTab;
+      if (activeEvent.type === 'reparothon') {
+        return (
+          <ReparothonMatrix
+            event={activeEvent}
+            activeTab={effectiveTab as any}
+            workRole={effectiveWorkRole}
+            preselectedTechId={mobileTechId}
+            onTabChange={setCurrentTab}
+          />
+        );
+      }
+      if (activeEvent.type === 'kiosque_concours') {
+        return (
+          <TeardownMatrix
+            key={activeEvent.id}
+            event={activeEvent}
+            activeTab={effectiveTab as any}
+            workRole={effectiveWorkRole}
+            judgeId={IS_TABLET ? getOrCreateJudgeDeviceId() : 'laptop-admin'}
+            judgeName={IS_TABLET ? (mobileVolunteerName || 'Animateur Juge') : 'Laptop Admin'}
+            onTabChange={setCurrentTab}
+            onTabBadgesChange={setTabBadges}
+          />
+        );
+      }
+      if (activeEvent.type === 'install_fest_linux') {
+        return <InstallFestMatrix key={activeEvent.id} event={activeEvent} activeTab={effectiveTab as any} />;
+      }
+      return <GenericMatrix event={activeEvent} activeTab={effectiveTab as any} workRole={effectiveWorkRole} />;
+    };
+
+    const showUnifiedAdminBody = isAdminSession && effectiveWorkRole === 'admin' && !IS_PUBLIC_WINDOW;
+
     return (
       <>
         <DashboardShell
@@ -1743,6 +1861,15 @@ export default function App() {
           onOpenGuidesLibrary={!IS_TABLET ? () => setShowGuidesLibraryModal(true) : undefined}
           onOpenMobileInstall={!IS_TABLET ? () => setShowMobileInstallModal(true) : undefined}
           hideNavigation={IS_TABLET && isModeLocked}
+          isAdminSession={isAdminSession}
+          activeViewRole={effectiveWorkRole}
+          onReturnToAdmin={isAdminSession && effectiveWorkRole !== 'admin' ? handleReturnToAdmin : undefined}
+          onQuickActions={() => setShowQuickActionsSheet(true)}
+          onCreateNewEvent={() => setShowCreationWizard(true)}
+          otherEventsAlertCount={otherAlertsCount}
+          currentEventAlertCount={currentAlertsCount}
+          allEvents={allKnownEvents}
+          eventSummaries={eventSummaries}
           modeControls={
             IS_TABLET ? (
               <ModeControls
@@ -1754,41 +1881,97 @@ export default function App() {
             ) : null
           }
         >
-          {activeEvent.type === 'reparothon' && (
-            <ReparothonMatrix
-              event={activeEvent}
-              activeTab={currentTab as any}
-              workRole={effectiveWorkRole}
-              preselectedTechId={mobileTechId}
-              onTabChange={setCurrentTab}
-            />
-          )}
-          {activeEvent.type === 'kiosque_concours' && (
-            <TeardownMatrix
-              key={activeEvent.id}
-              event={activeEvent}
-              activeTab={currentTab as any}
-              workRole={effectiveWorkRole}
-              judgeId={IS_TABLET ? getOrCreateJudgeDeviceId() : 'laptop-admin'}
-              judgeName={IS_TABLET ? (mobileVolunteerName || 'Animateur Juge') : 'Laptop Admin'}
-              onTabChange={setCurrentTab}
-              onTabBadgesChange={setTabBadges}
-            />
-          )}
-          {activeEvent.type === 'install_fest_linux' && (
-            <InstallFestMatrix key={activeEvent.id} event={activeEvent} activeTab={currentTab as any} />
-          )}
-          {!['reparothon', 'kiosque_concours', 'install_fest_linux'].includes(activeEvent.type) && (
-            <GenericMatrix event={activeEvent} activeTab={currentTab as any} workRole={effectiveWorkRole} />
+          {showUnifiedAdminBody ? (
+            <>
+              {currentTab === 'direct' && (
+                <AdminDirectView
+                  event={activeEvent}
+                  requestedSection={requestedDirectSection}
+                  onClearRequestedSection={() => setRequestedDirectSection(null)}
+                  onSwitchRole={(role) => handleSwitchAdminRole(role)}
+                  onUpdateEvent={handleSaveEventSettings}
+                />
+              )}
+              {currentTab === 'roles' && (
+                <AdminRoleSwitcherView
+                  event={activeEvent}
+                  onSwitchRole={handleSwitchAdminRole}
+                />
+              )}
+              {currentTab === 'reglages' && (
+                <AdminSettingsHub
+                  event={activeEvent}
+                  allEvents={allKnownEvents}
+                  onSaveEvent={handleSaveEventSettings}
+                  onDeleteEvent={handleDeleteEvent}
+                  onOpenImpactReport={() => {
+                    setImpactReportEvent(activeEvent);
+                    setShowImpactReportModal(true);
+                  }}
+                  onOpenNetModal={() => setShowNetModal(true)}
+                  onOpenGuidesLibrary={!IS_TABLET ? () => setShowGuidesLibraryModal(true) : undefined}
+                  onOpenMobileInstall={!IS_TABLET ? () => setShowMobileInstallModal(true) : undefined}
+                  netStatus={netStatus}
+                  sessionCode={sessionCode}
+                  syncColor={syncColor}
+                  sqliteStatus={sqliteStatus.status}
+                  sqliteSavedAt={sqliteStatus.at}
+                  fileBackupState={sqliteStatus.status === 'unavailable' ? fileBackupState : 'unsupported'}
+                  onFileBackupClick={handleFileBackupClick}
+                  isMobileDevice={IS_TABLET}
+                />
+              )}
+              {currentTab === 'public' && (
+                IS_TABLET || isNarrowViewport ? (
+                  <AdminPublicControlView
+                    event={activeEvent}
+                    isMobileDevice={IS_TABLET || isNarrowViewport}
+                    isLightTheme={isLightTheme}
+                    onToggleTheme={() => setIsLightTheme(!isLightTheme)}
+                    onOpenPublicWindow={handleOpenPublicWindow}
+                  >
+                    {renderMatrix('public')}
+                  </AdminPublicControlView>
+                ) : (
+                  renderMatrix('public')
+                )
+              )}
+            </>
+          ) : (
+            renderMatrix()
           )}
         </DashboardShell>
         {renderNetModal()}
         {IS_TABLET && <TabletUpdateOverlay />}
         {renderImportValidationModal()}
+        <AdminQuickActionsSheet
+          isOpen={showQuickActionsSheet}
+          onClose={() => setShowQuickActionsSheet(false)}
+          event={activeEvent}
+          onUpdateEvent={handleSaveEventSettings}
+          onSwitchRole={(role) => handleSwitchAdminRole(role)}
+          onOpenImpactReport={() => {
+            setImpactReportEvent(activeEvent);
+            setShowImpactReportModal(true);
+          }}
+          onSelectDirectSection={(sec) => {
+            setCurrentTab('direct');
+            setRequestedDirectSection(sec);
+          }}
+        />
+        <EventCreationWizard
+          isOpen={showCreationWizard}
+          onClose={() => setShowCreationWizard(false)}
+          onCreateEvent={handleCreateEvent}
+          onImportEvent={handleUniversalImport}
+        />
         <ImpactReportModal
           isOpen={showImpactReportModal}
-          onClose={() => setShowImpactReportModal(false)}
-          event={activeEvent}
+          onClose={() => {
+            setShowImpactReportModal(false);
+            setImpactReportEvent(null);
+          }}
+          event={impactReportEvent || activeEvent}
         />
         <OfflineGuidesLibraryModal
           isOpen={showGuidesLibraryModal}
@@ -1815,8 +1998,8 @@ export default function App() {
     );
   }
 
-  // Tablette : l'accueil sert seulement à rejoindre l'activité du PC hôte (ni création, ni import, ni suppression)
-  if (IS_TABLET) {
+  // Tablette / Mobile (non-admin) : l'accueil sert à rejoindre l'activité du PC hôte, ou passer en Mode Administrateur
+  if (IS_TABLET && !isAdminSession) {
     const availableEvents = hostActiveEvents.length > 0 ? hostActiveEvents : pastEvents;
     const renderReturnToEvents = (label: string) =>
       availableEvents.length > 0 ? (
@@ -1869,7 +2052,7 @@ export default function App() {
           <Card as="section" aria-labelledby="join-title" padding="lg" className="space-y-3 court:space-y-2 text-center">
             <h2 id="join-title" className="font-display font-bold text-lg sm:text-xl court:text-base">Rejoindre un événement</h2>
             <p className="text-xs sm:text-sm text-app-text-muted court:hidden">
-              Cette tablette se connecte à une activité créée sur le PC hôte. Les activités se créent et se règlent sur le PC.
+              Connectez cet appareil à une activité du PC hôte, ou passez en mode Administrateur.
             </p>
             {sessionCode ? (
               <>
@@ -1899,257 +2082,122 @@ export default function App() {
                 <RejoindreEvenement codePropose={proposedJoinCode} onJoined={(code) => setSessionCode(code)} />
               </>
             )}
+            <div className="pt-2 border-t border-app-card-border">
+              <Button
+                variant="subtle"
+                size="md"
+                onClick={() => setShowMobileAdminPin(true)}
+                className="w-full"
+              >
+                <ShieldCheck size={15} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Mode Administrateur (PIN)</span>
+              </Button>
+            </div>
           </Card>
           <p className="text-center text-micro text-app-text-muted court:hidden">v{currentVersion}</p>
         </ScrollZone>
+        <PinDialog
+          isOpen={showMobileAdminPin}
+          pinLock={getEffectivePinLock(availableEvents[0])}
+          eventId={availableEvents[0]?.id}
+          onClose={() => setShowMobileAdminPin(false)}
+          onUnlocked={() => {
+            setShowMobileAdminPin(false);
+            saveAdminUnlocked(true);
+            setAdminUnlocked(true);
+            saveWorkRole('admin');
+            setWorkRole('admin');
+          }}
+        />
         {renderNetModal()}
         {IS_TABLET && <TabletUpdateOverlay />}
       </div>
     );
   }
 
-  // Rendu de la page d'accueil (Tableau de bord d'ouverture : activités récentes en haut, puis création)
+  // Rendu de la page d'accueil Admin : Tour de contrôle plein écran + Assistant Création 3 étapes
   return (
-    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
-      <ScrollZone kind="page" className="flex-1 flex flex-col justify-between">
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 lg:p-8 space-y-8">
-        {/* En-tête épuré (Réseau, Thème, menu Plus) */}
-        <header className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-app-card-border">
-          <div className="flex items-center gap-3 min-w-0">
-            <BrandLogo size="md" alt="Insertech Événements" />
-            <div className="min-w-0">
-              <h1 className="text-app-text font-bold text-xl tracking-tight font-display leading-none">
-                Insertech <span className="text-app-primary-ink">Événements</span>
-              </h1>
-              <p className="text-xs text-app-text-muted mt-1">Tableau de bord autonome hors-ligne</p>
-            </div>
-          </div>
+    <>
+      <AdminControlTower
+        events={allKnownEvents}
+        summaries={eventSummaries}
+        onOpenEvent={handleSelectPastEvent}
+        onCreateNew={() => setShowCreationWizard(true)}
+        onChangeStatus={handleChangeEventStatus}
+        onDeleteEvent={handleDeleteEvent}
+        onOpenImpactReport={(evt) => {
+          setImpactReportEvent(evt);
+          setShowImpactReportModal(true);
+        }}
+        netStatus={netStatus}
+        sessionCode={sessionCode}
+        syncColor={syncColor}
+        onOpenNetModal={() => setShowNetModal(true)}
+        isLightTheme={isLightTheme}
+        onToggleTheme={() => setIsLightTheme(!isLightTheme)}
+        onExportAllContacts={async () => {
+          try {
+            const count = await downloadAllContactsXlsx();
+            if (count >= 0 && !isAndroidApp()) {
+              showToast(`${count} contact${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (xlsx).`, 'success');
+            }
+          } catch (err) {
+            console.error(err);
+            showToast("Erreur lors de l'export des contacts.", 'error');
+          }
+        }}
+        onOpenMobileInstall={() => setShowMobileInstallModal(true)}
+        onTriggerJsonImport={() => jsonImportRef.current?.click()}
+        onOpenVolunteerSurvey={() => setShowHomeVolunteerModal(true)}
+        onCheckUpdates={handleManualUpdateCheck}
+        isCheckingUpdate={isCheckingUpdate}
+        availableRelease={availableRelease}
+        isUpdateDismissed={isUpdateDismissed}
+        onOpenUpdateModal={() => setShowUpdateModal(true)}
+        mismatchedClientVersions={mismatchedClientVersions}
+        currentVersion={currentVersion}
+        isMobileDevice={IS_TABLET}
+        onExitAdminMode={
+          IS_TABLET
+            ? () => {
+                saveAdminUnlocked(false);
+                setAdminUnlocked(false);
+                saveWorkRole('accueil');
+                setWorkRole('accueil');
+              }
+            : undefined
+        }
+      />
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Pastille de nouvelle version disponible (jamais pendant une session hôte) */}
-            {availableRelease && !isUpdateDismissed && networkManager.role !== 'host' && (
-              <Button
-                variant="subtle"
-                size="sm"
-                onClick={() => setShowUpdateModal(true)}
-                title={`Version ${availableRelease.version} disponible — Voir les notes de mise à jour`}
-                className="!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
-              >
-                <Sparkles size={14} aria-hidden="true" />
-                <span>Nouvelle version ({availableRelease.version})</span>
-              </Button>
-            )}
+      <input
+        ref={jsonImportRef}
+        id="jsonImport"
+        type="file"
+        accept={fileAccept('.json')}
+        onChange={handleImportData}
+        className="hidden"
+        aria-label="Restaurer une sauvegarde JSON"
+      />
 
-            {/* Avertissement de version différente entre tablette connectée et PC principal */}
-            {mismatchedClientVersions.map((clientVer) => (
-              <Badge
-                key={clientVer}
-                tone="warning"
-                role="status"
-                title="Une tablette connectée n'utilise pas la même version que le PC principal. La synchronisation continue normalement."
-              >
-                <AlertTriangle size={13} aria-hidden="true" />
-                <span>{`Tablette en ${clientVer}, PC en ${currentVersion}`}</span>
-              </Badge>
-            ))}
-
-            <Button
-              variant={sessionCode ? 'subtle' : 'secondary'}
-              size="sm"
-              onClick={() => setShowNetModal(true)}
-              className={sessionCode ? '!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink' : ''}
-            >
-              <Wifi size={15} className={sessionCode ? 'text-app-primary-ink' : 'text-app-text-muted'} aria-hidden="true" />
-              <span>{sessionCode ? `Session active : ${sessionCode}` : 'Rejoindre une session réseau'}</span>
-            </Button>
-
-            <ThemeToggle isLightTheme={isLightTheme} onToggle={() => setIsLightTheme(!isLightTheme)} />
-
-            <MoreMenu label="Plus">
-              {(close) => (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      close();
-                      setShowHomeVolunteerModal(true);
-                    }}
-                    className="w-full !justify-start"
-                  >
-                    <HandHeart size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Devenir bénévole</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      close();
-                      try {
-                        const count = await downloadAllContactsXlsx();
-                        if (count >= 0 && !isAndroidApp()) {
-                          showToast(`${count} contact${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (xlsx).`, 'success');
-                        }
-                      } catch (err) {
-                        console.error(err);
-                        showToast("Erreur lors de l'export des contacts.", 'error');
-                      }
-                    }}
-                    title="Exporter tous les contacts de toutes les activités dans un seul fichier Excel"
-                    className="w-full !justify-start"
-                  >
-                    <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Exporter tous les contacts (xlsx)</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      close();
-                      setShowMobileInstallModal(true);
-                    }}
-                    title="Installer ou télécharger l'application sur tablette Android ou PWA"
-                    className="w-full !justify-start"
-                  >
-                    <Smartphone size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>App Mobile (PWA & APK)</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      close();
-                      jsonImportRef.current?.click();
-                    }}
-                    className="w-full !justify-start"
-                  >
-                    <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Restaurer une sauvegarde JSON</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      close();
-                      handleManualUpdateCheck();
-                    }}
-                    disabled={isCheckingUpdate}
-                    className="w-full !justify-start"
-                  >
-                    <RefreshCw size={14} className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'} aria-hidden="true" />
-                    <span>Rechercher une mise à jour</span>
-                  </Button>
-                </>
-              )}
-            </MoreMenu>
-
-            <input
-              ref={jsonImportRef}
-              id="jsonImport"
-              type="file"
-              accept={fileAccept('.json')}
-              onChange={handleImportData}
-              className="sr-only"
-              aria-label="Restaurer une sauvegarde JSON"
-            />
-          </div>
-        </header>
-
-        {/* Historique des activités récentes remonté en haut dès qu'il existe des activités */}
-        {pastEvents.length > 0 && (
-          <section aria-labelledby="recent-events-title" className="space-y-4">
-            <SectionHeader
-              title={<span id="recent-events-title">Activités récentes</span>}
-              icon={History}
-              count={pastEvents.length}
-              subtitle="Reprenez une activité existante en un clic ou créez-en une nouvelle ci-dessous."
-            />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {pastEvents.map((evt) => (
-                <Card
-                  key={evt.id}
-                  padding="md"
-                  className="flex flex-col justify-between gap-3 glass-card-hover"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-app-text font-display text-base leading-snug truncate">{evt.name}</h3>
-                      <Badge tone="primary">{getEventTypeLabel(evt.type)}</Badge>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-app-text-muted font-sans">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar size={12} className="text-app-primary-ink" aria-hidden="true" />
-                        {new Date(evt.date + 'T00:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </span>
-                      {evt.location && (
-                        <span className="inline-flex items-center gap-1.5 truncate max-w-[180px]" title={evt.location}>
-                          <MapPin size={12} className="text-app-primary-ink" aria-hidden="true" />
-                          {evt.location}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-app-card-border pt-3">
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() => handleSelectPastEvent(evt)}
-                      className="text-app-primary-ink"
-                    >
-                      <span>Ouvrir la console</span>
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </Button>
-
-                    {showDeleteConfirmId === evt.id ? (
-                      <div className="flex items-center gap-1.5 enter-fade">
-                        <Button variant="danger" size="sm" onClick={() => handleDeleteEvent(evt.id)}>
-                          Supprimer
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setShowDeleteConfirmId(null)}>
-                          Annuler
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setShowDeleteConfirmId(evt.id)}
-                        title="Supprimer définitivement l'événement"
-                        aria-label={`Supprimer définitivement l'événement ${evt.name}`}
-                        className="hover:text-danger hover:bg-danger-soft"
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Sélecteur de matrice */}
-        <MatrixSelector onCreateEvent={handleCreateEvent} onImportEvent={handleUniversalImport} />
-      </main>
-
-      <footer className="py-4 px-4 border-t border-app-card-border bg-app-bg-footer text-center text-xs text-app-text-muted font-sans flex flex-wrap items-center justify-center gap-2.5 mt-8 transition-colors duration-150">
-        <span>Insertech Événements • Outil autonome hors-ligne v{currentVersion}</span>
-        <span aria-hidden="true">•</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleManualUpdateCheck}
-          disabled={isCheckingUpdate}
-        >
-          <RefreshCw size={12} className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'} aria-hidden="true" />
-          <span>Rechercher une mise à jour</span>
-        </Button>
-      </footer>
-      </ScrollZone>
+      <EventCreationWizard
+        isOpen={showCreationWizard}
+        onClose={() => setShowCreationWizard(false)}
+        onCreateEvent={handleCreateEvent}
+        onImportEvent={handleUniversalImport}
+      />
 
       <VolunteerSurveyModal isOpen={showHomeVolunteerModal} onClose={() => setShowHomeVolunteerModal(false)} />
+
+      {impactReportEvent && (
+        <ImpactReportModal
+          isOpen={showImpactReportModal}
+          onClose={() => {
+            setShowImpactReportModal(false);
+            setImpactReportEvent(null);
+          }}
+          event={impactReportEvent}
+        />
+      )}
 
       {renderNetModal()}
       {renderImportValidationModal()}
@@ -2163,6 +2211,7 @@ export default function App() {
         onIgnore={handleIgnoreUpdate}
         onTriggerUpdate={handleTriggerUpdate}
       />
-    </div>
+      {IS_TABLET && <TabletUpdateOverlay />}
+    </>
   );
 }

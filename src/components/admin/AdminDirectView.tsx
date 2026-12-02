@@ -1,0 +1,1157 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Bell,
+  Check,
+  CheckCircle2,
+  Clock,
+  GraduationCap,
+  MapPin,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Ticket,
+  Timer,
+  Trophy,
+  UserCheck,
+  Users,
+  Wrench,
+  XCircle,
+  Zap
+} from 'lucide-react';
+import type {
+  EventSettings,
+  GenericAttendee,
+  Participant,
+  RepairTicket,
+  Technician,
+  TrackState,
+  WorkRole
+} from '../../types';
+import { db, registerSyncListener } from '../../db';
+import { networkManager } from '../../network';
+import { computeEventLiveSummary, type KpiTone } from '../../utils/adminMetrics';
+import { isInstallActive, isInstallDone, isInstallFailed, MAX_COMPUTERS_PER_VOLUNTEER } from '../../utils/installFest';
+import { getRankedParticipants, hasValidTime } from '../../utils/ranking';
+import { getEligibleParticipants, getRaffleDraws, RAFFLE_DURATION_MS } from '../../utils/raffle';
+import { useTrackElapsed } from '../../hooks/useTrackElapsed';
+import { formatTime } from '../shared/Stopwatch';
+import Card from '../shared/Card';
+import Button from '../shared/Button';
+import Badge from '../shared/Badge';
+import Modal from '../shared/Modal';
+import EmptyState from '../shared/EmptyState';
+import ScrollZone from '../shared/ScrollZone';
+import { showToast } from '../shared/Toast';
+
+interface AdminDirectViewProps {
+  event: EventSettings;
+  requestedSection?: string | null;
+  onClearRequestedSection?: () => void;
+  onSwitchRole: (role: WorkRole) => void;
+  onUpdateEvent: (updated: EventSettings) => Promise<void>;
+}
+
+const KPI_ACTIVE_RING: Record<KpiTone, string> = {
+  neutral: 'bg-app-card border-2 border-primary text-app-text shadow-xs',
+  primary: 'bg-app-primary-soft border-2 border-primary text-app-primary-ink shadow-xs',
+  success: 'bg-success-soft border-2 border-success text-success shadow-xs',
+  warning: 'bg-warning-soft border-2 border-warning text-warning shadow-xs',
+  danger: 'bg-danger-soft border-2 border-danger text-danger shadow-xs',
+  info: 'bg-info-soft border-2 border-info text-info shadow-xs'
+};
+
+const KPI_IDLE: Record<KpiTone, string> = {
+  neutral: 'bg-app-surface-subtle border border-app-card-border text-app-text',
+  primary: 'bg-app-surface-subtle border border-app-card-border text-app-text',
+  success: 'bg-app-surface-subtle border border-app-card-border text-app-text',
+  warning: 'bg-warning-soft/50 border border-warning-border text-warning',
+  danger: 'bg-danger-soft/60 border border-danger-border text-danger',
+  info: 'bg-app-surface-subtle border border-app-card-border text-app-text'
+};
+
+function TrackLiveCard({
+  track,
+  onStartPause,
+  onRelease,
+  onOpenAssign
+}: {
+  track: TrackState;
+  onStartPause: (track: TrackState) => void;
+  onRelease: (trackId: number) => void;
+  onOpenAssign: (trackId: number) => void;
+}) {
+  const elapsed = useTrackElapsed(track);
+  const occupied = Boolean(track.participantId && track.participantId !== 'autre-evenement');
+  const blockedOther = track.participantId === 'autre-evenement';
+
+  return (
+    <Card padding="sm" variant={track.isRunning ? 'highlight' : 'default'} className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Badge tone={track.isRunning ? 'success' : occupied ? 'primary' : 'neutral'}>
+            Piste {track.trackId}
+          </Badge>
+          {track.judgeName && (
+            <span className="text-micro text-app-text-muted truncate">Juge : {track.judgeName}</span>
+          )}
+        </div>
+        <span className="font-mono font-bold text-base tabular-nums text-app-text">
+          {formatTime(elapsed)}
+        </span>
+      </div>
+
+      {blockedOther ? (
+        <p className="text-xs text-app-text-muted">Occupée par une autre activité</p>
+      ) : occupied ? (
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display font-bold text-sm text-app-text truncate">
+            {track.participantName}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              size="sm"
+              variant={track.isRunning ? 'secondary' : 'primary'}
+              onClick={() => onStartPause(track)}
+              aria-label={track.isRunning ? `Mettre en pause la piste ${track.trackId}` : `Démarrer la piste ${track.trackId}`}
+            >
+              {track.isRunning ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+              <span>{track.isRunning ? 'Pause' : 'Démarrer'}</span>
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => onRelease(track.trackId)}
+              title="Libérer la piste"
+              aria-label={`Libérer la piste ${track.trackId}`}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-app-text-muted">Piste libre</span>
+          <Button size="sm" variant="subtle" onClick={() => onOpenAssign(track.trackId)}>
+            <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
+            <span>Assigner</span>
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export default function AdminDirectView({
+  event,
+  requestedSection,
+  onClearRequestedSection,
+  onSwitchRole,
+  onUpdateEvent
+}: AdminDirectViewProps) {
+  const [tickets, setTickets] = useState<RepairTicket[]>([]);
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [attendees, setAttendees] = useState<GenericAttendee[]>([]);
+  const [rawTracks, setRawTracks] = useState<Record<number, TrackState>>(() => ({
+    ...networkManager.tracksState
+  }));
+  const [now, setNow] = useState(() => Date.now());
+
+  // Modales d'action rapide sans sélecteur natif encombrant
+  const [assignTargetTech, setAssignTargetTech] = useState<Technician | null>(null);
+  const [moveTicket, setMoveTicket] = useState<RepairTicket | null>(null);
+  const [assignTicket, setAssignTicket] = useState<RepairTicket | null>(null);
+  const [assignTrackId, setAssignTrackId] = useState<number | null>(null);
+
+  const loadData = async () => {
+    try {
+      const [tks, techs, parts, atts] = await Promise.all([
+        db.tickets.where('eventId').equals(event.id).toArray(),
+        db.technicians.where('eventId').equals(event.id).toArray(),
+        db.participants.where('eventId').equals(event.id).toArray(),
+        db.attendees.where('eventId').equals(event.id).toArray()
+      ]);
+      setTickets(tks.sort((a, b) => a.createdAt - b.createdAt));
+      setTechnicians(techs.sort((a, b) => (a.tableNumber ?? 999) - (b.tableNumber ?? 999)));
+      setParticipants(parts.sort((a, b) => b.registeredAt - a.registeredAt));
+      setAttendees(atts.sort((a, b) => b.registeredAt - a.registeredAt));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+    const unsub = registerSyncListener(() => {
+      void loadData();
+    });
+    const prevTracksSync = networkManager.onTracksSync;
+    networkManager.onTracksSync = (updated) => {
+      setRawTracks({ ...updated });
+      prevTracksSync?.(updated);
+    };
+    const timer = window.setInterval(() => setNow(Date.now()), 10_000);
+    return () => {
+      unsub();
+      if (networkManager.onTracksSync) networkManager.onTracksSync = prevTracksSync ?? null;
+      window.clearInterval(timer);
+    };
+  }, [event.id]);
+
+  const summary = useMemo(
+    () => computeEventLiveSummary(event, { tickets, technicians, participants, attendees }, rawTracks, now),
+    [event, tickets, technicians, participants, attendees, rawTracks, now]
+  );
+
+  // Onglets / Filtres KPI selon le type d'événement
+  const filterTabs = useMemo(() => {
+    if (event.type === 'reparothon') {
+      return [
+        ...(summary.alerts.length > 0
+          ? [{ id: 'alerts', label: 'Alertes', value: summary.alerts.length, tone: 'danger' as const }]
+          : []),
+        ...summary.kpis
+      ];
+    }
+    if (event.type === 'kiosque_concours') {
+      return [
+        ...summary.kpis,
+        { id: 'tirage', label: 'Tirage', value: getEligibleParticipants(participants, getRaffleDraws(event)).length, tone: 'info' as const }
+      ];
+    }
+    if (event.type === 'install_fest_linux') {
+      return [
+        ...summary.kpis.slice(0, 2),
+        { id: 'techs', label: 'Bénévoles', value: technicians.length, tone: 'info' as const },
+        summary.kpis[2]
+      ];
+    }
+    return [
+      ...summary.kpis,
+      { id: 'help', label: 'À aider', value: attendees.filter((a) => a.extraData?.progression?.coachStatus === 'a_aider').length, tone: 'warning' as const }
+    ];
+  }, [event, summary, participants, technicians.length, attendees]);
+
+  const defaultTab =
+    event.type === 'reparothon'
+      ? summary.alerts.length > 0
+        ? 'alerts'
+        : 'tables'
+      : event.type === 'kiosque_concours'
+        ? 'tracks'
+        : event.type === 'install_fest_linux'
+          ? 'active'
+          : 'present';
+
+  const [activeFilter, setActiveFilter] = useState<string>(defaultTab);
+
+  useEffect(() => {
+    setActiveFilter(defaultTab);
+  }, [event.id]);
+
+  useEffect(() => {
+    if (requestedSection) {
+      setActiveFilter(requestedSection);
+      onClearRequestedSection?.();
+    }
+  }, [requestedSection, onClearRequestedSection]);
+
+  // --- Actions Réparothon ---
+  const assignTicketToTech = async (ticket: RepairTicket, tech: Technician) => {
+    const ts = Date.now();
+    await networkManager.writeToDatabase('tickets', 'put', {
+      ...ticket,
+      status: 'en_cours',
+      assignedTechId: tech.id,
+      assignedTechName: tech.name,
+      updatedAt: ts,
+      extraData: {
+        ...ticket.extraData,
+        assignedAt: ticket.extraData?.assignedAt || ts,
+        serviceStartedAt: ticket.extraData?.serviceStartedAt || ts,
+        tableNumber: tech.tableNumber ?? null,
+        repairStage: ticket.extraData?.repairStage || 'accueil_table',
+        tableCallAt: ts
+      }
+    });
+    await networkManager.writeToDatabase('technicians', 'put', {
+      ...tech,
+      status: 'occupe',
+      currentTicketId: tech.currentTicketId || ticket.id
+    });
+    setAssignTargetTech(null);
+    setMoveTicket(null);
+    setAssignTicket(null);
+    showToast(`${ticket.objectName} assigné à ${tech.name}.`, 'success');
+    await loadData();
+  };
+
+  const resolveHelp = async (ticket: RepairTicket) => {
+    await networkManager.writeToDatabase('tickets', 'put', {
+      ...ticket,
+      updatedAt: Date.now(),
+      extraData: {
+        ...ticket.extraData,
+        helpRequest: { ...(ticket.extraData?.helpRequest || {}), active: false }
+      }
+    });
+    showToast(`Demande d'aide levée pour ${ticket.objectName}.`, 'success');
+    await loadData();
+  };
+
+  const togglePriority = async (ticket: RepairTicket) => {
+    await networkManager.writeToDatabase('tickets', 'put', {
+      ...ticket,
+      updatedAt: Date.now(),
+      extraData: { ...ticket.extraData, priority: !ticket.extraData?.priority }
+    });
+    await loadData();
+  };
+
+  const callTable = async (ticket: RepairTicket) => {
+    await networkManager.writeToDatabase('tickets', 'put', {
+      ...ticket,
+      updatedAt: Date.now(),
+      extraData: { ...ticket.extraData, tableCallAt: Date.now() }
+    });
+    showToast(`Appel affiché pour ${ticket.visitorName}.`, 'info');
+  };
+
+  // --- Actions Concours ---
+  const tracks = useMemo(() => {
+    const ownIds = new Set(participants.map((p) => p.id));
+    const result: Record<number, TrackState> = {};
+    Object.values(rawTracks).forEach((t) => {
+      const belongsHere =
+        !t.participantId || (t.eventId ? t.eventId === event.id : ownIds.has(t.participantId));
+      result[t.trackId] = belongsHere
+        ? t
+        : { ...t, participantId: 'autre-evenement', participantName: null };
+    });
+    return result;
+  }, [rawTracks, participants, event.id]);
+
+  const handleTrackStartPause = (track: TrackState) => {
+    if (track.isRunning && track.startTime !== null) {
+      const elapsed = Math.max(1, networkManager.now() - track.startTime + track.elapsedBeforeStart);
+      networkManager.sendChronoAction({ type: 'TIMER_STOP', trackId: track.trackId, elapsed });
+    } else {
+      networkManager.sendChronoAction({
+        type: 'TIMER_START',
+        trackId: track.trackId,
+        startTime: networkManager.now(),
+        elapsedBeforeStart: track.elapsedBeforeStart
+      });
+    }
+  };
+
+  const handleTrackRelease = (trackId: number) => {
+    networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId });
+    networkManager.sendChronoAction({
+      type: 'TRACK_ASSIGN',
+      trackId,
+      participantId: null,
+      participantName: null,
+      eventId: event.id
+    });
+    showToast(`Piste ${trackId} libérée.`, 'info');
+  };
+
+  const handleAssignToTrack = (trackId: number, participant: Participant) => {
+    networkManager.sendChronoAction({
+      type: 'TRACK_ASSIGN',
+      trackId,
+      participantId: participant.id,
+      participantName: participant.name,
+      eventId: event.id
+    });
+    setAssignTrackId(null);
+    showToast(`${participant.name} placé sur la piste ${trackId}.`, 'success');
+  };
+
+  const handleLaunchRaffle = async () => {
+    const draws = getRaffleDraws(event);
+    const eligible = getEligibleParticipants(participants, draws);
+    if (eligible.length === 0) {
+      showToast('Aucun participant éligible pour le tirage.', 'warning');
+      return;
+    }
+    const winner = eligible[Math.floor(Math.random() * eligible.length)];
+    const spinStartTime = networkManager.now();
+    networkManager.sendChronoAction({ type: 'RAFFLE_START', spinStartTime, winnerId: winner.id });
+    const channel = new BroadcastChannel(`insertech_teardown_sync_${event.id}`);
+    channel.postMessage({ type: 'RAFFLE_START', spinStartTime, winnerId: winner.id });
+    channel.close();
+
+    const nextDraw = {
+      participantId: winner.id,
+      name: winner.name,
+      email: winner.email || '',
+      postalCode: winner.postalCode || '',
+      at: Date.now() + RAFFLE_DURATION_MS,
+      status: 'gagnant' as const
+    };
+    await onUpdateEvent({
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        raffleWinners: [...draws, nextDraw],
+        raffleWinnerId: winner.id,
+        raffleWinnerName: winner.name
+      }
+    });
+    showToast(`Tirage lancé ! Gagnant tiré : ${winner.name}.`, 'success');
+  };
+
+  // --- Actions Install Fest ---
+  const handleInstallStatus = async (ticket: RepairTicket, nextStatus: RepairTicket['status']) => {
+    await networkManager.writeToDatabase('tickets', 'put', {
+      ...ticket,
+      status: nextStatus,
+      updatedAt: Date.now()
+    });
+    await loadData();
+  };
+
+  // --- Actions Formations / Générique ---
+  const togglePresence = async (att: GenericAttendee) => {
+    await networkManager.writeToDatabase('attendees', 'put', {
+      ...att,
+      presenceConfirmed: !att.presenceConfirmed
+    });
+    await loadData();
+  };
+
+  // --- Rendu du bandeau KPI cliquable ---
+  const renderKpiBar = () => (
+    <div
+      role="tablist"
+      aria-label="Filtrer la vue en direct"
+      className="shrink-0 grid gap-1.5 sm:gap-2"
+      style={{ gridTemplateColumns: `repeat(${filterTabs.length}, minmax(0, 1fr))` }}
+    >
+      {filterTabs.map((item) => {
+        const selected = activeFilter === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => setActiveFilter(item.id)}
+            className={`min-h-12 px-2 py-1.5 rounded-xl text-center cursor-pointer transition-colors duration-150 ${
+              selected ? KPI_ACTIVE_RING[item.tone] : KPI_IDLE[item.tone]
+            }`}
+          >
+            <div className="font-display font-bold text-lg sm:text-xl leading-none tabular-nums">
+              {item.value}
+            </div>
+            <div className="text-micro font-semibold truncate mt-0.5">{item.label}</div>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // ============================================================================
+  // 1. RÉPAROTHON DIRECT
+  // ============================================================================
+  if (event.type === 'reparothon') {
+    const waitingTickets = tickets.filter((t) => t.status === 'en_attente');
+    const doneTickets = tickets.filter((t) => ['repare', 'semi_repare', 'non_reparable', 'abandonne'].includes(t.status));
+    const helpTickets = tickets.filter((t) => t.extraData?.helpRequest?.active);
+    const freeTechs = technicians.filter((tc) => tc.status === 'libre');
+
+    const renderAlertsPanel = () => (
+      <div className="space-y-2.5">
+        {helpTickets.length === 0 && summary.alerts.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="Aucune alerte en cours"
+            description="Toutes les tables tournent normalement."
+          />
+        ) : (
+          <>
+            {helpTickets.map((t) => (
+              <Card key={t.id} padding="sm" variant="highlight" className="space-y-2 border-danger">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Badge tone="danger">
+                      <AlertTriangle size={12} aria-hidden="true" />
+                      <span>Aide demandée</span>
+                    </Badge>
+                    <h3 className="font-display font-bold text-sm text-app-text mt-1 truncate">
+                      {t.objectName} • {t.assignedTechName || 'Table'}
+                    </h3>
+                    <p className="text-xs text-app-text-muted">
+                      {t.extraData?.helpRequest?.reason || 'Assistance demandée par le réparateur'}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="primary" onClick={() => void resolveHelp(t)}>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Résolu</span>
+                  </Button>
+                </div>
+              </Card>
+            ))}
+
+            {summary.alerts
+              .filter((a) => !a.id.startsWith('help-'))
+              .map((alert) => (
+                <Card key={alert.id} padding="sm" className="border-warning bg-warning-soft/50">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-display font-bold text-sm text-warning block truncate">
+                        {alert.label}
+                      </span>
+                      {alert.detail && <span className="text-xs text-app-text-muted">{alert.detail}</span>}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+          </>
+        )}
+      </div>
+    );
+
+    const renderTablesPanel = () => (
+      <div className="space-y-2.5">
+        {technicians.length === 0 ? (
+          <EmptyState
+            icon={Wrench}
+            title="Aucune table configurée"
+            description="Ajoutez vos bénévoles réparateurs dans Réglages → Équipe & Tables."
+          />
+        ) : (
+          technicians.map((tech) => {
+            const activeForTech = tickets.filter(
+              (t) => t.assignedTechId === tech.id && ['assigne', 'en_cours'].includes(t.status)
+            );
+            return (
+              <Card key={tech.id} padding="sm" className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <MapPin size={14} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+                    <span className="font-display font-bold text-sm text-app-text truncate">
+                      {tech.tableNumber ? `Table ${tech.tableNumber} • ` : ''}
+                      {tech.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge tone={activeForTech.length > 0 ? 'primary' : 'neutral'}>
+                      {activeForTech.length} actif{activeForTech.length > 1 ? 's' : ''}
+                    </Badge>
+                    {waitingTickets.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="subtle"
+                        onClick={() => setAssignTargetTech(tech)}
+                        aria-label={`Assigner un appareil à ${tech.name}`}
+                      >
+                        <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
+                        <span>Assigner</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {activeForTech.length === 0 ? (
+                  <p className="text-xs text-app-text-muted">Table libre</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {activeForTech.map((t) => {
+                      const startAt = t.extraData?.serviceStartedAt || t.updatedAt;
+                      const mins = Math.max(0, Math.floor((now - startAt) / 60_000));
+                      const tone = mins > 45 ? 'danger' : mins >= 25 ? 'warning' : 'primary';
+                      return (
+                        <div
+                          key={t.id}
+                          className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-xs text-app-text truncate">{t.objectName}</div>
+                            <div className="text-micro text-app-text-muted truncate">{t.visitorName}</div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge tone={tone}>
+                              <Clock size={11} aria-hidden="true" />
+                              <span className="tabular-nums">{mins} min</span>
+                            </Badge>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              onClick={() => void callTable(t)}
+                              title="Appeler sur l'Écran Public"
+                              aria-label={`Appeler ${t.visitorName}`}
+                            >
+                              <Bell size={14} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setMoveTicket(t)}
+                              aria-label={`Déplacer ${t.objectName}`}
+                            >
+                              <ArrowLeftRight size={13} aria-hidden="true" />
+                              <span className="max-sm:hidden">Déplacer</span>
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+            );
+          })
+        )}
+      </div>
+    );
+
+    const renderQueuePanel = () => (
+      <div className="space-y-2.5">
+        {waitingTickets.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="File d'attente vide"
+            description="Aucun visiteur en attente actuellement."
+            actionLabel="Inscrire un visiteur"
+            onAction={() => onSwitchRole('accueil')}
+          />
+        ) : (
+          waitingTickets.map((wt) => (
+            <Card key={wt.id} padding="sm" className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  {wt.extraData?.priority && <Badge tone="warning">Prioritaire</Badge>}
+                  <span className="font-display font-bold text-sm text-app-text truncate">{wt.objectName}</span>
+                </div>
+                <span className="text-xs text-app-text-muted block truncate">{wt.visitorName}</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="icon-sm"
+                  variant={wt.extraData?.priority ? 'primary' : 'subtle'}
+                  onClick={() => void togglePriority(wt)}
+                  title="Basculer prioritaire"
+                  aria-label={`Prioriser ${wt.objectName}`}
+                >
+                  <Zap size={14} aria-hidden="true" />
+                </Button>
+                {technicians.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      if (freeTechs.length === 1) void assignTicketToTech(wt, freeTechs[0]);
+                      else setAssignTicket(wt);
+                    }}
+                  >
+                    <span>Assigner</span>
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    const renderDonePanel = () => (
+      <div className="space-y-2">
+        {doneTickets.length === 0 ? (
+          <EmptyState
+            icon={Wrench}
+            title="Aucune réparation clôturée"
+            description="Les bilans apparaîtront ici au fil de la journée."
+          />
+        ) : (
+          doneTickets.map((dt) => (
+            <Card key={dt.id} padding="sm" className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-display font-bold text-sm text-app-text truncate block">{dt.objectName}</span>
+                <span className="text-xs text-app-text-muted truncate block">
+                  {dt.visitorName} {dt.assignedTechName ? `• ${dt.assignedTechName}` : ''}
+                </span>
+              </div>
+              <Badge tone={dt.status === 'repare' ? 'success' : dt.status === 'semi_repare' ? 'warning' : 'neutral'}>
+                {dt.status.replace('_', ' ')}
+              </Badge>
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    return (
+      <div className="flex-1 min-h-0 flex flex-col gap-3">
+        {renderKpiBar()}
+
+        {/* Mobile (< md) : 1 seule zone active à la fois */}
+        <ScrollZone className="flex-1 min-h-0 md:hidden">
+          {activeFilter === 'alerts' && renderAlertsPanel()}
+          {activeFilter === 'tables' && renderTablesPanel()}
+          {activeFilter === 'queue' && renderQueuePanel()}
+          {activeFilter === 'done' && renderDonePanel()}
+        </ScrollZone>
+
+        {/* Tablette & PC (>= md) : 2 colonnes côte à côte (Tables + File/Alertes) */}
+        <div className="hidden md:grid md:grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="md:col-span-7 xl:col-span-8 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
+              {activeFilter === 'done' ? 'Appareils clôturés' : 'Carte des tables en direct'}
+            </h2>
+            <ScrollZone className="flex-1 min-h-0">
+              {activeFilter === 'done' ? renderDonePanel() : renderTablesPanel()}
+            </ScrollZone>
+          </div>
+          <div className="md:col-span-5 xl:col-span-4 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
+              {helpTickets.length > 0 ? 'Alertes & File d’attente' : 'File d’attente'}
+            </h2>
+            <ScrollZone className="flex-1 min-h-0">
+              {helpTickets.length > 0 && <div className="mb-3">{renderAlertsPanel()}</div>}
+              {renderQueuePanel()}
+            </ScrollZone>
+          </div>
+        </div>
+
+        {/* Modale tactile : choisir un appareil à assigner à une table */}
+        <Modal
+          isOpen={Boolean(assignTargetTech)}
+          onClose={() => setAssignTargetTech(null)}
+          title={`Assigner à ${assignTargetTech?.name || ''}`}
+          icon={Wrench}
+        >
+          <div className="space-y-2">
+            {waitingTickets.map((wt) => (
+              <button
+                key={wt.id}
+                type="button"
+                onClick={() => assignTargetTech && void assignTicketToTech(wt, assignTargetTech)}
+                className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="font-display font-bold text-sm text-app-text block truncate">
+                    {wt.objectName}
+                  </span>
+                  <span className="text-xs text-app-text-muted block truncate">{wt.visitorName}</span>
+                </div>
+                {wt.extraData?.priority && <Badge tone="warning">Prioritaire</Badge>}
+              </button>
+            ))}
+          </div>
+        </Modal>
+
+        {/* Modale tactile : déplacer un appareil ou assigner depuis la file */}
+        <Modal
+          isOpen={Boolean(moveTicket || assignTicket)}
+          onClose={() => {
+            setMoveTicket(null);
+            setAssignTicket(null);
+          }}
+          title={moveTicket ? `Déplacer ${moveTicket.objectName}` : `Assigner ${assignTicket?.objectName || ''}`}
+          icon={ArrowLeftRight}
+        >
+          <div className="space-y-2">
+            {technicians
+              .filter((tc) => tc.id !== moveTicket?.assignedTechId)
+              .map((tc) => (
+                <button
+                  key={tc.id}
+                  type="button"
+                  onClick={() => {
+                    const t = moveTicket || assignTicket;
+                    if (t) void assignTicketToTech(t, tc);
+                  }}
+                  className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="font-display font-bold text-sm text-app-text">
+                    {tc.tableNumber ? `Table ${tc.tableNumber} • ` : ''}
+                    {tc.name}
+                  </span>
+                  <Badge tone={tc.status === 'libre' ? 'success' : 'neutral'}>{tc.status}</Badge>
+                </button>
+              ))}
+          </div>
+        </Modal>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // 2. KIOSQUE-CONCOURS DIRECT
+  // ============================================================================
+  if (event.type === 'kiosque_concours') {
+    const visibleTracks = [1, 2, 3, 4, 5].map((id) => tracks[id]).filter(Boolean);
+    const onTrackIds = new Set(Object.values(tracks).map((tr) => tr.participantId).filter(Boolean));
+    const waitingParticipants = participants.filter((p) => !hasValidTime(p) && !onTrackIds.has(p.id));
+    const rankedParticipants = getRankedParticipants(participants);
+    const draws = getRaffleDraws(event);
+    const eligible = getEligibleParticipants(participants, draws);
+
+    const renderTracksPanel = () => (
+      <div className="space-y-2.5">
+        {visibleTracks.map((tr) => (
+          <TrackLiveCard
+            key={tr.trackId}
+            track={tr}
+            onStartPause={handleTrackStartPause}
+            onRelease={handleTrackRelease}
+            onOpenAssign={(id) => setAssignTrackId(id)}
+          />
+        ))}
+      </div>
+    );
+
+    const renderWaitingPanel = () => (
+      <div className="space-y-2">
+        {waitingParticipants.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="Aucun participant en file"
+            description="Inscrivez un joueur depuis le rôle Juge ou Accueil."
+            actionLabel="Ouvrir Juge"
+            onAction={() => onSwitchRole('juge')}
+          />
+        ) : (
+          waitingParticipants.map((p) => (
+            <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-display font-bold text-sm text-app-text block truncate">{p.name}</span>
+                <span className="text-micro text-app-text-muted">{p.postalCode || p.email || 'Inscrit'}</span>
+              </div>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  const free = visibleTracks.find((tr) => !tr.participantId && !tr.ownerJudgeId);
+                  if (!free) {
+                    showToast('Toutes les pistes sont occupées.', 'warning');
+                    return;
+                  }
+                  handleAssignToTrack(free.trackId, p);
+                }}
+              >
+                <Timer size={14} aria-hidden="true" />
+                <span>Sur piste</span>
+              </Button>
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    const renderRankedPanel = () => (
+      <div className="space-y-2">
+        {rankedParticipants.length === 0 ? (
+          <EmptyState
+            icon={Trophy}
+            title="Aucun chrono enregistré"
+            description="Le classement s'affichera ici dès le premier passage."
+          />
+        ) : (
+          rankedParticipants.map((p, idx) => (
+            <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Badge tone={idx === 0 ? 'primary' : 'neutral'}>#{idx + 1}</Badge>
+                <span className="font-display font-bold text-sm text-app-text truncate">{p.name}</span>
+              </div>
+              <span className="font-mono font-bold text-sm tabular-nums text-app-primary-ink">
+                {formatTime(p.timeMs!)}
+              </span>
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    const renderRafflePanel = () => (
+      <Card padding="md" className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display font-bold text-base text-app-text">Tirage au sort</h3>
+            <p className="text-xs text-app-text-muted">
+              {eligible.length} participant{eligible.length > 1 ? 's' : ''} éligible{eligible.length > 1 ? 's' : ''}
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            disabled={eligible.length === 0}
+            onClick={() => void handleLaunchRaffle()}
+          >
+            <Ticket size={15} aria-hidden="true" />
+            <span>Lancer le tirage</span>
+          </Button>
+        </div>
+
+        {draws.length > 0 && (
+          <div className="space-y-1.5 pt-2 border-t border-app-card-border">
+            <span className="text-xs font-semibold text-app-text-muted">Gagnants récents</span>
+            {draws.map((d, i) => (
+              <div
+                key={`${d.participantId}-${i}`}
+                className="px-3 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+              >
+                <span className="font-display font-bold text-sm text-app-text truncate">{d.name}</span>
+                <Badge tone={d.status === 'gagnant' ? 'success' : 'neutral'}>{d.status}</Badge>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    );
+
+    return (
+      <div className="flex-1 min-h-0 flex flex-col gap-3">
+        {renderKpiBar()}
+
+        <ScrollZone className="flex-1 min-h-0 md:hidden">
+          {activeFilter === 'tracks' && renderTracksPanel()}
+          {activeFilter === 'queue' && renderWaitingPanel()}
+          {activeFilter === 'ranked' && renderRankedPanel()}
+          {activeFilter === 'tirage' && renderRafflePanel()}
+        </ScrollZone>
+
+        <div className="hidden md:grid md:grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="md:col-span-7 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Pistes en direct</h2>
+            <ScrollZone className="flex-1 min-h-0">{renderTracksPanel()}</ScrollZone>
+          </div>
+          <div className="md:col-span-5 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
+              {activeFilter === 'tirage' ? 'Tirage au sort' : activeFilter === 'ranked' ? 'Classement' : 'File & Classement'}
+            </h2>
+            <ScrollZone className="flex-1 min-h-0">
+              {activeFilter === 'tirage' ? (
+                renderRafflePanel()
+              ) : activeFilter === 'ranked' ? (
+                renderRankedPanel()
+              ) : (
+                <div className="space-y-4">
+                  {renderWaitingPanel()}
+                  {rankedParticipants.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-app-card-border">
+                      <p className="text-xs font-semibold text-app-text-muted">Top classement</p>
+                      {renderRankedPanel()}
+                    </div>
+                  )}
+                </div>
+              )}
+            </ScrollZone>
+          </div>
+        </div>
+
+        <Modal
+          isOpen={assignTrackId !== null}
+          onClose={() => setAssignTrackId(null)}
+          title={`Placer un joueur sur la piste ${assignTrackId ?? ''}`}
+          icon={Timer}
+        >
+          {waitingParticipants.length === 0 ? (
+            <p className="text-xs text-app-text-muted">Aucun joueur en file d’attente.</p>
+          ) : (
+            <div className="space-y-2">
+              {waitingParticipants.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => assignTrackId !== null && handleAssignToTrack(assignTrackId, p)}
+                  className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left font-display font-bold text-sm text-app-text cursor-pointer"
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </Modal>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // 3. INSTALL FEST LINUX DIRECT
+  // ============================================================================
+  if (event.type === 'install_fest_linux') {
+    const active = tickets.filter(isInstallActive);
+    const done = tickets.filter(isInstallDone);
+    const waiting = tickets.filter((t) => !isInstallActive(t) && !isInstallDone(t) && !isInstallFailed(t));
+    const freeTechs = technicians.filter(
+      (tc) => tc.status !== 'en_pause' && active.filter((t) => t.assignedTechId === tc.id).length < MAX_COMPUTERS_PER_VOLUNTEER
+    );
+
+    const renderActiveInstall = () => (
+      <div className="space-y-2">
+        {active.length === 0 ? (
+          <EmptyState icon={CheckCircle2} title="Aucune installation en cours" description="Assignez un ordinateur depuis la file d’attente." />
+        ) : (
+          active.map((t) => (
+            <Card key={t.id} padding="sm" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="font-display font-bold text-sm text-app-text block truncate">{t.visitorName}</span>
+                  <span className="text-xs text-app-text-muted block truncate">
+                    {t.objectName} • {t.extraData?.distro || 'Linux'} {t.assignedTechName ? `(${t.assignedTechName})` : ''}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button size="sm" variant="primary" onClick={() => void handleInstallStatus(t, 'repare')}>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Réussi</span>
+                  </Button>
+                  <Button size="icon-sm" variant="danger" onClick={() => void handleInstallStatus(t, 'non_reparable')} aria-label="Marquer en échec">
+                    <XCircle size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    const renderQueueInstall = () => (
+      <div className="space-y-2">
+        {waiting.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="Aucun visiteur en attente"
+            description="Ouvrez le poste Accueil pour inscrire un participant."
+            actionLabel="Ouvrir Accueil"
+            onAction={() => onSwitchRole('accueil')}
+          />
+        ) : (
+          waiting.map((t) => (
+            <Card key={t.id} padding="sm" className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-display font-bold text-sm text-app-text block truncate">{t.visitorName}</span>
+                <span className="text-xs text-app-text-muted block truncate">
+                  {t.objectName} • {t.extraData?.distro || 'Linux'}
+                </span>
+              </div>
+              {freeTechs.length > 0 && (
+                <Button size="sm" variant="primary" onClick={() => void assignTicketToTech(t, freeTechs[0])}>
+                  <span>Démarrer</span>
+                </Button>
+              )}
+            </Card>
+          ))
+        )}
+      </div>
+    );
+
+    const renderTechsInstall = () => (
+      <div className="space-y-2">
+        {technicians.map((tc) => {
+          const load = active.filter((t) => t.assignedTechId === tc.id).length;
+          return (
+            <Card key={tc.id} padding="sm" className="flex items-center justify-between gap-2">
+              <span className="font-display font-bold text-sm text-app-text truncate">{tc.name}</span>
+              <Badge tone={load >= MAX_COMPUTERS_PER_VOLUNTEER ? 'warning' : 'success'}>
+                {load}/{MAX_COMPUTERS_PER_VOLUNTEER} postes
+              </Badge>
+            </Card>
+          );
+        })}
+      </div>
+    );
+
+    const renderDoneInstall = () => (
+      <div className="space-y-2">
+        {done.map((t) => (
+          <Card key={t.id} padding="sm" className="flex items-center justify-between gap-2">
+            <span className="font-display font-bold text-sm text-app-text truncate">{t.visitorName}</span>
+            <Badge tone="success">{t.extraData?.distro || 'Installé'}</Badge>
+          </Card>
+        ))}
+      </div>
+    );
+
+    return (
+      <div className="flex-1 min-h-0 flex flex-col gap-3">
+        {renderKpiBar()}
+        <ScrollZone className="flex-1 min-h-0 md:hidden">
+          {activeFilter === 'active' && renderActiveInstall()}
+          {activeFilter === 'queue' && renderQueueInstall()}
+          {activeFilter === 'techs' && renderTechsInstall()}
+          {activeFilter === 'done' && renderDoneInstall()}
+        </ScrollZone>
+        <div className="hidden md:grid md:grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="md:col-span-7 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Installations en cours</h2>
+            <ScrollZone className="flex-1 min-h-0">{renderActiveInstall()}</ScrollZone>
+          </div>
+          <div className="md:col-span-5 flex flex-col min-h-0 gap-2">
+            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">File & Bénévoles</h2>
+            <ScrollZone className="flex-1 min-h-0">
+              <div className="space-y-4">
+                {renderQueueInstall()}
+                {technicians.length > 0 && renderTechsInstall()}
+              </div>
+            </ScrollZone>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // 4. FORMATIONS / FRESQUE / CONFÉRENCE / COMMUNAUTÉ DIRECT
+  // ============================================================================
+  const filteredAttendees =
+    activeFilter === 'present'
+      ? attendees.filter((a) => a.presenceConfirmed)
+      : activeFilter === 'help'
+        ? attendees.filter((a) => a.extraData?.progression?.coachStatus === 'a_aider')
+        : activeFilter === 'evaluated'
+          ? attendees.filter((a) => a.feedbackScore !== undefined || Boolean(a.extraData?.progression?.levelAfter))
+          : attendees;
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-3">
+      {renderKpiBar()}
+      <ScrollZone className="flex-1 min-h-0">
+        {filteredAttendees.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="Aucun participant dans cette vue"
+            description="Inscrivez les participants ou passez en mode Formateur / Accueil."
+            actionLabel="Ouvrir Formateur"
+            onAction={() => onSwitchRole('formateur')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pb-2">
+            {filteredAttendees.map((att) => {
+              const coachStatus = att.extraData?.progression?.coachStatus;
+              return (
+                <Card key={att.id} padding="sm" className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-display font-bold text-sm text-app-text truncate">{att.name}</span>
+                      {coachStatus === 'a_aider' && <Badge tone="warning">À aider</Badge>}
+                    </div>
+                    <span className="text-micro text-app-text-muted truncate block">
+                      {att.email || (att.presenceConfirmed ? 'Présent confirmé' : 'Inscrit')}
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={att.presenceConfirmed ? 'primary' : 'subtle'}
+                    onClick={() => void togglePresence(att)}
+                  >
+                    <UserCheck size={14} aria-hidden="true" />
+                    <span>{att.presenceConfirmed ? 'Présent' : 'Valider'}</span>
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </ScrollZone>
+    </div>
+  );
+}

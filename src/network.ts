@@ -1,4 +1,5 @@
 import { db, notifySync } from './db';
+import { resolveEventStatus } from './utils/eventStatus';
 import {
   GuideFeedback,
   OfflineRepairGuide,
@@ -945,8 +946,16 @@ class P2PNetworkManager {
     } catch {
       pinnedIds = [];
     }
-    const ids = Array.from(new Set([currentId, this.hostEventId ?? '', ...pinnedIds].filter(Boolean)));
-    return (await db.events.bulkGet(ids)).filter(Boolean);
+    const all = await db.events.toArray();
+    const liveIds = all.filter((e) => resolveEventStatus(e) === 'en_cours').map((e) => e.id);
+    const ids = Array.from(new Set([currentId, this.hostEventId ?? '', ...liveIds, ...pinnedIds].filter(Boolean)));
+    const listed = (await db.events.bulkGet(ids)).filter((e): e is NonNullable<typeof e> => Boolean(e));
+    return listed.sort((a, b) => {
+      const aLive = resolveEventStatus(a) === 'en_cours' ? 0 : 1;
+      const bLive = resolveEventStatus(b) === 'en_cours' ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
   }
 
   // Envoyer à une tablette les tables de SON événement seulement, puis l'état des chronomètres
@@ -1467,7 +1476,7 @@ class P2PNetworkManager {
 
             notifySync(); // Notifier les onglets locaux du Master
 
-            // Diffuser le delta atomique aux AUTRES tablettes du même événement
+            // Diffuser le delta atomique aux AUTRES tablettes (toutes si événement, sinon même événement)
             this.broadcastExcept(conn, {
               type: 'DB_DELTA',
               table: msg.table,
@@ -1475,6 +1484,11 @@ class P2PNetworkManager {
               data: msg.data,
               eventId: rowEventId ?? undefined
             });
+            if (msg.table === 'events') {
+              const activeEvents = await this.listActiveEvents(this.hostEventId || '');
+              this.availableHostEvents = activeEvents;
+              if (this.onActiveEventsSync) this.onActiveEventsSync(activeEvents);
+            }
             if (msg.table === 'tickets' && msg.action === 'put' && msg.data) {
               void this.pushRelevantGuidesForTickets([msg.data as RepairTicket]);
             }
@@ -1642,6 +1656,11 @@ class P2PNetworkManager {
               await deltaTable.put(msg.data);
             } else if (msg.action === 'delete') {
               await deltaTable.delete(msg.data);
+            }
+            if (msg.table === 'events') {
+              const events = await db.events.toArray();
+              this.availableHostEvents = events;
+              if (this.onActiveEventsSync) this.onActiveEventsSync(events);
             }
             notifySync();
           } catch (e) {
@@ -2025,10 +2044,15 @@ class P2PNetworkManager {
     }
   }
 
-  // Une tablette n'écrit que dans son événement ; les autres tables (sauvegardes, guides) restent libres
+  // Une tablette n'écrit que dans son événement ; l'admin mobile peut créer/configurer des fiches `events` valides
   private writeAllowed(table: string, action: 'put' | 'delete', data: any, rowEventId: string | null, connEventId: string): boolean {
     if (!connEventId) return true;
-    if (table === 'events') return rowEventId === connEventId;
+    if (table === 'events') {
+      if (action === 'put' && data && typeof data.id === 'string' && typeof data.name === 'string' && typeof data.type === 'string') {
+        return true;
+      }
+      return rowEventId === connEventId;
+    }
     if (!EVENT_TABLES.has(table)) return true;
     if (action === 'delete' && rowEventId === null) return true; // ligne déjà absente : rien à protéger
     return rowEventId === connEventId && (action === 'delete' || data?.eventId === connEventId);

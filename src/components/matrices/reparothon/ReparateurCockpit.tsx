@@ -124,6 +124,8 @@ export default function ReparateurCockpit({
   const [followUpType, setFollowUpType] = useState<FollowUpType>('aucune');
   const [followUpPart, setFollowUpPart] = useState<string>(REPLACEMENT_PARTS_OPTIONS[0]);
   const [followUpDetail, setFollowUpDetail] = useState('');
+  const latestDiagResultRef = useRef<Record<string, DiagnosticSavedResult | null | undefined>>({});
+  const latestConsultedGuidesRef = useRef<Record<string, string[]>>({});
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -297,11 +299,16 @@ export default function ReparateurCockpit({
       diagnosticResult?: DiagnosticSavedResult | null;
     }) => {
       if (!activeTicket) return;
+      if (patch.diagnosticResult !== undefined) {
+        latestDiagResultRef.current[activeTicket.id] = patch.diagnosticResult;
+      }
+      const persistedGuides = latestConsultedGuidesRef.current[activeTicket.id];
       await networkManager.writeToDatabase('tickets', 'put', {
         ...activeTicket,
         updatedAt: Date.now(),
         extraData: {
           ...activeTicket.extraData,
+          ...(persistedGuides ? { consultedGuideIds: persistedGuides } : {}),
           ...(patch.diagnosticTrail !== undefined
             ? { diagnosticTrail: patch.diagnosticTrail }
             : {}),
@@ -310,27 +317,35 @@ export default function ReparateurCockpit({
             : {})
         }
       });
+      await onReload();
     },
-    [activeTicket]
+    [activeTicket, onReload]
   );
 
   const handleConsultGuide = useCallback(
     async (guideId: string) => {
       if (!activeTicket || !guideId) return;
-      const existing = Array.isArray(activeTicket.extraData?.consultedGuideIds)
-        ? activeTicket.extraData!.consultedGuideIds!
-        : [];
+      const existing =
+        latestConsultedGuidesRef.current[activeTicket.id] ||
+        (Array.isArray(activeTicket.extraData?.consultedGuideIds)
+          ? activeTicket.extraData!.consultedGuideIds!
+          : []);
       if (existing.includes(guideId)) return;
+      const nextGuides = [...existing, guideId];
+      latestConsultedGuidesRef.current[activeTicket.id] = nextGuides;
+      const persistedDiag = latestDiagResultRef.current[activeTicket.id];
       await networkManager.writeToDatabase('tickets', 'put', {
         ...activeTicket,
         updatedAt: Date.now(),
         extraData: {
           ...activeTicket.extraData,
-          consultedGuideIds: [...existing, guideId]
+          ...(persistedDiag !== undefined ? { diagnosticResult: persistedDiag } : {}),
+          consultedGuideIds: nextGuides
         }
       });
+      await onReload();
     },
-    [activeTicket]
+    [activeTicket, onReload]
   );
 
   const handleCallTable = async () => {
@@ -411,10 +426,16 @@ export default function ReparateurCockpit({
   // Ouverture du bilan final pré-rempli depuis le diagnostic et les fiches consultées
   const handleOpenReportWizard = () => {
     if (activeTicket) {
-      const savedDiag = activeTicket.extraData?.diagnosticResult as DiagnosticSavedResult | undefined;
-      const consultedIds = Array.isArray(activeTicket.extraData?.consultedGuideIds)
-        ? activeTicket.extraData!.consultedGuideIds!
-        : [];
+      const refDiag = latestDiagResultRef.current[activeTicket.id];
+      const savedDiag =
+        refDiag !== undefined
+          ? refDiag ?? undefined
+          : (activeTicket.extraData?.diagnosticResult as DiagnosticSavedResult | undefined);
+      const consultedIds =
+        latestConsultedGuidesRef.current[activeTicket.id] ||
+        (Array.isArray(activeTicket.extraData?.consultedGuideIds)
+          ? activeTicket.extraData!.consultedGuideIds!
+          : []);
       const consultedGuides = GUIDES_LOCAUX.filter((g) => consultedIds.includes(g.id));
 
       const suggestedStatus: TicketStatus = savedDiag?.statusSuggestion || 'repare';
