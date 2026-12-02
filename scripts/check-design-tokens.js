@@ -18,7 +18,12 @@ const TOKEN_RULES = [
 ];
 
 const ALERT_RULE = /\b(?:window\.)?alert\(/g;
+const CONFIRM_RULE = /\b(?:window\.)?confirm\(/g;
 const EMOJI_RULE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
+const COMPONENT_GEOMETRY_RULES = [
+  { pattern: /\brounded-3xl\b/g, message: 'rounded-3xl interdit : utiliser rounded-2xl maximum (DESIGN.md §5)' },
+  { pattern: /\btracking-widest\b/g, message: 'tracking-widest interdit : utiliser tracking-wide ou normal (DESIGN.md §5)' }
+];
 
 let errors = 0;
 
@@ -37,6 +42,12 @@ for (const file of sourceFiles) {
         errors++;
         console.error(`${file}:${idx + 1}  ${match[0]}  →  alert() natif interdit : utiliser showToast() ou Modal`);
       }
+      if (!file.endsWith('ConfirmDialog.tsx')) {
+        for (const match of line.matchAll(CONFIRM_RULE)) {
+          errors++;
+          console.error(`${file}:${idx + 1}  ${match[0]}  →  confirm() natif interdit : utiliser confirmDialog()`);
+        }
+      }
     }
   });
 }
@@ -46,6 +57,12 @@ for (const file of componentFiles) {
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
     if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+    for (const rule of COMPONENT_GEOMETRY_RULES) {
+      for (const match of line.matchAll(rule.pattern)) {
+        errors++;
+        console.error(`${file}:${idx + 1}  ${match[0]}  →  ${rule.message}`);
+      }
+    }
     for (const match of line.matchAll(EMOJI_RULE)) {
       errors++;
       console.error(`${file}:${idx + 1}  ${match[0]}  →  emoji Unicode interdit dans l'UI : utiliser une icône lucide-react`);

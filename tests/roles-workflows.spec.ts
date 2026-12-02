@@ -45,8 +45,11 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   // Étape 3 Réparateur : choisir Alexandre Tremblay (créé par seedDemoData)
   await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
 
-  // Un Réparateur ne doit JAMAIS avoir le bouton Devenir bénévole dans son en-tête
+  // Un Réparateur ne doit JAMAIS avoir le bouton Devenir bénévole dans son en-tête ni dans son menu Plus
   await expect(page.getByRole('button', { name: /Devenir bénévole/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Devenir bénévole/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
   await expect(page.getByText(/Orientez-le vers l'Accueil/i)).toBeVisible();
 
   // File d'attente intelligente : « Recommandé pour toi » + prise de l'appareil de Sophie Côté
@@ -64,8 +67,9 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await expect(page.getByText('Boîte à outils 3 secondes')).toBeVisible();
   await page.getByRole('tab', { name: 'Diagnostic' }).click();
 
-  // Changer de rôle via le bouton unique d'en-tête -> Animateur Assistant -> identification rapide en 1 champ -> Cockpit Assistant
-  await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
+  // Changer de rôle via Plus -> Changer de rôle -> Animateur Assistant -> identification rapide en 1 champ -> Cockpit Assistant
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await page.getByRole('button', { name: /Changer de rôle/i }).click();
   await page.getByRole('button', { name: /Animateur Assistant/i }).click();
   await page.locator('#mob-vol-displayName').fill('Julie');
   await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
@@ -75,8 +79,9 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await expect(page.getByText(/Demandes d'aide des réparateurs \(1\)/i)).toBeVisible();
   await page.getByRole('button', { name: /J'interviens \/ Résolu/i }).click();
 
-  // Revenir en Réparateur et compléter le Rapport final en 3 écrans
-  await page.getByRole('button', { name: /Animateur Assistant/i }).click();
+  // Revenir en Réparateur via Plus -> Changer de rôle et compléter le Rapport final en 3 écrans
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await page.getByRole('button', { name: /Changer de rôle/i }).click();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
   await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
   await page.getByRole('button', { name: /Terminer la réparation/i }).click();

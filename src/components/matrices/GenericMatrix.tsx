@@ -12,6 +12,11 @@ import ContactForm from '../shared/ContactForm';
 import FormateurEvaluationPanel from './generic/FormateurEvaluationPanel';
 import type { ProgressionLevel, WorkRole } from '../../types';
 import { ContactErrors, buildContactInfo, emptyContactDraft, firstContactError, fullName, validateContact } from '../../utils/contact';
+import Badge from '../shared/Badge';
+import Button from '../shared/Button';
+import Card from '../shared/Card';
+import EmptyState from '../shared/EmptyState';
+import KpiFilterBar from '../shared/KpiFilterBar';
 import ScrollZone from '../shared/ScrollZone';
 
 interface GenericMatrixProps {
@@ -260,7 +265,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
   if (activeTab === 'public') {
     return (
       <div className="space-y-8">
-        <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center space-y-4 max-w-3xl mx-auto shadow-lg">
+        <div className="bg-app-card border border-app-card-border p-6 rounded-2xl text-center space-y-4 max-w-3xl mx-auto shadow-lg">
           <h2 className="text-3xl font-display font-bold text-app-text uppercase tracking-wider">
             {event.name}
           </h2>
@@ -282,11 +287,11 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
         {/* Chrono et animateurs */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center max-w-4xl mx-auto">
           {/* Chronomètre de session */}
-          <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center shadow-lg">
-            <h3 className="text-xs uppercase font-black text-app-text-muted tracking-widest mb-3 font-sans">
+          <div className="bg-app-card border border-app-card-border p-6 rounded-2xl text-center shadow-lg">
+            <h3 className="text-xs uppercase font-black text-app-text-muted tracking-wide mb-3 font-sans">
               Durée de l'activité
             </h3>
-            <div className="font-mono text-5xl sm:text-6xl font-bold text-app-text tracking-widest tabular-nums mb-4">
+            <div className="font-mono text-5xl sm:text-6xl font-bold text-app-text tracking-wide tabular-nums mb-4">
               {formatTime(elapsedTime).split('.')[0]} {/* Pas de millisecondes pour la conférence */}
             </div>
             <div className="flex justify-center gap-2">
@@ -309,8 +314,8 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
           </div>
 
           {/* Messages de remerciement et d'impact */}
-          <div className="bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg flex flex-col justify-center min-h-[190px]">
-            <h3 className="text-xs uppercase font-black text-app-primary-ink tracking-widest mb-2 font-sans flex items-center gap-1.5">
+          <div className="bg-app-card border border-app-card-border p-6 rounded-2xl shadow-lg flex flex-col justify-center min-h-[190px]">
+            <h3 className="text-xs uppercase font-black text-app-primary-ink tracking-wide mb-2 font-sans flex items-center gap-1.5">
               <Award size={14} />
               <span>Sensibilisation active</span>
             </h3>
@@ -345,92 +350,106 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
     // Mode « Kiosque formulaire » d'une tablette : seul le formulaire reste affiché (voir .kiosk-form-only)
     const kioskForm = activeTab === 'formulaire';
     return (
-      <div className="space-y-6">
-        {!kioskForm && workRole === 'formateur' && (
-          <FormateurEvaluationPanel attendees={attendees} onReload={loadAttendees} />
-        )}
-        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 items-start ${kioskForm ? 'kiosk-form-only' : ''}`}>
+      <div
+        className={
+          kioskForm
+            ? 'space-y-4 kiosk-form-only'
+            : 'h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)] court:gap-3 lg:grid lg:grid-cols-12 lg:gap-6'
+        }
+      >
         {/* Ajouter un inscrit */}
-        <div className="kiosk-keep lg:col-span-4 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
-          <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider mb-4 flex items-center gap-2">
-            <UserPlus size={18} className="text-app-primary-ink" />
-            <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
-          </h3>
+        <Card
+          padding="sm"
+          className={`kiosk-keep sm:p-5 court:p-3 ${
+            kioskForm ? '' : 'shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col court:min-h-0'
+          }`}
+        >
+          <ScrollZone className={kioskForm ? '' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 pr-0.5'}>
+            <h3 className="text-base font-bold font-display text-app-text mb-3 flex items-center gap-2">
+              <UserPlus size={18} className="text-app-primary-ink" aria-hidden="true" />
+              <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
+            </h3>
 
-          <form onSubmit={handleAddAttendee} className="space-y-4" noValidate>
-            <ContactForm
-              idPrefix="att"
-              mode="activity"
-              stepped
-              resetKey={formResetKey}
-              value={contactDraft}
-              onChange={(next) => {
-                setContactDraft(next);
-                setContactErrors({});
-              }}
-              errors={contactErrors}
-              extraSummaryRows={[
-                ...(newNote.trim() ? [{ label: 'Note rapide', value: newNote.trim() }] : []),
-                ...(!kioskForm ? [{ label: 'Présence', value: newPresence ? 'Confirmée immédiatement' : 'En attente' }] : [])
-              ]}
-              renderExtraFinalFields={() => (
-                <div className="space-y-3 pt-1">
-                  <div className="space-y-1">
-                    <label htmlFor="att-notes" className="text-micro font-bold uppercase text-app-text-muted block">
-                      Notes rapides (optionnel)
-                    </label>
-                    <input
-                      id="att-notes"
-                      type="text"
-                      value={newNote}
-                      onChange={(e) => setNewNote(e.target.value)}
-                      placeholder="Ex. Intérêt pour Linux Mint"
-                      className="w-full min-h-11 bg-app-input border border-app-card-border rounded-xl px-3 py-2 text-app-text text-xs focus:outline-none focus:border-primary transition"
-                    />
-                  </div>
+            <form onSubmit={handleAddAttendee} className="space-y-3" noValidate>
+              <ContactForm
+                idPrefix="att"
+                mode="activity"
+                stepped
+                resetKey={formResetKey}
+                value={contactDraft}
+                onChange={(next) => {
+                  setContactDraft(next);
+                  setContactErrors({});
+                }}
+                errors={contactErrors}
+                extraSummaryRows={[
+                  ...(newNote.trim() ? [{ label: 'Note rapide', value: newNote.trim() }] : []),
+                  ...(!kioskForm ? [{ label: 'Présence', value: newPresence ? 'Confirmée immédiatement' : 'En attente' }] : [])
+                ]}
+                renderExtraFinalFields={() => (
+                  <div className="space-y-3 pt-1">
+                    <div className="space-y-1">
+                      <label htmlFor="att-notes" className="text-xs font-semibold text-app-text-muted block">
+                        Notes rapides (optionnel)
+                      </label>
+                      <input
+                        id="att-notes"
+                        type="text"
+                        value={newNote}
+                        onChange={(e) => setNewNote(e.target.value)}
+                        placeholder="Ex. Intérêt pour Linux Mint"
+                        className="w-full min-h-11 bg-app-input border border-app-card-border rounded-xl px-3 py-2 text-app-text text-xs focus:outline-none focus:border-primary transition-colors"
+                      />
+                    </div>
 
-                  <div className="kiosk-hide flex items-center gap-2 py-1">
-                    <input
-                      type="checkbox"
-                      id="presenceCheck"
-                      checked={newPresence}
-                      onChange={(e) => setNewPresence(e.target.checked)}
-                      className="w-4 h-4 rounded text-app-primary-ink focus:ring-primary bg-app-input accent-primary"
-                    />
-                    <label htmlFor="presenceCheck" className="text-xs font-semibold text-app-text-muted cursor-pointer">
-                      Confirmer la présence immédiatement
-                    </label>
+                    <div className="kiosk-hide flex items-center gap-2 py-1">
+                      <input
+                        type="checkbox"
+                        id="presenceCheck"
+                        checked={newPresence}
+                        onChange={(e) => setNewPresence(e.target.checked)}
+                        className="w-4 h-4 rounded text-app-primary-ink focus:ring-primary bg-app-input accent-primary"
+                      />
+                      <label htmlFor="presenceCheck" className="text-xs font-semibold text-app-text-muted cursor-pointer">
+                        Confirmer la présence immédiatement
+                      </label>
+                    </div>
                   </div>
-                </div>
-              )}
-              renderSubmitActions={() => (
-                <button
-                  type="submit"
-                  className="min-h-12 px-5 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-secondary font-bold font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 transition cursor-pointer"
-                >
-                  <UserPlus size={14} aria-hidden="true" />
-                  <span>Inscrire</span>
-                </button>
-              )}
-            />
-          </form>
-        </div>
+                )}
+                renderSubmitActions={() => (
+                  <Button type="submit" variant="primary" size="md">
+                    <UserPlus size={14} aria-hidden="true" />
+                    <span>Inscrire</span>
+                  </Button>
+                )}
+              />
+            </form>
+          </ScrollZone>
+        </Card>
 
         {/* Liste des participants */}
-        <div className="lg:col-span-8 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-app-card-border">
-            <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider">
-              Présences de la Session ({attendees.length})
-            </h3>
-            <div className="text-xs text-app-text-muted font-sans">
-              Présents : {presentCount} / Inscrits : {totalRegistered} ({presenceRate}%)
+        {!kioskForm && (
+          <Card padding="sm" className="flex-1 min-h-0 flex flex-col gap-3 sm:p-5 court:p-3 lg:col-span-8">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-app-card-border">
+              <h3 className="text-base font-bold font-display text-app-text">
+                Présences de la Session ({attendees.length})
+              </h3>
+              <span className="text-xs text-app-text-muted">
+                Présents : {presentCount} / Inscrits : {totalRegistered} ({presenceRate}%)
+              </span>
             </div>
-          </div>
 
-          {attendees.length === 0 ? (
-            <p className="text-xs text-app-text-muted text-center py-12 font-sans">Aucun participant enregistré.</p>
-          ) : (
-            <ScrollZone className="space-y-3 max-h-[500px] pr-1">
+            {attendees.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center">
+                <EmptyState
+                  icon={Users}
+                  title="Aucun participant enregistré"
+                  description="Utilisez le formulaire pour inscrire les premiers participants."
+                  className="w-full"
+                />
+              </div>
+            ) : (
+              <ScrollZone className="flex-1 min-h-0 space-y-2.5 pr-1">
               {attendees.map((a) => (
                 <div key={a.id} className="p-3.5 rounded-xl bg-app-input border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
@@ -536,28 +555,29 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                   </div>
                 </div>
               ))}
-            </ScrollZone>
-          )}
-        </div>
+              </ScrollZone>
+            )}
+          </Card>
+        )}
 
         {/* Modal d'évaluation du participant selectionné */}
         {selectedAttendeeId && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-app-input backdrop-blur-xs">
-            <div className="bg-app-card border border-app-card-border p-6 rounded-3xl max-w-md w-full mx-4 space-y-4">
-              <h3 className="text-lg font-bold font-display text-app-text uppercase tracking-wider">
+            <Card padding="lg" className="max-w-md w-full mx-4 space-y-4 shadow-xl">
+              <h3 className="text-lg font-bold font-display text-app-text">
                 Avis de {attendees.find(a => a.id === selectedAttendeeId)?.name}
               </h3>
 
               <form onSubmit={handleSaveFeedback} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-micro font-bold uppercase text-app-text-muted block">Note globale de satisfaction</label>
+                  <label className="text-xs font-semibold text-app-text-muted block">Note globale de satisfaction</label>
                   <div className="flex items-center gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
                         type="button"
                         onClick={() => setFeedbackScore(star)}
-                        className="p-1 text-yellow-500 hover:scale-110 transition cursor-pointer"
+                        className="p-1 text-warning hover:scale-110 transition-transform cursor-pointer"
                       >
                         <Star size={24} fill={star <= feedbackScore ? 'currentColor' : 'none'} />
                       </button>
@@ -566,90 +586,68 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-micro font-bold uppercase text-app-text-muted block">Commentaire de satisfaction / Avis</label>
+                  <label className="text-xs font-semibold text-app-text-muted block">Commentaire de satisfaction / Avis</label>
                   <textarea
                     value={feedbackText}
                     onChange={(e) => setFeedbackText(e.target.value)}
                     placeholder="Ex. Superbe présentation, très clair !"
                     rows={3}
-                    className="w-full bg-app-input border border-app-card-border rounded-xl px-3 py-2 text-app-text text-xs focus:outline-none focus:border-primary transition resize-none"
+                    className="w-full bg-app-input border border-app-card-border rounded-xl px-3 py-2 text-app-text text-xs focus:outline-none focus:border-primary transition-colors resize-none"
                   />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAttendeeId(null)}
-                    className="px-4 py-2 rounded-xl bg-app-input text-app-text-muted text-xs font-bold font-display uppercase border border-app-card-border hover:text-app-text cursor-pointer"
-                  >
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedAttendeeId(null)}>
                     Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-primary text-secondary text-xs font-bold font-display uppercase hover:scale-105 transition cursor-pointer"
-                  >
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm">
                     Enregistrer
-                  </button>
+                  </Button>
                 </div>
               </form>
-            </div>
+            </Card>
           </div>
         )}
-        </div>
       </div>
     );
   }
 
   // Rendu de l'onglet Bilan & Évaluation (inclut l'évaluation Formateur Avant / Pendant / Après)
+  if (workRole === 'formateur') {
+    return <FormateurEvaluationPanel attendees={attendees} onReload={loadAttendees} />;
+  }
+
   return (
-    <div className="space-y-8">
+    <ScrollZone className="h-full min-h-0 space-y-5 pr-1">
       <FormateurEvaluationPanel attendees={attendees} onReload={loadAttendees} />
 
-      {/* Cards de Bilan rapide adaptatives */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
-        <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg">
-          <span className="text-micro uppercase font-black tracking-widest text-app-text-muted font-sans block mb-1">
-            Total Inscrits
-          </span>
-          <div className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-app-text">{totalRegistered}</div>
-        </div>
-
-        <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg">
-          <span className="text-micro uppercase font-black tracking-widest text-app-primary-ink font-sans block mb-1">
-            Présence Effective
-          </span>
-          <div className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-app-primary-ink">{presentCount} ({presenceRate}%)</div>
-        </div>
-
-        <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg">
-          <span className="text-micro uppercase font-black tracking-widest text-yellow-500 font-sans block mb-1">
-            Satisfaction Moyenne
-          </span>
-          <div className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-yellow-500">
-            {feedbackList.length > 0 ? `${averageFeedback} / 5` : 'Aucun avis'}
-          </div>
-        </div>
-      </div>
+      <KpiFilterBar
+        ariaLabel="Indicateurs de session"
+        items={[
+          { id: 'total', label: 'Total inscrits', value: totalRegistered, tone: 'neutral', icon: Users },
+          { id: 'present', label: 'Présence effective', value: `${presentCount} (${presenceRate}%)`, tone: 'primary', icon: Check },
+          { id: 'feedback', label: 'Satisfaction moyenne', value: feedbackList.length > 0 ? `${averageFeedback} / 5` : 'Aucun avis', tone: 'warning', icon: Star }
+        ]}
+      />
 
       {/* Graphiques et Liste de Feedbacks */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8">
-        {/* Liste des avis formulés */}
-        <div className="lg:col-span-6 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
-          <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider mb-4 pb-2 border-b border-app-card-border">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        <Card padding="md" className="lg:col-span-6">
+          <h3 className="text-base font-bold font-display text-app-text mb-3 pb-2 border-b border-app-card-border">
             Avis & Remarques du Public
           </h3>
 
           {feedbackList.filter(a => a.feedbackText).length === 0 ? (
-            <p className="text-xs text-app-text-muted text-center py-12 font-sans">Aucun commentaire textuel formulé.</p>
+            <p className="text-xs text-app-text-muted text-center py-8 font-sans">Aucun commentaire textuel formulé.</p>
           ) : (
-            <ScrollZone className="space-y-3 max-h-[350px] pr-1">
+            <div className="space-y-3">
               {feedbackList
                 .filter(a => a.feedbackText)
                 .map((a) => (
                   <div key={a.id} className="p-3 rounded-xl bg-app-input border border-app-card-border space-y-1.5">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-bold text-app-text">{a.name}</h4>
-                      <div className="flex items-center text-yellow-500">
+                      <div className="flex items-center text-warning">
                         {Array.from({ length: a.feedbackScore! }).map((_, i) => (
                           <Star key={i} size={10} fill="currentColor" />
                         ))}
@@ -658,22 +656,21 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                     <p className="text-xs text-app-text-muted font-sans italic">"{a.feedbackText}"</p>
                   </div>
                 ))}
-            </ScrollZone>
+            </div>
           )}
-        </div>
+        </Card>
 
-        {/* Graphiques de satisfaction */}
-        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
-          <div className="bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
-            <h4 className="text-xs font-bold font-display text-app-text uppercase tracking-wider mb-4 text-center">Taux d'émargement</h4>
+        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card padding="md">
+            <h4 className="text-xs font-bold font-display text-app-text mb-3 text-center">Taux d'émargement</h4>
             <DoughnutChart data={presenceData} />
-          </div>
-          <div className="bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
-            <h4 className="text-xs font-bold font-display text-app-text uppercase tracking-wider mb-4 text-center">Scores d'appréciation</h4>
+          </Card>
+          <Card padding="md">
+            <h4 className="text-xs font-bold font-display text-app-text mb-3 text-center">Scores d'appréciation</h4>
             <BarChart data={feedbackData} />
-          </div>
+          </Card>
         </div>
       </div>
-    </div>
+    </ScrollZone>
   );
 }

@@ -15,6 +15,7 @@ import {
   Moon,
   Lock,
   UserCheck,
+  HandHeart,
   Library,
   Type,
   Contrast,
@@ -43,7 +44,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import ThemeToggle from './shared/ThemeToggle';
 import EventMetaBadges from './shared/EventMetaBadges';
 import MoreMenu from './shared/MoreMenu';
-import VolunteerSurveyButton from './shared/VolunteerSurveyButton';
+import { VolunteerSurveyModal } from './shared/VolunteerSurveyButton';
 import TabSwitcher, { type TabBadge, type TabItem } from './shared/TabSwitcher';
 import { MultiEventHeaderSelector } from './shared/MultiEventControlBar';
 import EventIconSwitcher from './admin/EventIconSwitcher';
@@ -174,6 +175,7 @@ export default function DashboardShell({
   // Mode « Kiosque formulaire » d'une tablette (ou Admin testant Kiosque) : en-tête permanent épuré
   const isKioskFormView = currentTab === 'formulaire';
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showVolunteerModal, setShowVolunteerModal] = useState(false);
   const [a11yPrefs, setA11yPrefs] = useState<A11yPrefs>(readA11yPrefs);
 
   useEffect(() => subscribeA11yPrefs(setA11yPrefs), []);
@@ -320,6 +322,36 @@ export default function DashboardShell({
     >
       {(close) => (
         <>
+            {!isAdminSession && isMobileDevice && !hideNavigation && onOpenRolePicker && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  onOpenRolePicker();
+                }}
+                title={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
+                className="w-full !justify-start"
+              >
+                <UserCheck size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Changer de rôle ({WORK_ROLE_LABELS[workRole]})</span>
+              </Button>
+            )}
+
+            {activeViewRole !== 'reparateur' && !isAdminSession && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  close();
+                  setShowVolunteerModal(true);
+                }}
+                title="Remplir une fiche bénévole"
+                className="w-full !justify-start"
+              >
+                <HandHeart size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Devenir bénévole</span>
+              </Button>
+            )}
+
             <Button
               size="sm"
               aria-pressed={a11yPrefs.largeText}
@@ -540,18 +572,6 @@ export default function DashboardShell({
                 <span>Retour Admin</span>
               </Button>
             )}
-            {!isAdminSession && !hideNavigation && isMobileDevice && onOpenRolePicker && (
-              <Button
-                size="sm"
-                onClick={onOpenRolePicker}
-                title={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
-                aria-label={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
-              >
-                <UserCheck size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span className="hidden md:inline">{WORK_ROLE_LABELS[workRole]}</span>
-              </Button>
-            )}
-            <VolunteerSurveyButton eventId={event.id} iconOnly />
             {modeControls}
             {!hideNavigation && !isAdminSession && renderMoreMenu()}
           </div>
@@ -560,6 +580,11 @@ export default function DashboardShell({
         <ScrollZone as="main" kind="page" className="flex-1 w-full px-3 sm:px-6 py-3 sm:py-6 court:py-2">
           {children}
         </ScrollZone>
+        <VolunteerSurveyModal
+          isOpen={showVolunteerModal}
+          onClose={() => setShowVolunteerModal(false)}
+          eventId={event.id}
+        />
       </div>
     );
   }
@@ -762,18 +787,6 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isAdminSession && isMobileDevice && !hideNavigation && onOpenRolePicker && (
-              <Button
-                size="sm"
-                onClick={onOpenRolePicker}
-                title={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
-                aria-label={`Changer de rôle (${WORK_ROLE_LABELS[workRole]})`}
-              >
-                <UserCheck size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span className="hidden md:inline">{WORK_ROLE_LABELS[workRole]}</span>
-              </Button>
-            )}
-
             {activeViewRole === 'kiosque_formulaire' && modeControls}
 
             {!hideNavigation && (
@@ -816,10 +829,6 @@ export default function DashboardShell({
                   </span>
                 ))}
 
-                {activeViewRole !== 'reparateur' && !isAdminSession && (
-                  <VolunteerSurveyButton eventId={event.id} iconOnly />
-                )}
-
                 {!isAdminSession && renderMoreMenu()}
               </>
             )}
@@ -835,7 +844,10 @@ export default function DashboardShell({
           isPublicView ||
           isUnifiedAdmin ||
           event.type === 'kiosque_concours' ||
-          (event.type === 'reparothon' && (activeViewRole === 'reparateur' || (activeViewRole === 'accueil' && currentTab === 'gestion')));
+          (event.type === 'reparothon' && (activeViewRole === 'reparateur' || activeViewRole === 'assistant' || activeViewRole === 'accueil')) ||
+          (event.type === 'install_fest_linux' && activeViewRole !== 'kiosque_formulaire') ||
+          activeViewRole === 'formateur' ||
+          activeViewRole === 'accueil';
         const mainSpacing = isPublicView
           ? 'p-2 sm:p-4 flex flex-col'
           : event.type === 'kiosque_concours'
@@ -890,6 +902,11 @@ export default function DashboardShell({
           </div>
         );
       })()}
+      <VolunteerSurveyModal
+        isOpen={showVolunteerModal}
+        onClose={() => setShowVolunteerModal(false)}
+        eventId={event.id}
+      />
     </div>
   );
 }

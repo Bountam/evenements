@@ -58,7 +58,7 @@ export default function ModePicker({ event, onPick, onLeaveEvent, landscapeLocke
               key={mode}
               type="button"
               onClick={() => onPick(mode)}
-              className="min-h-44 flex flex-col items-center justify-center gap-3 p-6 rounded-3xl bg-app-card border-2 border-app-card-border hover:border-primary focus-visible:border-primary text-center transition cursor-pointer shadow-sm"
+              className="min-h-44 flex flex-col items-center justify-center gap-3 p-6 rounded-2xl bg-app-card border-2 border-app-card-border hover:border-primary focus-visible:border-primary text-center transition cursor-pointer shadow-sm"
             >
               <Icon size={40} className="text-app-primary-ink" />
               <span className="font-display font-black uppercase tracking-wider text-lg">{MODE_LABELS[mode]}</span>

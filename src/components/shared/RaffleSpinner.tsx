@@ -114,9 +114,9 @@ export default function RaffleSpinner({
   }, [state.status, state.spinStartTime, state.winnerId, participants.length]);
 
   return (
-    <div className="relative overflow-hidden flex flex-col items-center justify-center p-6 bg-app-card border border-app-card-border rounded-3xl shadow-lg h-full min-h-[340px]">
+    <div className="relative overflow-hidden flex flex-col items-center justify-center p-6 bg-app-card border border-app-card-border rounded-2xl shadow-lg h-full min-h-[340px]">
       {title && (
-        <div className="text-kiosk-caption uppercase font-black tracking-widest text-app-text-muted mb-2 font-sans flex items-center gap-1.5 relative z-10">
+        <div className="text-kiosk-caption uppercase font-black tracking-wide text-app-text-muted mb-2 font-sans flex items-center gap-1.5 relative z-10">
           <Sparkles size={12} className="text-app-primary-ink" aria-hidden="true" />
           <span>{title}</span>
         </div>
@@ -198,7 +198,7 @@ export default function RaffleSpinner({
               style={{ width: `${progress}%` }}
             />
           </div>
-          <span className="text-kiosk-caption text-app-text-muted font-sans mt-2 uppercase tracking-widest font-bold">
+          <span className="text-kiosk-caption text-app-text-muted font-sans mt-2 uppercase tracking-wide font-bold">
             Ralentissement du tambour ({Math.round(progress)}%)...
           </span>
         </div>
@@ -232,7 +232,7 @@ export default function RaffleSpinner({
             </motion.div>
           </div>
           
-          <span className="text-kiosk-body uppercase font-black text-app-primary-ink tracking-widest font-sans">
+          <span className="text-kiosk-body uppercase font-black text-app-primary-ink tracking-wide font-sans">
             Félicitations au gagnant !
           </span>
           

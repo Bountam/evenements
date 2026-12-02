@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { Clock, HandHeart, Megaphone, PackagePlus, Search } from 'lucide-react';
+import { CheckCircle2, Clock, HandHeart, Megaphone, PackagePlus, Search, Users, Wrench } from 'lucide-react';
 import type { EventSettings, RepairTicket, Technician } from '../../../types';
 import { networkManager } from '../../../network';
 import { TICKET_STATUS_LABELS } from '../../../utils/repairLexicon';
-import { showToast } from '../../shared/Toast';
+import Badge from '../../shared/Badge';
+import Button from '../../shared/Button';
+import Card from '../../shared/Card';
+import EmptyState from '../../shared/EmptyState';
+import KpiFilterBar from '../../shared/KpiFilterBar';
 import ScrollZone from '../../shared/ScrollZone';
+import { showToast } from '../../shared/Toast';
 
 interface AccueilQueueViewProps {
   event: EventSettings;
@@ -69,135 +74,132 @@ export default function AccueilQueueView({
   };
 
   return (
-    <div className="h-full min-h-0 bg-app-card border border-app-card-border p-4 sm:p-6 rounded-3xl shadow-lg flex flex-col gap-4">
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
-        <div>
-          <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block">
-            Vue Animateur d'Accueil
-          </span>
-          <h3 className="text-lg font-display font-bold uppercase text-app-text">
-            File d'attente & Tables ({filtered.length})
-          </h3>
+    <Card
+      padding="sm"
+      className="h-full min-h-0 flex flex-col gap-3 sm:p-5 court:p-3 court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)] court:gap-3"
+    >
+      {/* Colonne de contrôle : titre, recherche et KPIs filtrants */}
+      <div className="shrink-0 flex flex-col gap-2.5 court:min-h-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-app-card-border">
+          <div>
+            <span className="text-micro font-bold text-app-primary-ink block">
+              Animateur d'accueil
+            </span>
+            <h3 className="text-base sm:text-lg font-display font-bold text-app-text leading-tight">
+              File d'attente & Tables ({filtered.length})
+            </h3>
+          </div>
+          <Badge tone="neutral">
+            <Clock size={12} className="text-app-primary-ink" aria-hidden="true" />
+            <span>Attente : ~{estimatedWaitMin} min</span>
+          </Badge>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="px-3 py-1.5 rounded-xl bg-app-input border border-app-card-border font-bold text-app-text">
-            En attente : {waitingCount}
-          </span>
-          <span className="px-3 py-1.5 rounded-xl bg-warning/15 border border-warning/30 font-bold text-warning">
-            Aux tables : {activeCount}
-          </span>
-          <span className="px-3 py-1.5 rounded-xl bg-app-primary-soft border border-app-primary-soft-border font-bold text-app-primary-ink">
-            Terminés : {doneCount}
-          </span>
-          <span className="px-3 py-1.5 rounded-xl bg-app-input border border-app-card-border font-bold text-app-text-muted inline-flex items-center gap-1.5">
-            <Clock size={14} className="text-app-primary-ink" />
-            <span>Attente estimée : ~{estimatedWaitMin} min</span>
-          </span>
-        </div>
-      </div>
 
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full sm:w-72">
+        <KpiFilterBar
+          ariaLabel="Filtrer la file d'attente"
+          items={[
+            { id: 'all', label: 'Tous', value: tickets.length, tone: 'primary', active: filter === 'all', onClick: () => setFilter('all'), icon: Users },
+            { id: 'waiting', label: 'En attente', value: waitingCount, tone: 'neutral', active: filter === 'waiting', onClick: () => setFilter('waiting'), icon: Clock },
+            { id: 'active', label: 'Aux tables', value: activeCount, tone: 'warning', active: filter === 'active', onClick: () => setFilter('active'), icon: Wrench },
+            { id: 'done', label: 'Terminés', value: doneCount, tone: 'success', active: filter === 'done', onClick: () => setFilter('done'), icon: CheckCircle2 }
+          ]}
+        />
+
+        <div className="relative w-full">
           <Search size={15} className="absolute left-3 top-3.5 text-app-text-muted" aria-hidden="true" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher un visiteur ou appareil..."
-            className="w-full min-h-11 bg-app-input border border-app-input-border rounded-xl pl-9 pr-3 py-2 text-xs text-app-text focus:outline-none focus:border-primary"
+            aria-label="Rechercher un visiteur ou appareil"
+            className="w-full min-h-11 bg-app-input border border-app-input-border rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-app-text focus:outline-none focus:border-primary"
           />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'all', label: 'Tous' },
-            { id: 'waiting', label: 'En attente' },
-            { id: 'active', label: 'À une table' },
-            { id: 'done', label: 'Terminés' }
-          ].map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id as any)}
-              className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold font-display uppercase transition cursor-pointer ${
-                filter === f.id
-                  ? 'bg-primary text-secondary'
-                  : 'bg-app-input text-app-text-muted border border-app-card-border hover:text-app-text'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
         </div>
       </div>
 
-      {filtered.length === 0 ? (
-        <p className="text-xs text-app-text-muted text-center py-8">Aucun visiteur dans cette vue.</p>
-      ) : (
-        <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
-          {filtered.map((t) => {
-            const waitMin = Math.max(0, Math.round((Date.now() - t.createdAt) / 60000));
-            const tech = technicians.find((tc) => tc.id === t.assignedTechId);
-            const tableNum = t.extraData?.tableNumber ?? tech?.tableNumber;
-            const isVolunteerCandidate = Boolean(t.extraData?.contact?.wantsToVolunteer);
-            const visitorPronouns =
-              typeof t.extraData?.contact?.pronouns === 'string'
-                ? t.extraData.contact.pronouns.trim()
-                : '';
-            return (
-              <div
-                key={t.id}
-                className="p-4 rounded-2xl bg-app-input border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="font-bold font-display text-app-text text-base uppercase">{t.visitorName}</h4>
-                    {visitorPronouns && (
-                      <span className="text-xs text-app-text-muted">({visitorPronouns})</span>
-                    )}
-                    <span className="text-micro px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border font-bold uppercase">
-                      {t.objectName}
-                    </span>
-                    {isVolunteerCandidate && (
-                      <span className="text-micro bg-app-primary-soft text-app-primary-ink border border-primary/40 px-2 py-0.5 rounded-full font-bold uppercase inline-flex items-center gap-1">
-                        <HandHeart size={11} aria-hidden="true" />
-                        <span>Futur bénévole</span>
-                      </span>
-                    )}
+      {/* Colonne de contenu : file défilable unique */}
+      <div className="flex-1 min-h-0 flex flex-col">
+        {filtered.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center">
+            <EmptyState
+              icon={Users}
+              title="Aucun visiteur dans cette vue"
+              description="Ajustez le filtre ou inscrivez un participant depuis la console d'accueil."
+              actionLabel={filter !== 'all' || search ? 'Afficher tous' : undefined}
+              onAction={filter !== 'all' || search ? () => { setFilter('all'); setSearch(''); } : undefined}
+              className="w-full"
+            />
+          </div>
+        ) : (
+          <ScrollZone className="flex-1 min-h-0 space-y-2.5 pr-1">
+            {filtered.map((t) => {
+              const waitMin = Math.max(0, Math.round((Date.now() - t.createdAt) / 60000));
+              const tech = technicians.find((tc) => tc.id === t.assignedTechId);
+              const tableNum = t.extraData?.tableNumber ?? tech?.tableNumber;
+              const isVolunteerCandidate = Boolean(t.extraData?.contact?.wantsToVolunteer);
+              const visitorPronouns =
+                typeof t.extraData?.contact?.pronouns === 'string'
+                  ? t.extraData.contact.pronouns.trim()
+                  : '';
+              return (
+                <Card
+                  key={t.id}
+                  variant="subtle"
+                  padding="sm"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h4 className="font-bold font-display text-app-text text-base leading-tight">
+                        {t.visitorName}
+                      </h4>
+                      {visitorPronouns && (
+                        <span className="text-xs text-app-text-muted">({visitorPronouns})</span>
+                      )}
+                      <Badge tone="primary">{t.objectName}</Badge>
+                      {isVolunteerCandidate && (
+                        <Badge tone="primary">
+                          <HandHeart size={11} aria-hidden="true" />
+                          <span>Futur bénévole</span>
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-app-text-muted">
+                      {t.status === 'en_attente'
+                        ? `En attente depuis ${waitMin} min`
+                        : t.assignedTechName
+                          ? `${tableNum ? `Table ${tableNum} • ` : ''}${t.assignedTechName}`
+                          : `Statut : ${TICKET_STATUS_LABELS[t.status]}`}
+                    </p>
                   </div>
-                  <p className="text-xs text-app-text-muted">
-                    {t.status === 'en_attente'
-                      ? `En attente depuis ${waitMin} min`
-                      : t.assignedTechName
-                        ? `${tableNum ? `Table ${tableNum} • ` : ''}${t.assignedTechName}`
-                        : `Statut : ${TICKET_STATUS_LABELS[t.status]}`}
-                  </p>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {(t.status === 'assigne' || t.status === 'en_cours') && (
-                    <button
-                      type="button"
-                      onClick={() => handleCallToTable(t)}
-                      className="min-h-11 px-3.5 py-2 rounded-xl bg-primary text-secondary text-xs font-bold font-display uppercase cursor-pointer inline-flex items-center gap-1.5"
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {(t.status === 'assigne' || t.status === 'en_cours') && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleCallToTable(t)}
+                      >
+                        <Megaphone size={14} aria-hidden="true" />
+                        <span>Appeler à la Table {tableNum ?? '?'}</span>
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onAddDeviceForVisitor(t)}
                     >
-                      <Megaphone size={14} />
-                      <span>Appeler à la Table {tableNum ?? '?'}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onAddDeviceForVisitor(t)}
-                    className="min-h-11 px-3.5 py-2 rounded-xl bg-app-card border border-app-card-border text-app-text text-xs font-bold font-display uppercase hover:border-primary/60 cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <PackagePlus size={14} className="text-app-primary-ink" />
-                    <span>+ Ajouter un appareil à ce visiteur</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </ScrollZone>
-      )}
-    </div>
+                      <PackagePlus size={14} className="text-app-primary-ink" aria-hidden="true" />
+                      <span>+ Ajouter un appareil à ce visiteur</span>
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </ScrollZone>
+        )}
+      </div>
+    </Card>
   );
 }

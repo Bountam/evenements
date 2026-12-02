@@ -116,15 +116,18 @@ test('Tablette : seul le Kiosque d\'inscription est verrouillable, code 0000 par
   await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
   await expect(page.getByText('Tablette déverrouillée.')).toBeVisible();
 
-  // Bouton unique du rôle actif dans l'en-tête + Logo Insertech = Menu principal
-  await expect(page.getByRole('button', { name: /Kiosque d'inscription/ })).toBeVisible();
+  // Bouton Menu principal + menu Plus (contenant Changer de rôle) visibles une fois déverrouillé
+  await expect(page.getByRole('button', { name: 'Menu principal' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu principal' }).click();
   await expect(page.getByRole('heading', { name: 'Rejoindre un événement' })).toBeVisible();
   await expect(page.getByRole('button', { name: "Créer l'activité" })).toHaveCount(0);
 
   // Possibilité de revenir directement dans l'activité active sans rester bloqué sur l'écran d'accueil tablette
   await page.getByRole('button', { name: /Kiosque tablette CI/i }).click();
-  await expect(page.getByRole('button', { name: /Kiosque d'inscription/ })).toBeVisible();
+  await expect(page.locator('#participant-displayName')).toBeVisible();
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Changer de rôle \(Kiosque d'inscription\)/i })).toBeVisible();
+  await page.getByRole('button', { name: 'Plus', exact: true }).click();
 
   expect(errors).toEqual([]);
 });

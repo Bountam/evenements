@@ -1,6 +1,6 @@
 ---
 name: Atelier lumineux — Insertech Événements
-version: "2.0"
+version: "2.1"
 defaultTheme: light
 fonts:
   sans: Roboto
@@ -70,3 +70,29 @@ Toujours importer et réutiliser les composants socles depuis `src/components/sh
 - **Conteneurs & états** : `Card`, `Badge`, `EmptyState` (invitation directe à l'action), `SectionHeader`, `StatTile`, `ScrollZone` (seule zone défilable dans `h-dvh`).
 - **Modales & alertes** : `Modal`, `ConfirmDialog`, `Toast` (`showToast`). **Interdiction absolue** d'`alert()` / `confirm()` natifs et d'emojis Unicode natifs (utiliser `lucide-react`).
 - **Écriture UX (voix active)** : libellés orientés action utilisateur (« Créer l'activité », « Ouvrir », « Enregistrer »), pas de noms techniques (`evt.type` toujours formaté via `getEventTypeLabel`), et moments **Peak-End** valorisants en fin d'inscription, de réparation ou de manche.
+
+## 4. Architecture Mobile-First & Orientation (`Portrait → Paysage court: → Tablette → PC`)
+
+- **Une seule page focale à la fois** : tout écran vit dans `h-dvh overflow-hidden`. La page globale ne défile jamais ; seule une zone `<ScrollZone>` dédiée défile.
+- **En-tête minimaliste (≤ 3 emplacements)** :
+  - Gauche : logo / menu principal / sélecteur d'événement.
+  - Droite : icône Synchro Wi-Fi + 1 commande contextuelle ou menu `Plus` (`MoreMenu`, qui regroupe `Changer de rôle`, `Devenir bénévole`, Accessibilité, Thème).
+  - Exceptions critiques visibles autorisées uniquement : pilule `Retour Admin` (session Administrateur dans un rôle terrain) ou cadenas `ModeControls` (mode `kiosque_formulaire`).
+- **Navigation adaptative par orientation** :
+  - Cellulaire portrait (`< 640px`) : barre d'onglets fixe en bas (`TabSwitcher variant="bottom"`).
+  - Cellulaire paysage (`court:`, `max-height: 480px`) : en-tête compacte `h-11`, rail d'onglets étroit à gauche (`court:flex-row` + `court:order-first`) et **grille 2 colonnes** (`court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)]` ou `[minmax(0,0.42fr)_minmax(0,0.58fr)]`) : colonne gauche = contexte, KPIs ou progression + 1 CTA primaire épinglé ; colonne droite = `<ScrollZone>` de contenu ou choix interactifs.
+- **Zéro piège DOM** : ne jamais monter deux copies simultanées (`hidden md:block` + `md:hidden`) contenant des champs de formulaire ou des `id` identiques (utiliser un unique arbre DOM ou un montage conditionnel via `matchMedia`). Tout `<input type="file">` masqué utilise `className="hidden"` (jamais `sr-only` hors du conteneur `h-dvh`).
+
+## 5. Ergonomie opérationnelle : 1 coup d'œil, zéro surcharge
+
+- **Séparation stricte Opérations vs Réglages** : aucun bouton de réglage, d'export ou de configuration dans les vues opérationnelles actives ; tout paramètre secondaire vit dans `Réglages` ou `MoreMenu`.
+- **KPIs cliquables filtrants** : remplacer les rangées doubles « compteurs statiques + boutons de filtres » par une seule barre `<KpiFilterBar>` de 2 à 4 tuiles cliquables (`aria-pressed`).
+- **Hiérarchie d'action unique** : 1 seul `Button variant="primary"` visible par écran ou étape ; actions secondaires regroupées dans un menu contextuel, un tiroir ou une feuille d'actions rapides (`Modal`).
+- **Contraintes géométriques & typographiques strictes** : `rounded-2xl` maximum pour cartes/modales (**`rounded-3xl` interdit**), **`tracking-widest` interdit** (utiliser `tracking-wide` ou normal), et **`confirm()` / `alert()` natifs interdits**.
+
+## 6. Validation multi-écrans obligatoire
+
+Toute modification d'écran ou de rôle doit passer :
+1. `npm run lint` (`tsc --noEmit` + `scripts/check-design-tokens.js` + `sync-version.js --check`).
+2. `npm run build` (bundle autonome + `check-bundle-secrets.js`).
+3. `tests/zero-defilement.spec.ts` couvrant tous les rôles sur les 7 formats (cellulaire portrait `360×740` / `390×844`, paysage `667×375` / `844×390`, tablette `768×1024` / `1024×768`, PC `1366×768`).

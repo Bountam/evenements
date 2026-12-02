@@ -79,7 +79,7 @@ export default function TabletPinSettings({ event, onSave }: TabletPinSettingsPr
           }}
           placeholder={hasPin && isCustom ? '••••' : '4 chiffres'}
           aria-describedby="tablet-pin-help"
-          className="flex-grow min-w-0 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm font-mono tracking-widest focus:outline-none focus:border-app-primary-ink"
+          className="flex-grow min-w-0 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm font-mono tracking-wide focus:outline-none focus:border-app-primary-ink"
         />
         <Button type="submit" size="sm" variant="primary" disabled={saving}>
           {isCustom ? 'Changer' : 'Définir'}

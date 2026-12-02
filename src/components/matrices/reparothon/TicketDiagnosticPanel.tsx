@@ -73,7 +73,7 @@ export default function TicketDiagnosticPanel({
   return (
     <div className="space-y-4">
       {/* Triage initial + Progression */}
-      <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
+      <div className="bg-app-card border border-app-card-border p-5 rounded-2xl shadow-lg space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
             <span className="text-micro uppercase font-black text-app-primary-ink flex items-center gap-1.5">
@@ -134,7 +134,7 @@ export default function TicketDiagnosticPanel({
       {/* Questions à poser au participant */}
       <section
         aria-labelledby="diag-questions-title"
-        className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3"
+        className="bg-app-card border border-app-card-border p-5 rounded-2xl shadow-lg space-y-3"
       >
         <div className="flex items-center gap-2">
           <HelpCircle size={18} className="text-app-primary-ink shrink-0" aria-hidden="true" />
@@ -186,7 +186,7 @@ export default function TicketDiagnosticPanel({
       {/* Points de contrôle matériels / logiciels prioritaires */}
       <section
         aria-labelledby="diag-checks-title"
-        className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-3"
+        className="bg-app-card border border-app-card-border p-5 rounded-2xl shadow-lg space-y-3"
       >
         <div className="flex items-center gap-2">
           <Wrench size={18} className="text-app-primary-ink shrink-0" aria-hidden="true" />
@@ -244,7 +244,7 @@ export default function TicketDiagnosticPanel({
       </section>
 
       {/* Mots-clés détectés + accès rapide iFixit */}
-      <div className="bg-app-card border border-app-card-border p-4 rounded-3xl shadow-lg flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-app-card border border-app-card-border p-4 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <span className="text-micro uppercase font-bold text-app-text-muted block">
             Mots-clés de recherche détectés (FR / EN)
