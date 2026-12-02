@@ -17,8 +17,13 @@ import { formatTime } from '../../shared/Stopwatch';
 import { useTrackElapsed } from '../../../hooks/useTrackElapsed';
 import { buildRankMap, getRankedParticipants } from '../../../utils/ranking';
 import { networkManager } from '../../../network';
+import Badge from '../../shared/Badge';
+import Button from '../../shared/Button';
+import Card from '../../shared/Card';
+import EmptyState from '../../shared/EmptyState';
 import Modal from '../../shared/Modal';
 import ContactForm from '../../shared/ContactForm';
+import ScrollZone from '../../shared/ScrollZone';
 import { showToast } from '../../shared/Toast';
 import {
   ContactDraft,
@@ -49,50 +54,51 @@ interface JudgeTrackCardProps {
 function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeTrackCardProps) {
   const elapsed = useTrackElapsed(track);
   return (
-    <div className="bg-app-card border-2 border-primary/50 p-5 rounded-3xl shadow-lg flex flex-col justify-between gap-4">
+    <Card variant="highlight" padding="md" className="court:p-3 flex flex-col justify-between gap-3 court:gap-2 shadow-sm">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <span className="text-micro uppercase font-black tracking-widest text-app-primary-ink block">
+        <div className="min-w-0">
+          <span className="text-micro font-bold text-app-primary-ink block">
             {slotLabel} • Piste {track.trackId}
           </span>
-          <h3 className="text-xl font-display font-bold uppercase text-app-text">
+          <h3 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text truncate">
             {track.participantName}
           </h3>
         </div>
         {!track.isRunning && (
-          <button
-            type="button"
+          <Button
+            size="icon-sm"
+            variant="subtle"
             onClick={() => onRelease(track.trackId)}
             aria-label={`Retirer ${track.participantName}`}
             title="Retirer ce joueur de la manche"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-app-input border border-app-card-border text-app-text-muted hover:text-danger cursor-pointer"
           >
-            <X size={16} />
-          </button>
+            <X size={15} aria-hidden="true" />
+          </Button>
         )}
       </div>
 
-      <div className="py-4 px-3 rounded-2xl bg-app-input border border-app-card-border text-center">
-        <span className="font-mono text-4xl sm:text-5xl font-black tracking-wider text-app-text tabular-nums">
+      <div className="py-3 court:py-2 px-3 rounded-xl bg-app-input border border-app-card-border text-center">
+        <span className="font-mono text-3xl sm:text-5xl court:text-3xl font-black tracking-wide text-app-text tabular-nums">
           {formatTime(elapsed)}
         </span>
       </div>
 
       {track.isRunning ? (
-        <button
-          type="button"
+        <Button
+          variant="danger"
+          size="lg"
           onClick={() => onStopAndFinish(track)}
-          className="w-full min-h-16 px-5 py-3 rounded-2xl bg-danger text-white font-display font-black uppercase tracking-wider text-base hover:opacity-90 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-2.5 shadow-lg"
+          className="w-full min-h-14 court:min-h-11 font-bold"
         >
-          <Square size={20} fill="currentColor" aria-hidden="true" />
+          <Square size={18} fill="currentColor" aria-hidden="true" />
           <span>Arrêter {track.participantName}</span>
-        </button>
+        </Button>
       ) : (
-        <div className="text-center text-xs font-bold uppercase text-app-primary-ink py-2 rounded-xl bg-app-primary-soft border border-app-primary-soft-border">
+        <Badge tone="primary" className="w-full justify-center py-1.5">
           Prêt au départ
-        </div>
+        </Badge>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -393,229 +399,222 @@ export default function JudgeConcoursCockpit({
     selectedPoolIds.length;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 court:space-y-2">
-      {/* En-tête du Juge (2 joueurs max) */}
-      <div className="bg-app-card border border-app-card-border p-4 sm:p-5 court:p-3 rounded-3xl shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block court:hidden">
-            Animateur Juge • {judgeName}
-          </span>
-          <h2 className="text-xl court:text-base font-display font-bold uppercase text-app-text">
-            Mes joueurs devant moi ({myTracks.length}/2)
-          </h2>
-          <p className="text-xs text-app-text-muted" data-testid="pistes-du-juge">
-            {ownedTracks.length > 0
-              ? `Vos pistes : ${ownedTracks.map((t) => t.trackId).join(' et ')}`
-              : 'Réservation de vos pistes…'}
-          </p>
-        </div>
-        {canAddMorePlayers && myRunningTracks.length === 0 && (myTracks.length > 0 || results.length > 0) && (
-          <button
-            type="button"
-            onClick={() => setShowRegisterModal(true)}
-            className="min-h-12 px-5 py-2.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-xs sm:text-sm cursor-pointer flex items-center gap-2 shadow-md"
-          >
-            <UserPlus size={18} />
-            <span>+ Inscrire un joueur devant moi</span>
-          </button>
-        )}
+    <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)] court:gap-3">
+      {/* Colonne de contrôle : statut des pistes + bouton primaire principal */}
+      <div className="shrink-0 flex flex-col gap-2.5">
+        <Card padding="sm" className="court:p-3 flex flex-col gap-2.5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-micro font-bold text-app-primary-ink block court:hidden">
+                Animateur Juge • {judgeName}
+              </span>
+              <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text">
+                Mes joueurs devant moi ({myTracks.length}/2)
+              </h2>
+              <p className="text-xs text-app-text-muted" data-testid="pistes-du-juge">
+                {ownedTracks.length > 0
+                  ? `Vos pistes : ${ownedTracks.map((t) => t.trackId).join(' et ')}`
+                  : 'Réservation de vos pistes…'}
+              </p>
+            </div>
+          </div>
+
+          {canAddMorePlayers && myRunningTracks.length === 0 && (myTracks.length > 0 || results.length > 0) && (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setShowRegisterModal(true)}
+              className="w-full"
+            >
+              <UserPlus size={16} className="text-app-primary-ink" aria-hidden="true" />
+              <span>+ Inscrire un joueur devant moi</span>
+            </Button>
+          )}
+
+          {myReadyTracks.length > 0 && myRunningTracks.length === 0 && (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={handleStartBatch}
+              data-primary-action
+              className="w-full shadow-md"
+            >
+              <Play size={18} fill="currentColor" aria-hidden="true" />
+              <span>
+                {totalCompetitorsToStart > myReadyTracks.length
+                  ? `Départ commun (${totalCompetitorsToStart} joueurs)`
+                  : myReadyTracks.length === 2
+                    ? 'Démarrer mes 2 joueurs'
+                    : 'Démarrer le chronomètre'}
+              </span>
+            </Button>
+          )}
+        </Card>
       </div>
 
-      {/* Zone des 2 emplacements actifs (1 ou 2 joueurs max) */}
-      {myTracks.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {myTracks.map((track, idx) => (
-            <JudgeTrackCard
-              key={track.trackId}
-              slotLabel={`Joueur ${idx + 1}`}
-              track={track}
-              onStopAndFinish={handleStopAndFinish}
-              onRelease={handleReleaseTrack}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* État vide : inciter à inscrire le premier joueur */}
-      {myTracks.length === 0 && results.length === 0 && (
-        <div className="bg-app-card border-2 border-dashed border-app-card-border p-8 max-sm:p-5 court:p-3 rounded-3xl text-center space-y-4 court:space-y-2">
-          <Timer size={42} className="text-app-primary-ink mx-auto court:hidden" />
-          <div className="space-y-1">
-            <h3 className="text-lg font-display font-bold uppercase text-app-text">
-              Aucun joueur devant vous pour l'instant
-            </h3>
-            <p className="text-xs text-app-text-muted max-w-md mx-auto court:hidden">
-              Inscrivez 1 ou 2 joueurs assis devant vous pour démarrer le défi et les arrêter séparément.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowRegisterModal(true)}
-            data-primary-action
-            className="min-h-14 court:min-h-12 px-6 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-sm cursor-pointer inline-flex items-center gap-2 shadow-lg"
-          >
-            <UserPlus size={18} />
-            <span>Inscrire mon 1er joueur</span>
-          </button>
-        </div>
-      )}
-
-      {/* Départ commun : autres animateurs + bassin de joueurs prêts */}
-      {myReadyTracks.length > 0 && myRunningTracks.length === 0 && (
-        <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Users size={18} className="text-app-primary-ink" />
-              <h3 className="text-base font-display font-bold uppercase text-app-text">
-                Bassin de départ commun (optionnel)
-              </h3>
-            </div>
-            <span className="text-xs text-app-text-muted">
-              Jumelez un, plusieurs ou aucun autre joueur prêt
-            </span>
-          </div>
-
-          {otherReadyTracks.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-micro font-bold uppercase text-app-primary-ink">
-                Prêts chez d'autres animateurs ({otherReadyTracks.length})
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {otherReadyTracks.map((t) => {
-                  const checked = joinedTrackIds.includes(t.trackId);
-                  return (
-                    <button
-                      key={t.trackId}
-                      type="button"
-                      aria-pressed={checked}
-                      onClick={() => toggleJoinTrack(t.trackId)}
-                      className={`min-h-12 p-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition ${
-                        checked
-                          ? 'bg-app-primary-soft border-primary text-app-text'
-                          : 'bg-app-input border-app-card-border text-app-text-muted'
-                      }`}
-                    >
-                      <div>
-                        <span className="text-sm font-bold block text-app-text">{t.participantName}</span>
-                        <span className="text-micro block">
-                          Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
-                        </span>
-                      </div>
-                      {checked && <Check size={18} className="text-app-primary-ink shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {availablePoolParticipants.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-micro font-bold uppercase text-app-text-muted">
-                Autres participants inscrits dans le bassin ({availablePoolParticipants.length})
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {availablePoolParticipants.slice(0, 8).map((p) => {
-                  const checked = selectedPoolIds.includes(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={checked}
-                      onClick={() => togglePoolParticipant(p.id)}
-                      className={`min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 ${
-                        checked
-                          ? 'bg-primary text-secondary border-primary'
-                          : 'bg-app-input text-app-text border-app-card-border'
-                      }`}
-                    >
-                      {checked && <Check size={14} />}
-                      <span>{p.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleStartBatch}
-            className="w-full min-h-16 px-6 py-3.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-base cursor-pointer flex items-center justify-center gap-2.5 shadow-xl"
-          >
-            <Play size={22} fill="currentColor" />
-            <span>
-              {totalCompetitorsToStart > myReadyTracks.length
-                ? `Départ commun (${totalCompetitorsToStart} joueurs)`
-                : myReadyTracks.length === 2
-                  ? 'Démarrer mes 2 joueurs'
-                  : 'Démarrer le chronomètre'}
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Écran Fin de Défi : Temps effectué, Place cumulée, Rappel des prix et Nouvelle compétition */}
-      {results.length > 0 && (
-        <div className="bg-app-card border-2 border-primary p-5 sm:p-6 rounded-3xl shadow-xl space-y-5">
-          <div className="flex items-center gap-2.5">
-            <Trophy size={22} className="text-app-primary-ink" />
-            <h3 className="text-xl font-display font-black uppercase text-app-text">
-              Résultat du défi
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {results.map((res) => (
-              <div
-                key={res.participantId}
-                className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display font-bold uppercase text-base text-app-text">
-                    {res.participantName}
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-primary text-secondary font-display font-black text-xs uppercase">
-                    Place #{res.rank} / {res.totalRanked}
-                  </span>
-                </div>
-                <div className="font-mono text-3xl font-black text-app-primary-ink tabular-nums">
-                  {formatTime(res.elapsedMs)}
-                </div>
-              </div>
+      {/* Colonne principale : pistes actives, départ commun ou résultats */}
+      <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
+        {myTracks.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {myTracks.map((track, idx) => (
+              <JudgeTrackCard
+                key={track.trackId}
+                slotLabel={`Joueur ${idx + 1}`}
+                track={track}
+                onStopAndFinish={handleStopAndFinish}
+                onRelease={handleReleaseTrack}
+              />
             ))}
           </div>
+        )}
 
-          {/* Rappel des prix */}
-          <div className="p-4 rounded-2xl bg-app-input border border-app-card-border space-y-2">
-            <div className="flex items-center gap-2 text-xs font-display font-bold uppercase text-app-primary-ink">
-              <Gift size={15} />
-              <span>Rappel des prix à gagner</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
-                <span className="text-micro font-bold uppercase text-app-text-muted block">Meilleur chrono</span>
-                <strong className="text-app-text">{prizes.best.title}</strong>
-              </div>
-              <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
-                <span className="text-micro font-bold uppercase text-app-text-muted block">Tirage parmi tous</span>
-                <strong className="text-app-text">{prizes.raffle.title}</strong>
-              </div>
-            </div>
-          </div>
+        {myTracks.length === 0 && results.length === 0 && (
+          <EmptyState
+            icon={Timer}
+            title="Aucun joueur devant vous pour l'instant"
+            description="Inscrivez 1 ou 2 joueurs assis devant vous pour démarrer le défi et les arrêter séparément."
+            actionLabel="Inscrire mon 1er joueur"
+            onAction={() => setShowRegisterModal(true)}
+          />
+        )}
 
-          {myRunningTracks.length === 0 && (
-            <button
-              type="button"
-              onClick={handleNewCompetition}
-              className="w-full min-h-14 px-6 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm cursor-pointer flex items-center justify-center gap-2 shadow-lg"
-            >
-              <RotateCcw size={18} />
-              <span>Nouvelle compétition</span>
-            </button>
-          )}
-        </div>
-      )}
+        {myReadyTracks.length > 0 && myRunningTracks.length === 0 && (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0) && (
+          <Card padding="md" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users size={16} className="text-app-primary-ink" aria-hidden="true" />
+                <h3 className="text-sm sm:text-base font-display font-bold text-app-text">
+                  Bassin de départ commun (optionnel)
+                </h3>
+              </div>
+              <span className="text-xs text-app-text-muted">
+                Jumelez un, plusieurs ou aucun autre joueur prêt
+              </span>
+            </div>
+
+            {otherReadyTracks.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-app-primary-ink">
+                  Prêts chez d'autres animateurs ({otherReadyTracks.length})
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {otherReadyTracks.map((t) => {
+                    const checked = joinedTrackIds.includes(t.trackId);
+                    return (
+                      <button
+                        key={t.trackId}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() => toggleJoinTrack(t.trackId)}
+                        className={`min-h-12 p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-app-primary-soft border-primary text-app-text'
+                            : 'bg-app-input border-app-card-border text-app-text-muted'
+                        }`}
+                      >
+                        <div>
+                          <span className="text-sm font-bold block text-app-text">{t.participantName}</span>
+                          <span className="text-micro block">
+                            Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
+                          </span>
+                        </div>
+                        {checked && <Check size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {availablePoolParticipants.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-app-text-muted">
+                  Autres participants inscrits dans le bassin ({availablePoolParticipants.length})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {availablePoolParticipants.slice(0, 8).map((p) => {
+                    const checked = selectedPoolIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() => togglePoolParticipant(p.id)}
+                        className={`min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                          checked
+                            ? 'bg-primary text-secondary border-primary'
+                            : 'bg-app-input text-app-text border-app-card-border'
+                        }`}
+                      >
+                        {checked && <Check size={14} aria-hidden="true" />}
+                        <span>{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {results.length > 0 && (
+          <Card variant="highlight" padding="md" className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Trophy size={20} className="text-app-primary-ink" aria-hidden="true" />
+              <h3 className="text-lg sm:text-xl font-display font-bold text-app-text">
+                Résultat du défi
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {results.map((res) => (
+                <Card key={res.participantId} variant="subtle" padding="sm" className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display font-bold text-base text-app-text">
+                      {res.participantName}
+                    </span>
+                    <Badge tone="primary">
+                      Place #{res.rank} / {res.totalRanked}
+                    </Badge>
+                  </div>
+                  <div className="font-mono text-2xl sm:text-3xl font-black text-app-primary-ink tabular-nums">
+                    {formatTime(res.elapsedMs)}
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <Card variant="subtle" padding="sm" className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-display font-bold text-app-primary-ink">
+                <Gift size={15} aria-hidden="true" />
+                <span>Rappel des prix à gagner</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
+                  <span className="text-micro font-bold text-app-text-muted block">Meilleur chrono</span>
+                  <strong className="text-app-text">{prizes.best.title}</strong>
+                </div>
+                <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
+                  <span className="text-micro font-bold text-app-text-muted block">Tirage parmi tous</span>
+                  <strong className="text-app-text">{prizes.raffle.title}</strong>
+                </div>
+              </div>
+            </Card>
+
+            {myRunningTracks.length === 0 && (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleNewCompetition}
+                className="w-full"
+              >
+                <RotateCcw size={18} aria-hidden="true" />
+                <span>Nouvelle compétition</span>
+              </Button>
+            )}
+          </Card>
+        )}
+      </ScrollZone>
 
       {/* Modale d'inscription directe devant le juge */}
       <Modal
@@ -637,12 +636,9 @@ export default function JudgeConcoursCockpit({
             }}
             errors={contactErrors}
             renderSubmitActions={() => (
-              <button
-                type="submit"
-                className="min-h-12 px-5 py-2.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase text-sm cursor-pointer"
-              >
+              <Button type="submit" variant="primary" size="md">
                 Inscrire et placer devant moi
-              </button>
+              </Button>
             )}
           />
         </form>

@@ -79,7 +79,7 @@ function StatKpiCard({
 }: StatKpiCardProps) {
   return (
     <div className="bg-app-card border border-app-card-border p-3.5 sm:p-5 rounded-2xl text-center shadow-lg transition-colors">
-      <span className={`text-micro uppercase font-black tracking-widest ${labelColorClass} font-sans block mb-1`}>
+      <span className={`text-micro uppercase font-black tracking-wide ${labelColorClass} font-sans block mb-1`}>
         {label}
       </span>
       <div className={`text-2xl sm:text-3xl md:text-4xl font-display font-bold tabular-nums ${valueColorClass}`}>
@@ -1237,8 +1237,8 @@ export default function ReparothonMatrix({
           </div>
         )}
         {recentTableCall && (
-          <div role="status" className="bg-app-card border-2 border-primary p-5 rounded-3xl text-center shadow-xl space-y-1">
-            <span className="text-micro uppercase font-black tracking-widest text-app-primary-ink block">
+          <div role="status" className="bg-app-card border-2 border-primary p-5 rounded-2xl text-center shadow-xl space-y-1">
+            <span className="text-micro uppercase font-black tracking-wide text-app-primary-ink block">
               Appel à la table
             </span>
             <p className="text-2xl sm:text-3xl font-display font-black uppercase text-app-text">
@@ -1265,12 +1265,12 @@ export default function ReparothonMatrix({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 8 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-app-card border-4 border-primary p-8 sm:p-10 rounded-3xl max-w-2xl text-center space-y-6 shadow-2xl"
+                className="bg-app-card border-4 border-primary p-8 sm:p-10 rounded-2xl max-w-2xl text-center space-y-6 shadow-2xl"
               >
                 <div className="w-24 h-24 bg-app-primary-soft rounded-full flex items-center justify-center text-app-primary-ink mx-auto">
                   <Award size={64} />
                 </div>
-                <span className="text-xs font-black uppercase text-app-primary-ink tracking-widest font-sans block">
+                <span className="text-xs font-black uppercase text-app-primary-ink tracking-wide font-sans block">
                   Victoire Écologique !
                 </span>
                 <h2 className="text-4xl sm:text-5xl font-display font-bold text-app-text uppercase tracking-wider">
@@ -1317,7 +1317,7 @@ export default function ReparothonMatrix({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8">
-          <div className="lg:col-span-8 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg">
+          <div className="lg:col-span-8 bg-app-card border border-app-card-border p-6 rounded-2xl shadow-lg">
             <h3 className="text-lg font-bold font-display text-app-text uppercase tracking-wider mb-4 pb-2 border-b border-app-card-border">
               Suivi des Réparations en cours
             </h3>
@@ -1374,7 +1374,7 @@ export default function ReparothonMatrix({
             )}
           </div>
 
-          <div className="lg:col-span-4 bg-app-card border border-app-card-border p-6 rounded-3xl shadow-lg flex flex-col justify-center">
+          <div className="lg:col-span-4 bg-app-card border border-app-card-border p-6 rounded-2xl shadow-lg flex flex-col justify-center">
             <div className="max-h-72 aspect-square mx-auto w-full flex items-center justify-center">
               <DoughnutChart data={doughnutData} title="Statut des diagnostics" />
             </div>
@@ -1392,7 +1392,7 @@ export default function ReparothonMatrix({
                 aria-label="Partenaires de l'événement"
                 className="bg-app-card border border-app-card-border p-4 rounded-2xl flex items-center justify-between gap-4 mt-8 focus:outline-none focus:ring-1 focus:ring-primary/40"
               >
-                <span className="text-micro uppercase font-black tracking-widest text-app-text-muted font-sans shrink-0">
+                <span className="text-micro uppercase font-black tracking-wide text-app-text-muted font-sans shrink-0">
                   Nos précieux partenaires
                 </span>
 
@@ -1453,7 +1453,7 @@ export default function ReparothonMatrix({
 
     if (!kioskForm && workRole === 'assistant') {
       return (
-        <div className="max-w-4xl mx-auto space-y-5">
+        <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col">
           <AssistantCockpit tickets={tickets} onReload={loadData} />
         </div>
       );
@@ -1481,22 +1481,22 @@ export default function ReparothonMatrix({
       wizardScreen === 'precision';
 
     return (
-      <div className={`max-w-4xl mx-auto space-y-5 ${kioskForm ? 'kiosk-form-only' : ''}`}>
+      <div className={kioskForm ? 'max-w-4xl mx-auto space-y-4 kiosk-form-only' : 'w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3'}>
         {lastRegistrationReceipt && (
           <div
             role="status"
-            className="bg-app-card border-2 border-primary p-5 rounded-3xl shadow-xl space-y-3"
+            className="shrink-0 bg-app-card border-2 border-primary p-4 sm:p-5 court:p-3 rounded-2xl shadow-lg space-y-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block">
+                <span className="text-micro font-bold text-app-primary-ink block">
                   Billet de Confirmation • File #{lastRegistrationReceipt.queueNumber}
                 </span>
-                <h3 className="text-xl font-display font-bold uppercase text-app-text">
+                <h3 className="text-lg sm:text-xl font-display font-bold text-app-text">
                   Bienvenue {lastRegistrationReceipt.visitorName} !
                 </h3>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink text-xs font-bold">
+              <span className="px-3 py-1 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink text-xs font-bold">
                 Attente estimée : ~{lastRegistrationReceipt.estimatedWaitMinutes} min
               </span>
             </div>
@@ -1507,22 +1507,28 @@ export default function ReparothonMatrix({
               <button
                 type="button"
                 onClick={() => setLastRegistrationReceipt(null)}
-                className="min-h-11 px-4 py-2 rounded-xl bg-primary text-secondary text-xs font-bold font-display uppercase cursor-pointer"
+                className="min-h-11 px-4 py-2 rounded-xl bg-primary text-secondary text-xs font-bold font-display cursor-pointer"
               >
                 Inscrire le prochain visiteur →
               </button>
             </div>
           </div>
         )}
-        <div className="kiosk-keep space-y-5">
+        <div
+          className={
+            kioskForm
+              ? 'kiosk-keep space-y-4'
+              : 'kiosk-keep flex-1 min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)] court:gap-3'
+          }
+        >
           {/* Barre d'étapes 1 - 2 - 3 (- 4 conditionnelle) + fil d'Ariane cliquable */}
-          <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="shrink-0 bg-app-card border border-app-card-border p-3.5 sm:p-5 court:p-3 rounded-2xl shadow-lg space-y-3 court:space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block">
+                <span className="text-micro font-bold text-app-primary-ink block">
                   Accueil Réparothon • 1 question à la fois
                 </span>
-                <h2 className="text-lg sm:text-xl font-display font-bold uppercase text-app-text tracking-wide">
+                <h2 className="text-base sm:text-xl font-display font-bold text-app-text tracking-wide">
                   {editingDeviceId
                     ? "Modification d'un appareil de la fiche"
                     : queuedDevices.length > 0 && wizardStep < 3 && wizardScreen !== 'cart'
@@ -1551,8 +1557,8 @@ export default function ReparothonMatrix({
             <div
               className={
                 showVolunteerStep
-                  ? 'grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3'
-                  : 'grid grid-cols-3 gap-2 sm:gap-3'
+                  ? 'grid grid-cols-2 sm:grid-cols-4 court:grid-cols-2 gap-2'
+                  : 'grid grid-cols-3 court:grid-cols-2 gap-2'
               }
               role="navigation"
               aria-label="Étapes d'inscription de l'appareil"
@@ -1565,7 +1571,7 @@ export default function ReparothonMatrix({
                     : setWizardScreen('category')
                 }
                 aria-current={wizardStep === 1 ? 'step' : undefined}
-                className={`min-h-12 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
+                className={`min-h-12 court:min-h-10 p-2.5 sm:p-3 court:p-2 rounded-2xl border-2 text-left transition-colors cursor-pointer flex items-center gap-2 sm:gap-3 ${
                   wizardStep === 1
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 1
@@ -1756,13 +1762,16 @@ export default function ReparothonMatrix({
             )}
           </div>
 
+          {(() => {
+            const screenNodes = (
+              <>
           {/* ================================================================== */}
           {/* ÉCRAN 1A : TYPE D'APPAREIL (1 QUESTION, PASSAGE AUTO)               */}
           {/* ================================================================== */}
           {wizardScreen === 'category' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                   Question 1 sur 3 • Appareil
                 </span>
                 <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -1816,9 +1825,9 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 1B : MARQUE (1 QUESTION, PASSAGE AUTO)                       */}
           {/* ================================================================== */}
           {wizardScreen === 'brand' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                   Question 2 sur 3 • Appareil
                 </span>
                 <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -1868,10 +1877,10 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 1C : MODÈLE (1 QUESTION, PASSAGE AUTO AU TAP)                */}
           {/* ================================================================== */}
           {wizardScreen === 'model' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                  <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                     Question 3 sur 3 • Appareil
                   </span>
                   <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -1963,9 +1972,9 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 2A : MATÉRIEL VS LOGICIEL (1 QUESTION, PASSAGE AUTO)         */}
           {/* ================================================================== */}
           {wizardScreen === 'domain' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                   Question 1 sur 3 • Problème ({activeCatConfig.shortLabel})
                 </span>
                 <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -2066,10 +2075,10 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 2B : CARTES DE PROBLÈMES ADAPTÉES À LA CATÉGORIE             */}
           {/* ================================================================== */}
           {wizardScreen === 'symptoms' && (
-            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-4">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-2xl shadow-lg space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                  <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                     Question 2 sur 3 • {activeCatConfig.shortLabel} ({draftProblemDomain === 'materiel' ? 'Matériel' : 'Logiciel'})
                   </span>
                   <h3 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -2218,9 +2227,9 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 2B-BIS : PRÉCISION DU SYMPTÔME + ÉTAT RAPIDE (FACULTATIF)    */}
           {/* ================================================================== */}
           {wizardScreen === 'precision' && (
-            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-3xl shadow-lg space-y-4">
+            <div className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-2xl shadow-lg space-y-4">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                   Question 3 sur 3 • Précision rapide (facultatif)
                 </span>
                 <h3 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -2365,9 +2374,9 @@ export default function ReparothonMatrix({
           {/* ÉCRAN 2C : PANIER DÉDIÉ « AVEZ-VOUS UN AUTRE APPAREIL ? »          */}
           {/* ================================================================== */}
           {wizardScreen === 'cart' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               <div>
-                <span className="text-micro font-black uppercase tracking-widest text-app-primary-ink block mb-1">
+                <span className="text-micro font-black uppercase tracking-wide text-app-primary-ink block mb-1">
                   Appareils de ce visiteur ({queuedDevices.length})
                 </span>
                 <h3 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-app-text">
@@ -2480,7 +2489,7 @@ export default function ReparothonMatrix({
           {/* ÉTAPE 3 : INSCRIPTION D'UN PARTICIPANT (FORMULAIRE SEUL À L'ÉCRAN) */}
           {/* ================================================================== */}
           {wizardScreen === 'participant' && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-5">
               {/* Barre compacte 1 ligne indiquant les appareils prêts */}
               <div className="bg-app-input border border-app-card-border rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -2552,7 +2561,7 @@ export default function ReparothonMatrix({
           {/* ÉTAPE 4 : QUESTIONS DE BÉNÉVOLAT INSERTECH (CONDITIONNEL)          */}
           {/* ================================================================== */}
           {wizardScreen === 'volunteer' && showVolunteerStep && (
-            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-6">
+            <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-6">
               <div className="space-y-1 pb-4 border-b border-app-card-border">
                 <h3 className="text-base sm:text-lg font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
                   <HandHeart size={20} className="text-app-primary-ink shrink-0" aria-hidden="true" />
@@ -2605,6 +2614,14 @@ export default function ReparothonMatrix({
               </form>
             </div>
           )}
+              </>
+            );
+            return kioskForm ? (
+              <div className="space-y-4">{screenNodes}</div>
+            ) : (
+              <ScrollZone className="flex-1 min-h-0 space-y-4 pr-1">{screenNodes}</ScrollZone>
+            );
+          })()}
         </div>
       </div>
     );
@@ -2654,7 +2671,7 @@ export default function ReparothonMatrix({
 
   if (workRole === 'assistant') {
     return (
-      <div className="max-w-4xl mx-auto space-y-5">
+      <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col">
         <AssistantCockpit tickets={tickets} onReload={loadData} />
       </div>
     );
@@ -2700,7 +2717,7 @@ export default function ReparothonMatrix({
       )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Colonne Gauche (4 cols) : Équipe Techniciens disponibles */}
-      <div className="lg:col-span-4 bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-4">
+      <div className="lg:col-span-4 bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg space-y-4">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-app-card-border">
           <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider flex items-center gap-2">
             <Users size={18} className="text-app-primary-ink" />
@@ -2805,7 +2822,7 @@ export default function ReparothonMatrix({
 
       {/* Colonne Centrale/Droite (8 cols) : File d'attente des appareils & Diagnostics */}
       <div className="lg:col-span-8 space-y-6">
-        <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg">
+        <div className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-2xl shadow-lg">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-app-card-border">
             <h3 className="text-base font-bold font-display text-app-text uppercase tracking-wider flex items-center gap-2">
               <Wrench size={18} className="text-app-primary-ink" />

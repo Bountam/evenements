@@ -42,7 +42,7 @@ export default function PrizeCard({ kind, prize, size }: PrizeCardProps) {
   return (
     <div
       className={`bg-gradient-to-br ${style.gradient} via-app-card to-app-card border-2 ${style.border} shadow-md relative overflow-hidden group ${
-        isLarge ? 'p-3 sm:p-3.5 rounded-3xl flex items-center gap-3.5' : 'p-2.5 rounded-2xl flex flex-col justify-between'
+        isLarge ? 'p-3 sm:p-3.5 rounded-2xl flex items-center gap-3.5' : 'p-2.5 rounded-2xl flex flex-col justify-between'
       }`}
     >
       <div className={isLarge ? 'contents' : 'flex items-center gap-2 mb-1'}>

@@ -3,7 +3,12 @@ import { EventSettings, RepairTicket, Technician, DeviceCategory, PartnerLogo } 
 import { db, registerSyncListener } from '../../db';
 import { networkManager } from '../../network';
 import { DoughnutChart } from '../shared/LazyCharts';
-import { Plus, Users, Trash2, Search, Award, X, RotateCcw, Check, Settings, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Plus, Users, Trash2, Search, Award, X, RotateCcw, Check, Settings, ArrowLeft, ArrowRight, Clock, Wrench, CheckCircle2, AlertTriangle } from 'lucide-react';
+import Badge from '../shared/Badge';
+import Button from '../shared/Button';
+import Card from '../shared/Card';
+import EmptyState from '../shared/EmptyState';
+import KpiFilterBar from '../shared/KpiFilterBar';
 import confetti from 'canvas-confetti';
 import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
@@ -30,9 +35,9 @@ interface InstallCelebration {
 }
 
 const OTHER_DISTRO = '__autre__';
-const cardClass = 'bg-app-card border border-app-card-border p-4 sm:p-6 rounded-3xl shadow-lg';
-const titleClass = 'text-base font-bold font-display text-app-text uppercase tracking-wider';
-const chipBase = 'text-micro px-2 py-0.5 rounded-full font-bold uppercase border';
+const cardClass = 'bg-app-card border border-app-card-border p-4 sm:p-5 court:p-3 rounded-2xl shadow-lg';
+const titleClass = 'text-base font-bold font-display text-app-text';
+const chipBase = 'text-micro px-2.5 py-0.5 rounded-lg font-semibold border';
 
 const statusChipClass = (t: RepairTicket) =>
   isInstallDone(t) ? 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
@@ -441,11 +446,11 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
 
   const renderCelebration = () => activeCelebration && (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/90 backdrop-blur-md animate-fade-in p-4">
-      <div className="glass-panel p-6 sm:p-10 rounded-3xl max-w-2xl text-center space-y-6 border-4 border-primary animate-bounce">
+      <div className="glass-panel p-6 sm:p-10 rounded-2xl max-w-2xl text-center space-y-6 border-4 border-primary animate-bounce">
         <div className="w-24 h-24 bg-app-primary-soft rounded-full flex items-center justify-center text-app-primary-ink mx-auto">
           <Award size={64} />
         </div>
-        <span className="text-xs font-black uppercase text-app-primary-ink tracking-widest font-sans block">Une seconde vie !</span>
+        <span className="text-xs font-black uppercase text-app-primary-ink tracking-wide font-sans block">Une seconde vie !</span>
         <h2 className="text-4xl sm:text-5xl font-display font-bold text-app-text uppercase tracking-wider">Linux installé !</h2>
         <p className="text-lg text-app-text-muted font-sans leading-relaxed">
           Le <span className="text-app-primary-ink font-bold">{activeCelebration.objectName}</span> de{' '}
@@ -483,7 +488,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             { label: 'Taux de succès', value: `${successRate}%`, color: 'text-app-primary-ink' }
           ].map(kpi => (
             <div key={kpi.label} className="bg-app-card border border-app-card-border p-4 sm:p-5 rounded-2xl text-center shadow-lg">
-              <span className="text-micro uppercase font-black tracking-widest text-app-text-muted font-sans block mb-1">{kpi.label}</span>
+              <span className="text-micro uppercase font-black tracking-wide text-app-text-muted font-sans block mb-1">{kpi.label}</span>
               <div className={`text-2xl sm:text-3xl md:text-4xl font-display font-bold tabular-nums ${kpi.color}`}>{kpi.value}</div>
             </div>
           ))}
@@ -531,7 +536,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             aria-label="Partenaires de l'événement"
             className="bg-app-card border border-app-card-border p-4 rounded-2xl flex items-center justify-between gap-4 mt-8 focus:outline-none focus:ring-1 focus:ring-primary/40"
           >
-            <span className="text-micro uppercase font-black tracking-widest text-app-text-muted font-sans shrink-0">Nos précieux partenaires</span>
+            <span className="text-micro uppercase font-black tracking-wide text-app-text-muted font-sans shrink-0">Nos précieux partenaires</span>
             <div className="flex-1 overflow-hidden relative h-12 max-w-md mx-auto flex items-center justify-center">
               {partnerLogos.map((logo, idx) => (
                 <div
@@ -569,12 +574,23 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
     const availableTechs = technicians.filter(tech => tech.status !== 'en_pause' && activeLoad(tech.id) < MAX_COMPUTERS_PER_VOLUNTEER);
 
     return (
-      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start ${kioskForm ? 'kiosk-form-only' : ''}`}>
+      <div
+        className={
+          kioskForm
+            ? 'space-y-4 kiosk-form-only'
+            : 'h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)] court:gap-3 lg:grid lg:grid-cols-12 lg:gap-6'
+        }
+      >
         {renderCelebration()}
 
-        <div className={`kiosk-keep lg:col-span-4 ${cardClass}`}>
-          <h3 className={`${titleClass} mb-4 flex items-center gap-2`}>
-            <Plus size={18} className="text-app-primary-ink" />
+        <div
+          className={`kiosk-keep ${cardClass} ${
+            kioskForm ? '' : 'shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col court:min-h-0'
+          }`}
+        >
+          <ScrollZone className={kioskForm ? '' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 pr-0.5'}>
+          <h3 className={`${titleClass} mb-3 flex items-center gap-2`}>
+            <Plus size={18} className="text-app-primary-ink" aria-hidden="true" />
             <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
           </h3>
 
@@ -901,57 +917,67 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
               />
             )}
           </form>
+          </ScrollZone>
         </div>
 
-        <div className={`lg:col-span-8 ${cardClass}`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-app-card-border">
-            <h3 className={titleClass}>
-              Ordinateurs ({filtered.length}{filtered.length !== tickets.length ? ` / ${tickets.length}` : ''})
-            </h3>
-            <div className="relative max-w-xs w-full">
-              <Search size={14} className="absolute left-3 top-2.5 text-app-text-muted" />
-              <input
-                type="text"
-                aria-label="Rechercher"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Rechercher (nom, modèle, distribution)…"
-                className={`${fieldInputClass} pl-8`}
-              />
+        {!kioskForm && (
+          <div className={`flex-1 min-h-0 flex flex-col gap-3 lg:col-span-8 ${cardClass}`}>
+            <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-app-card-border">
+              <h3 className={titleClass}>
+                Ordinateurs ({filtered.length}{filtered.length !== tickets.length ? ` / ${tickets.length}` : ''})
+              </h3>
+              <div className="relative max-w-xs w-full">
+                <Search size={14} className="absolute left-3 top-3 text-app-text-muted" aria-hidden="true" />
+                <input
+                  type="text"
+                  aria-label="Rechercher"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher (nom, modèle, distribution)…"
+                  className={`${fieldInputClass} pl-8`}
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap gap-1.5 mb-4">
-            {([
-              { id: 'all', label: `Tous (${total})` },
-              { id: 'attente', label: `En attente (${waitingCount})` },
-              { id: 'cours', label: `En installation (${activeCount})` },
-              { id: 'termine', label: `Terminés (${doneCount})` },
-              { id: 'echec', label: `Échecs (${failedCount})` }
-            ] as const).map(f => (
-              <button
-                key={f.id}
-                onClick={() => setStatusFilter(f.id)}
-                aria-pressed={statusFilter === f.id}
-                className={`text-micro px-2.5 py-1 rounded-full font-bold uppercase transition cursor-pointer border ${
-                  statusFilter === f.id ? 'bg-primary text-secondary border-primary' : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+            <div className="shrink-0 space-y-2">
+              <KpiFilterBar
+                ariaLabel="Filtrer les ordinateurs par statut"
+                items={[
+                  { id: 'all', label: 'Tous', value: total, tone: 'primary', active: statusFilter === 'all', onClick: () => setStatusFilter('all'), icon: Users },
+                  { id: 'attente', label: 'En attente', value: waitingCount, tone: 'neutral', active: statusFilter === 'attente', onClick: () => setStatusFilter('attente'), icon: Clock },
+                  { id: 'cours', label: 'En installation', value: activeCount, tone: 'warning', active: statusFilter === 'cours', onClick: () => setStatusFilter('cours'), icon: Wrench },
+                  { id: 'termine', label: 'Terminés', value: doneCount, tone: 'success', active: statusFilter === 'termine', onClick: () => setStatusFilter('termine'), icon: CheckCircle2 }
+                ]}
+              />
+              {failedCount > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    size="sm"
+                    variant={statusFilter === 'echec' ? 'danger' : 'subtle'}
+                    aria-pressed={statusFilter === 'echec'}
+                    onClick={() => setStatusFilter(statusFilter === 'echec' ? 'all' : 'echec')}
+                  >
+                    <AlertTriangle size={13} aria-hidden="true" />
+                    <span>Échecs ({failedCount})</span>
+                  </Button>
+                </div>
+              )}
+              {technicians.length === 0 && (
+                <p className="text-xs text-warning font-sans">Ajoutez les bénévoles dans l'onglet « Bénévoles » pour pouvoir assigner les ordinateurs.</p>
+              )}
+            </div>
 
-          {technicians.length === 0 && (
-            <p className="text-xs text-warning font-sans mb-3">Ajoutez les bénévoles dans l'onglet « Bénévoles » pour pouvoir assigner les ordinateurs.</p>
-          )}
-
-          {filtered.length === 0 ? (
-            <p className="text-xs text-app-text-muted text-center py-8 font-sans">
-              {tickets.length === 0 ? 'Aucune inscription pour cet événement.' : 'Aucune inscription ne correspond à vos critères.'}
-            </p>
-          ) : (
-            <ScrollZone className="space-y-3 max-h-[640px] pr-1">
+            {filtered.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center">
+                <EmptyState
+                  icon={Users}
+                  title={tickets.length === 0 ? 'Aucune inscription pour cet événement' : 'Aucune inscription ne correspond'}
+                  description="Les ordinateurs enregistrés apparaîtront ici pour assignation aux bénévoles."
+                  className="w-full"
+                />
+              </div>
+            ) : (
+              <ScrollZone className="flex-1 min-h-0 space-y-2.5 pr-1">
               {filtered.map(t => (
                 <div key={t.id} className="p-4 rounded-xl bg-app-input border border-app-card-border space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1035,16 +1061,17 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             </ScrollZone>
           )}
         </div>
+        )}
       </div>
     );
   }
 
   // BÉNÉVOLES et réglages des distributions
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    <div className="h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)] court:gap-3 lg:grid lg:grid-cols-12 lg:gap-6">
       {renderCelebration()}
 
-      <div className="lg:col-span-4 space-y-6">
+      <ScrollZone className="shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 space-y-4 pr-0.5">
         <div className={cardClass}>
           <h3 className={`${titleClass} mb-4 flex items-center gap-2`}>
             <Users size={18} className="text-app-primary-ink" />
@@ -1098,16 +1125,24 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             Rétablir la liste par défaut
           </button>
         </div>
-      </div>
+      </ScrollZone>
 
-      <div className={`lg:col-span-8 ${cardClass}`}>
-        <h3 className={`${titleClass} mb-1 pb-2 border-b border-app-card-border`}>Bénévoles ({technicians.length})</h3>
-        <p className="text-xs text-app-text-muted mb-4">Tous les bénévoles installent ; chacun peut avoir jusqu'à {MAX_COMPUTERS_PER_VOLUNTEER} ordinateurs à la fois.</p>
+      <div className={`flex-1 min-h-0 flex flex-col lg:col-span-8 ${cardClass}`}>
+        <h3 className={`${titleClass} shrink-0 mb-1 pb-2 border-b border-app-card-border`}>Bénévoles ({technicians.length})</h3>
+        <p className="shrink-0 text-xs text-app-text-muted mb-3">Tous les bénévoles installent ; chacun peut avoir jusqu'à {MAX_COMPUTERS_PER_VOLUNTEER} ordinateurs à la fois.</p>
 
         {technicians.length === 0 ? (
-          <p className="text-xs text-app-text-muted text-center py-8 font-sans">Aucun bénévole enregistré.</p>
+          <div className="flex-1 flex items-center justify-center">
+            <EmptyState
+              icon={Users}
+              title="Aucun bénévole enregistré"
+              description="Ajoutez les bénévoles présents pour répartir les installations."
+              className="w-full"
+            />
+          </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <ScrollZone className="flex-1 min-h-0 pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {technicians.map(tech => {
               const mine = tickets.filter(t => isInstallActive(t) && t.assignedTechId === tech.id);
               const doneByTech = tickets.filter(t => isInstallDone(t) && t.extraData?.installedBy === tech.name).length;
@@ -1151,7 +1186,8 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                 </div>
               );
             })}
-          </div>
+            </div>
+          </ScrollZone>
         )}
       </div>
     </div>

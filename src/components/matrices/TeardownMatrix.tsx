@@ -1023,7 +1023,7 @@ export default function TeardownMatrix({
     if (raffle.status !== 'idle') {
       return (
         <div className="h-full flex flex-col justify-center w-full max-w-7xl mx-auto space-y-6 p-4">
-          <div className="bg-app-card border border-app-card-border p-6 rounded-3xl text-center space-y-3 shadow-xl">
+          <div className="bg-app-card border border-app-card-border p-6 rounded-2xl text-center space-y-3 shadow-xl">
             <h2 className="text-3xl font-display font-black text-app-text uppercase tracking-wider inline-flex items-center gap-2.5">
               <Gift size={26} className="text-app-primary-ink" aria-hidden="true" />
               Tirage au sort en direct
@@ -1070,7 +1070,7 @@ export default function TeardownMatrix({
               {/* Colonne Droite (35% largeur) : Appel au Défi & Vitrine des 2 Prix */}
               <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[380px] lg:h-full flex flex-col justify-between gap-3 min-h-0">
                 {/* Carte Appel au Défi avec compteur d'inscriptions intégré */}
-                <div className="bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-4 sm:p-5 rounded-3xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
+                <div className="bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-4 sm:p-5 rounded-2xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
                   <div className="w-12 h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-2 shadow-md shadow-primary/20">
                     <Timer size={24} className="animate-pulse" />
                   </div>
@@ -1166,11 +1166,11 @@ export default function TeardownMatrix({
 
                       {/* N = 3 : 4e case invitation proactive pour combler le vide */}
                       {activeTracks.length === 3 && (
-                        <div className="relative overflow-hidden p-4 rounded-3xl bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-dashed border-primary/50 flex flex-col items-center justify-center text-center shadow-md">
+                        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-dashed border-primary/50 flex flex-col items-center justify-center text-center shadow-md">
                           <div className="w-11 h-11 rounded-2xl bg-app-primary-soft text-app-primary-ink border border-primary/40 flex items-center justify-center mb-1.5 shadow-sm">
                             <Zap size={22} className="animate-bounce text-app-primary-ink" />
                           </div>
-                          <span className="text-kiosk-caption uppercase font-black tracking-widest text-app-primary-ink font-display">
+                          <span className="text-kiosk-caption uppercase font-black tracking-wide text-app-primary-ink font-display">
                             Prochain Départ
                           </span>
                           <h4 className="font-display font-black text-kiosk-title text-app-text uppercase mt-0.5">
@@ -1307,7 +1307,7 @@ export default function TeardownMatrix({
   // RENDU DE L'ÉCRAN ORGANISATEUR (ADMIN / ARBITRAGE)
   // ============================================================================
   return (
-    <div className="space-y-3">
+    <div className="h-full min-h-0 flex flex-col gap-3">
       {/* Annonce du tirage pour les lecteurs d'écran (région présente avant le changement) */}
       <p role="status" className="sr-only">
         {raffle.status === 'spinning'
@@ -1328,7 +1328,7 @@ export default function TeardownMatrix({
           <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
             <Sparkles className="text-app-primary-ink shrink-0" size={18} aria-hidden="true" />
             <div className="min-w-0">
-              <span className="text-micro uppercase font-bold text-app-primary-ink tracking-widest block leading-none">
+              <span className="text-micro uppercase font-bold text-app-primary-ink tracking-wide block leading-none">
                 {raffle.status === 'spinning'
                   ? "Tirage en cours sur l'écran public"
                   : 'Gagnant sélectionné sur l\'écran public'}
@@ -1373,6 +1373,7 @@ export default function TeardownMatrix({
       />
 
       {/* Contenu de l'onglet de régie actif */}
+      <ScrollZone className="flex-1 min-h-0 pr-1">
       <div
         inert={raffle.status === 'spinning'}
         className={`grid grid-cols-12 gap-3.5 items-start transition-opacity duration-300 ${
@@ -1864,6 +1865,7 @@ export default function TeardownMatrix({
         </div>
         )}
       </div>
+      </ScrollZone>
     </div>
   );
 }
@@ -2296,7 +2298,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
 
   return (
     <div
-      className={`@container relative overflow-hidden p-4 sm:p-5 rounded-3xl bg-app-card border shadow-lg flex flex-col justify-between h-full ${
+      className={`@container relative overflow-hidden p-4 sm:p-5 rounded-2xl bg-app-card border shadow-lg flex flex-col justify-between h-full ${
         track.isRunning ? borderClass : 'border-app-card-border'
       }`}
     >
@@ -2310,7 +2312,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
       {/* En-tête de la carte */}
       <div className="flex items-start justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <span className="text-kiosk-caption uppercase font-black text-app-primary-ink tracking-widest font-sans flex items-center gap-1.5">
+          <span className="text-kiosk-caption uppercase font-black text-app-primary-ink tracking-wide font-sans flex items-center gap-1.5">
             <Zap size={12} aria-hidden="true" />
             Piste {track.trackId}
           </span>

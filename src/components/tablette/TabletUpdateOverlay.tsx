@@ -98,7 +98,7 @@ export default function TabletUpdateOverlay() {
       className="fixed inset-0 z-50 bg-app-bg/95 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
     >
       <ScrollZone className="w-full max-w-lg max-h-[92dvh]">
-        <div className="bg-app-card border-2 border-primary/40 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="bg-app-card border-2 border-primary/40 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="relative flex items-center justify-center">
               {!estErreur && !reduceMotion && (

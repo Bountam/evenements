@@ -89,7 +89,7 @@ export default function AdminMapAndGodMode({
 
   return (
     <div className="space-y-5">
-      <div className="bg-app-card border border-app-card-border p-5 rounded-3xl shadow-lg space-y-4">
+      <div className="bg-app-card border border-app-card-border p-5 rounded-2xl shadow-lg space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
           <h3 className="text-base font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
             <MapPin size={18} className="text-app-primary-ink" aria-hidden="true" />

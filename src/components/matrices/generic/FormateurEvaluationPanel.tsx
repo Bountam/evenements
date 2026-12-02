@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { GraduationCap, Check, HandHeart, ArrowRight, ArrowLeft, List, Focus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Focus, GraduationCap, HandHeart, List, TrendingUp } from 'lucide-react';
 import type { GenericAttendee, LearnerCoachStatus, LearnerProgression, ProgressionLevel } from '../../../types';
 import { networkManager } from '../../../network';
+import Badge from '../../shared/Badge';
+import Button from '../../shared/Button';
+import Card from '../../shared/Card';
+import EmptyState from '../../shared/EmptyState';
+import KpiFilterBar from '../../shared/KpiFilterBar';
+import ScrollZone from '../../shared/ScrollZone';
 
 interface FormateurEvaluationPanelProps {
   attendees: GenericAttendee[];
@@ -60,6 +66,9 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
     .filter((g): g is number => g !== null);
 
   const avgGain = gains.length > 0 ? (gains.reduce((s, g) => s + g, 0) / gains.length).toFixed(1) : '—';
+  const beforeDone = attendees.filter((a) => typeof a.extraData?.progression?.levelBefore === 'number').length;
+  const duringDone = attendees.filter((a) => (a.extraData?.progression?.milestonesDuring?.length || 0) > 0).length;
+  const afterDone = attendees.filter((a) => typeof a.extraData?.progression?.levelAfter === 'number').length;
   const readyCount = attendees.filter((a) => a.extraData?.progression?.readyForReparothon).length;
 
   const currentLearner = attendees[selectedIndex] || null;
@@ -78,13 +87,13 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
         : null;
 
     return (
-      <div key={a.id} className="p-4 sm:p-5 rounded-2xl bg-app-input border border-app-card-border space-y-3.5">
+      <Card key={a.id} variant="subtle" padding="sm" className="sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-display font-bold text-sm sm:text-base uppercase text-app-text">{a.name}</span>
+          <span className="font-display font-bold text-sm sm:text-base text-app-text">{a.name}</span>
           {gain !== null && (
-            <span className="text-micro bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border px-2.5 py-0.5 rounded-full font-mono font-bold">
+            <Badge tone="primary" className="font-mono">
               {gain >= 0 ? `+${gain}` : gain} niveau{Math.abs(gain) > 1 ? 'x' : ''}
-            </span>
+            </Badge>
           )}
         </div>
 
@@ -100,7 +109,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                     await updateProgression(a, { levelBefore: lv.level, evaluatedBeforeAt: Date.now() });
                     if (autoAdvance) setPhase('pendant');
                   }}
-                  className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer ${
+                  className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer transition-colors ${
                     prog.levelBefore === lv.level
                       ? 'bg-primary text-secondary border-primary font-black'
                       : 'bg-app-card text-app-text border-app-card-border hover:border-primary/50'
@@ -127,7 +136,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                       const next = checked ? milestones.filter((id) => id !== m.id) : [...milestones, m.id];
                       void updateProgression(a, { milestonesDuring: next });
                     }}
-                    className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer flex items-center justify-between gap-1 ${
+                    className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer flex items-center justify-between gap-1 transition-colors ${
                       checked
                         ? 'bg-primary text-secondary border-primary'
                         : 'bg-app-card text-app-text border-app-card-border'
@@ -145,7 +154,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                   key={st.id}
                   type="button"
                   onClick={() => void updateProgression(a, { coachStatus: st.id })}
-                  className={`min-h-10 px-3.5 py-1.5 rounded-full border text-micro font-bold uppercase cursor-pointer ${
+                  className={`min-h-10 px-3.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                     prog.coachStatus === st.id
                       ? 'bg-app-primary-soft text-app-primary-ink border-primary'
                       : 'bg-app-card text-app-text-muted border-app-card-border'
@@ -157,22 +166,14 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
             </div>
             {autoAdvance && (
               <div className="flex justify-between gap-2 pt-2 border-t border-app-card-border">
-                <button
-                  type="button"
-                  onClick={() => setPhase('avant')}
-                  className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text cursor-pointer inline-flex items-center gap-1.5"
-                >
+                <Button variant="secondary" size="sm" onClick={() => setPhase('avant')}>
                   <ArrowLeft size={14} aria-hidden="true" />
                   <span>1. Avant</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhase('apres')}
-                  className="min-h-11 px-5 py-2 rounded-xl bg-primary text-secondary text-xs font-display font-black uppercase cursor-pointer inline-flex items-center gap-1.5"
-                >
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setPhase('apres')}>
                   <span>3. Après</span>
                   <ArrowRight size={14} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -189,7 +190,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                   onClick={() =>
                     void updateProgression(a, { levelAfter: lv.level, evaluatedAfterAt: Date.now() })
                   }
-                  className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer ${
+                  className={`min-h-12 px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer transition-colors ${
                     prog.levelAfter === lv.level
                       ? 'bg-primary text-secondary border-primary font-black'
                       : 'bg-app-card text-app-text border-app-card-border'
@@ -199,36 +200,24 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                 </button>
               ))}
             </div>
-            <button
-              type="button"
+            <Button
+              variant={prog.readyForReparothon ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => void updateProgression(a, { readyForReparothon: !prog.readyForReparothon })}
-              className={`min-h-12 px-4 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer inline-flex items-center gap-2 ${
-                prog.readyForReparothon
-                  ? 'bg-primary text-secondary border-primary font-black'
-                  : 'bg-app-card text-app-text border-app-card-border'
-              }`}
             >
               <HandHeart size={15} aria-hidden="true" />
               <span>Prêt(e) à rejoindre un Réparothon</span>
-            </button>
+            </Button>
             {autoAdvance && (
               <div className="flex justify-between gap-2 pt-2 border-t border-app-card-border">
-                <button
-                  type="button"
-                  onClick={() => setPhase('pendant')}
-                  className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text cursor-pointer inline-flex items-center gap-1.5"
-                >
+                <Button variant="secondary" size="sm" onClick={() => setPhase('pendant')}>
                   <ArrowLeft size={14} aria-hidden="true" />
                   <span>2. Pendant</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhase('recap')}
-                  className="min-h-11 px-5 py-2 rounded-xl bg-primary text-secondary text-xs font-display font-black uppercase cursor-pointer inline-flex items-center gap-1.5"
-                >
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setPhase('recap')}>
                   <span>Récapitulatif</span>
                   <ArrowRight size={14} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -248,77 +237,55 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
               </p>
             </div>
             <div className="flex flex-wrap justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setPhase('avant')}
-                className="min-h-11 px-4 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text cursor-pointer"
-              >
+              <Button variant="secondary" size="sm" onClick={() => setPhase('avant')}>
                 Modifier
-              </button>
+              </Button>
               {attendees.length > 1 && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => {
                     setSelectedIndex((prev) => (prev + 1) % attendees.length);
                     setPhase('avant');
                   }}
-                  className="min-h-11 px-5 py-2 rounded-xl bg-primary text-secondary text-xs font-display font-black uppercase cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <span>Apprenant suivant</span>
                   <ArrowRight size={14} aria-hidden="true" />
-                </button>
+                </Button>
               )}
             </div>
           </div>
         )}
-      </div>
+      </Card>
     );
   };
 
   return (
-    <section className="bg-app-card border border-app-card-border p-5 sm:p-6 rounded-3xl shadow-lg space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-app-card-border">
-        <div>
-          <h3 className="text-base sm:text-lg font-display font-bold uppercase tracking-wider text-app-text flex items-center gap-2">
-            <GraduationCap size={20} className="text-app-primary-ink" aria-hidden="true" />
-            <span>Évaluation Formateur</span>
-          </h3>
-          <p className="text-xs text-app-text-muted mt-0.5">
-            Gain moyen : <strong className="text-app-primary-ink">{avgGain !== '—' ? `+${avgGain} niveaux` : '—'}</strong> •{' '}
-            Prêts Réparothon : <strong className="text-app-primary-ink">{readyCount}</strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Phase d'évaluation">
-            {[
-              { id: 'avant' as const, label: '1. Avant' },
-              { id: 'pendant' as const, label: '2. Pendant' },
-              { id: 'apres' as const, label: '3. Après' }
-            ].map((tab) => {
-              const active = (viewMode === 'list' ? listPhase : phase) === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setPhase(tab.id)}
-                  className={`min-h-10 px-3 py-1.5 rounded-xl font-display font-bold uppercase text-xs cursor-pointer border-2 ${
-                    active
-                      ? 'bg-primary text-secondary border-primary'
-                      : 'bg-app-input text-app-text border-app-card-border'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+    <Card
+      as="section"
+      padding="sm"
+      className="h-full min-h-0 flex flex-col gap-3 sm:p-5 court:p-3 court:grid court:grid-cols-[minmax(0,0.40fr)_minmax(0,0.60fr)] court:gap-3"
+    >
+      {/* Colonne de contrôle : indicateurs cliquables + bascule guidé/liste */}
+      <div className="shrink-0 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-app-card-border">
+          <div>
+            <h3 className="text-base sm:text-lg font-display font-bold text-app-text flex items-center gap-2">
+              <GraduationCap size={19} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Évaluation Formateur</span>
+            </h3>
+            <p className="text-xs text-app-text-muted">
+              Gain moyen :{' '}
+              <strong className="text-app-primary-ink">
+                {avgGain !== '—' ? `+${avgGain} niveaux` : '—'}
+              </strong>{' '}
+              • Prêts : <strong className="text-app-primary-ink">{readyCount}</strong>
+            </p>
           </div>
-
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setViewMode((m) => (m === 'guided' ? 'list' : 'guided'))}
-            className="min-h-10 px-3 py-1.5 rounded-xl bg-app-input border border-app-card-border text-xs font-display font-bold uppercase text-app-text cursor-pointer inline-flex items-center gap-1.5"
           >
             {viewMode === 'guided' ? (
               <>
@@ -331,49 +298,112 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
                 <span>Vue guidée</span>
               </>
             )}
-          </button>
+          </Button>
+        </div>
+
+        <KpiFilterBar
+          ariaLabel="Progression par phase"
+          items={[
+            {
+              id: 'avant',
+              label: '1. Avant',
+              value: `${beforeDone}/${attendees.length}`,
+              tone: 'neutral',
+              active: (viewMode === 'list' ? listPhase : phase) === 'avant',
+              onClick: () => setPhase('avant')
+            },
+            {
+              id: 'pendant',
+              label: '2. Pendant',
+              value: `${duringDone}/${attendees.length}`,
+              tone: 'info',
+              active: (viewMode === 'list' ? listPhase : phase) === 'pendant',
+              onClick: () => setPhase('pendant')
+            },
+            {
+              id: 'apres',
+              label: '3. Après',
+              value: `${afterDone}/${attendees.length}`,
+              tone: 'primary',
+              active: (viewMode === 'list' ? listPhase : phase) === 'apres',
+              onClick: () => setPhase('apres')
+            },
+            {
+              id: 'ready',
+              label: 'Prêts Réparothon',
+              value: readyCount,
+              tone: 'success',
+              icon: TrendingUp
+            }
+          ]}
+        />
+
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Phase d'évaluation">
+          {[
+            { id: 'avant' as const, label: '1. Avant' },
+            { id: 'pendant' as const, label: '2. Pendant' },
+            { id: 'apres' as const, label: '3. Après' }
+          ].map((tab) => {
+            const active = (viewMode === 'list' ? listPhase : phase) === tab.id;
+            return (
+              <Button
+                key={tab.id}
+                variant={active ? 'primary' : 'secondary'}
+                size="sm"
+                aria-pressed={active}
+                onClick={() => setPhase(tab.id)}
+              >
+                {tab.label}
+              </Button>
+            );
+          })}
         </div>
       </div>
 
-      {attendees.length === 0 ? (
-        <p className="text-xs text-app-text-muted text-center py-6">
-          Aucun formé inscrit pour le moment.
-        </p>
-      ) : viewMode === 'guided' && currentLearner ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-micro font-bold uppercase text-app-primary-ink" aria-live="polite">
-              Apprenant {selectedIndex + 1} sur {attendees.length}
-            </span>
-            {attendees.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">
-                {attendees.map((att, idx) => (
-                  <button
-                    key={att.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedIndex(idx);
-                      setPhase('avant');
-                    }}
-                    className={`min-h-9 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-                      idx === selectedIndex
-                        ? 'bg-primary text-secondary border-primary'
-                        : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
-                    }`}
-                  >
-                    {att.name}
-                  </button>
-                ))}
-              </div>
-            )}
+      {/* Colonne de contenu : ScrollZone unique */}
+      <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
+        {attendees.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="Aucun formé inscrit pour le moment"
+            description="Inscrivez des participants depuis l'onglet Présences & Inscriptions pour démarrer l'évaluation."
+          />
+        ) : viewMode === 'guided' && currentLearner ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge tone="primary" aria-live="polite">
+                Apprenant {selectedIndex + 1} sur {attendees.length}
+              </Badge>
+              {attendees.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {attendees.map((att, idx) => (
+                    <button
+                      key={att.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedIndex(idx);
+                        setPhase('avant');
+                      }}
+                      className={`min-h-9 px-3 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        idx === selectedIndex
+                          ? 'bg-primary text-secondary border-primary font-bold'
+                          : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
+                      }`}
+                    >
+                      {att.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {renderAttendeeStepContent(currentLearner, phase, true)}
           </div>
-          {renderAttendeeStepContent(currentLearner, phase, true)}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {attendees.map((a) => renderAttendeeStepContent(a, listPhase, false))}
-        </div>
-      )}
-    </section>
+        ) : (
+          <div className="space-y-3">
+            {attendees.map((a) => renderAttendeeStepContent(a, listPhase, false))}
+          </div>
+        )}
+      </ScrollZone>
+    </Card>
   );
 }
