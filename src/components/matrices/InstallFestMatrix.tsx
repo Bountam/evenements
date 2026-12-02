@@ -588,7 +588,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             kioskForm ? '' : 'shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col court:min-h-0'
           }`}
         >
-          <ScrollZone className={kioskForm ? '' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 pr-0.5'}>
+          <ScrollZone className={kioskForm ? '@container' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 @container pr-0.5'}>
           <h3 className={`${titleClass} mb-3 flex items-center gap-2`}>
             <Plus size={18} className="text-app-primary-ink" aria-hidden="true" />
             <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
@@ -597,7 +597,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
           <form onSubmit={handleAddTicket} className="space-y-4" noValidate>
             <div className="space-y-1.5 pb-2 border-b border-app-card-border">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-micro font-bold uppercase tracking-wider text-app-primary-ink" aria-live="polite">
+                <span className="text-micro font-semibold text-app-primary-ink" aria-live="polite">
                   Étape {ifStep} sur 6 · {
                     ifStep === 1 ? "Type d'appareil" :
                     ifStep === 2 ? 'Marque et modèle' :
@@ -631,7 +631,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                           setFormError(null);
                           setIfStep(2);
                         }}
-                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold uppercase transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold transition cursor-pointer flex items-center justify-between gap-2 ${
                           selected
                             ? 'bg-primary text-secondary border-primary font-black'
                             : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -685,7 +685,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(1)}
-                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <ArrowLeft size={14} aria-hidden="true" />
                     <span>Précédent</span>
@@ -693,7 +693,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(3)}
-                    className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <span>Suivant</span>
                     <ArrowRight size={14} aria-hidden="true" />
@@ -718,7 +718,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                           setFormError(null);
                           setIfStep(4);
                         }}
-                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold uppercase transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold transition cursor-pointer flex items-center justify-between gap-2 ${
                           selected
                             ? 'bg-primary text-secondary border-primary font-black'
                             : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -734,7 +734,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(2)}
-                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <ArrowLeft size={14} aria-hidden="true" />
                     <span>Précédent</span>
@@ -759,7 +759,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                           setFormError(null);
                           setIfStep(5);
                         }}
-                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold uppercase transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold transition cursor-pointer flex items-center justify-between gap-2 ${
                           selected
                             ? 'bg-primary text-secondary border-primary font-black'
                             : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -777,7 +777,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                       setDistro(OTHER_DISTRO);
                       setFormError(null);
                     }}
-                    className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold uppercase transition cursor-pointer ${
+                    className={`min-h-12 px-4 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-display font-bold transition cursor-pointer ${
                       distro === OTHER_DISTRO
                         ? 'bg-primary text-secondary border-primary font-black'
                         : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -807,7 +807,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(3)}
-                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <ArrowLeft size={14} aria-hidden="true" />
                     <span>Précédent</span>
@@ -823,7 +823,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                         setFormError(null);
                         setIfStep(5);
                       }}
-                      className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                      className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <span>Suivant</span>
                       <ArrowRight size={14} aria-hidden="true" />
@@ -862,7 +862,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(4)}
-                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <ArrowLeft size={14} aria-hidden="true" />
                     <span>Précédent</span>
@@ -870,7 +870,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
                   <button
                     type="button"
                     onClick={() => setIfStep(6)}
-                    className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-12 px-5 py-2 rounded-xl bg-primary text-secondary font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <span>Suivant</span>
                     <ArrowRight size={14} aria-hidden="true" />
@@ -921,7 +921,7 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
         </div>
 
         {!kioskForm && (
-          <div className={`flex-1 min-h-0 flex flex-col gap-3 lg:col-span-8 ${cardClass}`}>
+          <div className={`flex-1 min-h-0 flex flex-col gap-3 clavier:hidden lg:flex lg:col-span-8 ${cardClass}`}>
             <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-app-card-border">
               <h3 className={titleClass}>
                 Ordinateurs ({filtered.length}{filtered.length !== tickets.length ? ` / ${tickets.length}` : ''})

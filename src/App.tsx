@@ -14,6 +14,7 @@ import {
 } from './utils/updateCheck';
 import { networkManager, type SyncIndicatorColor } from './network';
 import { startScreenWakeLock } from './utils/wakeLock';
+import { initVirtualKeyboardObserver } from './utils/virtualKeyboard';
 import MatrixSelector from './components/MatrixSelector';
 import DashboardShell from './components/DashboardShell';
 import ReparothonMatrix from './components/matrices/ReparothonMatrix';
@@ -155,6 +156,8 @@ export default function App() {
     if (IS_TABLET || IS_PUBLIC_WINDOW) return;
     return startScreenWakeLock();
   }, []);
+
+  useEffect(() => initVirtualKeyboardObserver(), []);
 
   // Gestion de l'installation PWA Android / Tablette
   useEffect(() => {

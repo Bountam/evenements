@@ -237,6 +237,25 @@ export const ECRANS: Ecran[] = [
     }
   },
   {
+    id: 'accueil-participant',
+    titre: 'Accueil : Inscription Réparothon (Participant)',
+    tailles: TAILLES_MOBILES,
+    clavier: true,
+    preparer: async (page) => {
+      await creerActivite(page, /^Réparothon/, 'Réparothon Participant');
+      await allerSurRole(page, /Animateur d'Accueil/i);
+      await page.getByRole('group', { name: "Catégorie d'appareil" }).getByRole('button', { name: 'Portable' }).click();
+      await page.getByRole('group', { name: "Marque de l'appareil" }).getByRole('button', { name: 'Lenovo' }).click();
+      await page.getByRole('group', { name: 'Gamme ou modèle' }).getByRole('button', { name: 'ThinkPad' }).click();
+      await page.getByRole('group', { name: 'Domaine du problème' }).getByRole('button', { name: /Problème Matériel/i }).click();
+      await page.getByRole('group', { name: "Symptômes de l'appareil" }).getByRole('button', { name: /Ne démarre pas \/ Alimentation/i }).click();
+      await page.getByRole('button', { name: /^Continuer/i }).click();
+      await page.getByRole('button', { name: /^Continuer/i }).click();
+      await page.getByRole('button', { name: /Inscrire le participant/i }).click();
+      await expect(page.locator('#rp-displayName')).toBeVisible();
+    }
+  },
+  {
     id: 'accueil-file',
     titre: "Accueil : File d'attente & Tables",
     tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
@@ -287,16 +306,27 @@ export interface Mesure {
   zonesPage: { cls: string; oy: number; ox: number }[];
   zonesImbriquees: { tag: string; cls: string; oy: number; ox: number }[];
   horsZone: { tag: string; cls: string; oy: number; ox: number }[];
+  debordementsControles: string[];
+  champActif: { visible: boolean; label: string } | null;
   principal: { visible: boolean; texte: string } | null;
 }
 
-// Ce qui déborde : la page, la zone « page » d'un écran, ou un élément défilant hors ScrollZone
+// Ce qui déborde : la page, la zone « page » d'un écran, un élément défilant hors ScrollZone, ou un texte/grille qui déborde
 export async function mesurer(page: Page): Promise<Mesure> {
   return page.evaluate(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const de = document.documentElement;
-    const res: any = { pageX: de.scrollWidth - vw, pageY: de.scrollHeight - vh, zonesPage: [], zonesImbriquees: [], horsZone: [], principal: null };
+    const res: any = {
+      pageX: de.scrollWidth - vw,
+      pageY: de.scrollHeight - vh,
+      zonesPage: [],
+      zonesImbriquees: [],
+      horsZone: [],
+      debordementsControles: [],
+      champActif: null,
+      principal: null
+    };
     // Page coupée sans défiler (html et body en overflow: hidden) : l'écran dépasse quand même
     const racines = [document.body, document.getElementById('root'), ...Array.from(document.getElementById('root')?.children ?? [])];
     for (const el of racines) {
@@ -343,6 +373,55 @@ export async function mesurer(page: Page): Promise<Mesure> {
         visible: r.top >= -0.5 && r.bottom <= vh + 0.5 && r.left >= -0.5 && r.right <= vw + 0.5,
         texte: (p.innerText || p.getAttribute('aria-label') || '').trim().slice(0, 60)
       };
+    }
+
+    // Détecte les textes/boutons qui débordent de leur boîte ou les tuiles qui se percutent dans une grille
+    for (const btn of Array.from(document.querySelectorAll<HTMLElement>('#root button, #root [role="tab"]'))) {
+      const r = btn.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (btn.classList.contains('truncate')) continue;
+      const cs = getComputedStyle(btn);
+      if (cs.overflowX !== 'hidden' && btn.scrollWidth > btn.clientWidth + 3) {
+        const label = (btn.innerText || btn.getAttribute('aria-label') || '').trim().slice(0, 40);
+        res.debordementsControles.push(`texte déborde de « ${label} » (+${btn.scrollWidth - btn.clientWidth}px)`);
+      }
+    }
+
+    for (const grid of Array.from(document.querySelectorAll<HTMLElement>('#root [class*="grid"]'))) {
+      const cs = getComputedStyle(grid);
+      if (!cs.display.includes('grid')) continue;
+      const children = Array.from(grid.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
+      const rects = children
+        .map((c) => ({ el: c, r: c.getBoundingClientRect() }))
+        .filter((x) => x.r.width > 0 && x.r.height > 0);
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i].r;
+          const b = rects[j].r;
+          const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (ox > 2 && oy > 2) {
+            const ta = (rects[i].el.innerText || '').trim().slice(0, 20);
+            const tb = (rects[j].el.innerText || '').trim().slice(0, 20);
+            res.debordementsControles.push(`collision grille entre « ${ta} » et « ${tb} »`);
+          }
+        }
+      }
+    }
+
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      (active.tagName === 'TEXTAREA' ||
+        (active.tagName === 'INPUT' && !['checkbox', 'radio', 'hidden', 'file'].includes((active as HTMLInputElement).type)))
+    ) {
+      const ar = active.getBoundingClientRect();
+      if (ar.width > 0 && ar.height > 0) {
+        res.champActif = {
+          visible: ar.top >= -0.5 && ar.bottom <= vh + 0.5,
+          label: active.getAttribute('aria-label') || active.getAttribute('placeholder') || active.id || 'champ'
+        };
+      }
     }
     return res;
   });

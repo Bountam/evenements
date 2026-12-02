@@ -364,7 +364,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
             kioskForm ? '' : 'shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col court:min-h-0'
           }`}
         >
-          <ScrollZone className={kioskForm ? '' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 pr-0.5'}>
+          <ScrollZone className={kioskForm ? '@container' : 'lg:flex-1 lg:min-h-0 court:flex-1 court:min-h-0 @container pr-0.5'}>
             <h3 className="text-base font-bold font-display text-app-text mb-3 flex items-center gap-2">
               <UserPlus size={18} className="text-app-primary-ink" aria-hidden="true" />
               <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
@@ -429,7 +429,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
 
         {/* Liste des participants */}
         {!kioskForm && (
-          <Card padding="sm" className="flex-1 min-h-0 flex flex-col gap-3 sm:p-5 court:p-3 lg:col-span-8">
+          <Card padding="sm" className="flex-1 min-h-0 flex flex-col gap-3 clavier:hidden lg:flex sm:p-5 court:p-3 lg:col-span-8">
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-app-card-border">
               <h3 className="text-base font-bold font-display text-app-text">
                 Présences de la Session ({attendees.length})

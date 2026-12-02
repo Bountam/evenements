@@ -100,7 +100,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
         {activePhase === 'avant' && (
           <div className="space-y-2">
             <p className="text-xs text-app-text-muted">Quel est son niveau de départ avant la séance ?</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 @lg:grid-cols-4 gap-2">
               {LEVELS.map((lv) => (
                 <button
                   key={lv.level}
@@ -125,7 +125,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
         {activePhase === 'pendant' && (
           <div className="space-y-3">
             <p className="text-xs text-app-text-muted">Cochez les jalons observés pendant la pratique.</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 @lg:grid-cols-4 gap-2">
               {MILESTONES.map((m) => {
                 const checked = milestones.includes(m.id);
                 return (
@@ -182,7 +182,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
         {activePhase === 'apres' && (
           <div className="space-y-3">
             <p className="text-xs text-app-text-muted">Niveau constaté en fin de formation :</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 @lg:grid-cols-4 gap-2">
               {LEVELS.map((lv) => (
                 <button
                   key={lv.level}
@@ -361,7 +361,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
       </div>
 
       {/* Colonne de contenu : ScrollZone unique */}
-      <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
+      <ScrollZone className="flex-1 min-h-0 @container space-y-3 pr-1">
         {attendees.length === 0 ? (
           <EmptyState
             icon={GraduationCap}

@@ -161,8 +161,8 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const matrixInfo = MATRICES_LIST.find((m) => m.type === event.type) || MATRICES_LIST[0];
   const Icon = matrixInfo.icon;
-  // Onglets en bas sur cellulaire en portrait (< 640 px), en colonne à gauche sur cellulaire en paysage (< 480 px de haut)
-  const NARROW_QUERY = '(max-width: 639px), (max-height: 480px)';
+  // Onglets en bas sur cellulaire en portrait (< 640 px), en colonne à gauche sur cellulaire en paysage (< 480 px de haut et >= 560 px de large)
+  const NARROW_QUERY = '(max-width: 639px), ((max-height: 480px) and (min-width: 560px))';
   const [isNarrowScreen, setIsNarrowScreen] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia(NARROW_QUERY).matches : false
   );
@@ -282,15 +282,20 @@ export default function DashboardShell({
       tabs = [];
     } else {
       tabs = [
-        { id: 'accueil', label: "Console d'accueil", icon: ClipboardList },
-        { id: 'techniciens', label: activeViewRole === 'accueil' ? "File d'attente & Tables" : 'Gestion Techniciens', icon: Wrench },
+        { id: 'accueil', label: "Console d'accueil", shortLabel: 'Accueil', icon: ClipboardList },
+        {
+          id: 'techniciens',
+          label: activeViewRole === 'accueil' ? "File d'attente & Tables" : 'Gestion Techniciens',
+          shortLabel: activeViewRole === 'accueil' ? 'File' : 'Tables',
+          icon: Wrench
+        },
         ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
       ];
     }
   } else if (event.type === 'install_fest_linux') {
     tabs = [
-      { id: 'accueil', label: 'Accueil et suivi', icon: ClipboardList },
-      { id: 'techniciens', label: 'Bénévoles', icon: Users },
+      { id: 'accueil', label: 'Accueil et suivi', shortLabel: 'Suivi', icon: ClipboardList },
+      { id: 'techniciens', label: 'Bénévoles', shortLabel: 'Équipe', icon: Users },
       ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran public', icon: Monitor }] : [])
     ];
   } else if (event.type === 'kiosque_concours') {
@@ -306,8 +311,8 @@ export default function DashboardShell({
     }
   } else {
     tabs = [
-      { id: 'enregistrements', label: 'Présences & Inscriptions', icon: ClipboardCheck },
-      { id: 'bilan', label: 'Bilan & Évaluation', icon: BarChart3 },
+      { id: 'enregistrements', label: 'Présences & Inscriptions', shortLabel: 'Présences', icon: ClipboardCheck },
+      { id: 'bilan', label: 'Bilan & Évaluation', shortLabel: 'Bilan', icon: BarChart3 },
       ...(!isMobileDevice && !isAdminSession ? [{ id: 'public', label: 'Écran Public', icon: Monitor }] : [])
     ];
   }
@@ -538,7 +543,7 @@ export default function DashboardShell({
     return (
       <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10">
         <header className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md safe-pt">
-          <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
+          <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {hideNavigation ? (
             <div className="flex items-center gap-2">
               <BrandLogo size="md" alt="Insertech" />
@@ -715,7 +720,7 @@ export default function DashboardShell({
           ref={adminHeaderRef}
           className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
         >
-          <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
+          <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {/* Gauche : Icône Événement cliquable (Admin) ou Logo Insertech (Rôle terrain) */}
           <div className="flex items-center gap-2 min-w-0 shrink">
             {isUnifiedAdmin && onSelectEvent ? (
@@ -751,7 +756,7 @@ export default function DashboardShell({
                   <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
                 ) : (
                   <h1
-                    className="text-sm sm:text-base font-bold text-app-text truncate font-display max-w-[130px] sm:max-w-[240px] md:max-w-[300px]"
+                    className="text-sm sm:text-base font-bold text-app-text truncate font-display max-sm:hidden sm:max-w-[240px] md:max-w-[300px]"
                     title={event.name}
                   >
                     {event.name}

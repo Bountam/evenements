@@ -133,8 +133,11 @@ body.dark {
   --app-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
 
-/* Cellulaire en paysage (hauteur sous 480 px) : en-tête réduit, onglets en colonne à gauche */
-@custom-variant court (@media (max-height: 480px));
+/* Cellulaire en paysage uniquement (hauteur sous 480 px et largeur >= 560 px, évitant la confusion clavier portrait 360x352) */
+@custom-variant court (@media (max-height: 480px) and (min-width: 560px));
+
+/* Clavier virtuel ouvert sur cellulaire / tablette (sans déclencher le gabarit paysage) */
+@custom-variant clavier (&:where([data-keyboard-open="true"], [data-keyboard-open="true"] *));
 
 @theme {
   --color-primary: #9ecd33; /* Vert Lime Insertech (CTA plein + filets) */

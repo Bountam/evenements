@@ -256,10 +256,10 @@ export default function ContactForm({
   const skillLabels = TECH_SKILLS.filter((s) => value.techSkills.includes(s.id)).map((s) => s.label);
 
   return (
-    <div className="space-y-4 court:space-y-2">
+    <div className="@container space-y-4 court:space-y-2 clavier:space-y-2">
       {/* Indicateur d'étape accessible et annonce pour lecteurs d'écran */}
       {stepped && steps.length > 1 && (
-        <div className="space-y-2 court:space-y-0 pb-2 court:pb-1 border-b border-app-card-border">
+        <div className="space-y-1.5 court:space-y-0 clavier:space-y-0 pb-2 court:pb-1 clavier:pb-1 border-b border-app-card-border">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-app-primary-ink" aria-live="polite">
               Question {currentIndex + 1} sur {steps.length} · {meta.title}
@@ -279,13 +279,13 @@ export default function ContactForm({
               ))}
             </div>
           </div>
-          <p className="text-xs text-app-text-muted font-sans line-clamp-2 court:hidden">{meta.falc}</p>
+          <p className="text-xs text-app-text-muted font-sans line-clamp-2 court:hidden clavier:hidden">{meta.falc}</p>
         </div>
       )}
 
       {/* ÉTAPE : IDENTITÉ + PRONOMS */}
       {section !== 'volunteer' && isVisible('identity') && (
-        <div className="space-y-3.5">
+        <div className="space-y-3.5 court:space-y-2 clavier:space-y-2">
           <TextField
             id={id('displayName')}
             label="Nom, prénom ou surnom *"
@@ -306,10 +306,10 @@ export default function ContactForm({
             }}
             error={mergedErrors.displayName || mergedErrors.firstName || mergedErrors.lastName}
             maxLength={100}
-            inputClassName="min-h-12"
+            inputClassName="min-h-12 court:min-h-10 clavier:min-h-10"
           />
 
-          <fieldset className="space-y-1.5">
+          <fieldset className="space-y-1.5 court:space-y-1 clavier:hidden">
             <legend className={fieldLabelClass}>Pronoms (optionnel)</legend>
             <div className="flex flex-wrap gap-1.5">
               {PRONOUN_OPTIONS.map((option) => {
@@ -328,7 +328,7 @@ export default function ContactForm({
                         pronounsCustom: nextPronouns === 'Autre' ? value.pronounsCustom : ''
                       });
                     }}
-                    className={`min-h-9 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                    className={`min-h-9 court:min-h-8 px-3 py-1 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                       selected
                         ? 'bg-primary text-secondary border-primary font-black shadow-xs'
                         : 'bg-app-input/80 border-app-card-border text-app-text-muted hover:text-app-text hover:border-primary/50'
@@ -546,7 +546,7 @@ export default function ContactForm({
       {(section === 'volunteer' || (section === 'all' && volunteering)) && hasTechRole && isVisible('vol_skills') && (
         <fieldset className="space-y-2.5">
           <legend className={fieldLabelClass}>Vos compétences techniques</legend>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 @lg:grid-cols-4 gap-2">
             {TECH_SKILLS.map((skill) => {
               const checked = value.techSkills.includes(skill.id);
               return (
@@ -604,7 +604,7 @@ export default function ContactForm({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => set('tshirtSize', size)}
-                    className={`min-h-12 px-4 py-2 rounded-xl border-2 font-display font-bold uppercase text-xs transition-colors cursor-pointer ${
+                    className={`min-h-11 px-4 py-2 rounded-xl border-2 font-display font-bold text-xs transition-colors cursor-pointer ${
                       selected
                         ? 'bg-primary text-secondary border-primary font-black'
                         : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -794,13 +794,13 @@ export default function ContactForm({
       {stepped && (
         <div
           data-primary-action={isFinalStep ? '' : undefined}
-          className="sticky bottom-0 z-10 bg-app-card flex items-center justify-between gap-2 pt-2 pb-1 border-t border-app-card-border"
+          className="sticky bottom-0 z-10 bg-app-card flex items-center justify-between gap-2 pt-2 pb-1 court:pt-1.5 clavier:pt-1.5 border-t border-app-card-border"
         >
           {!isFirstStep || onStepBackFromFirst ? (
             <button
               type="button"
               onClick={handlePrevStep}
-              className="min-h-12 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5"
+              className="min-h-12 court:min-h-10 clavier:min-h-10 px-4 py-2 court:py-1.5 clavier:py-1.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
             >
               <ArrowLeft size={14} aria-hidden="true" />
               <span>{isFirstStep ? firstStepBackLabel : 'Précédent'}</span>
@@ -814,7 +814,7 @@ export default function ContactForm({
               type="button"
               data-primary-action
               onClick={handleNextStep}
-              className="min-h-12 px-6 py-2.5 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
+              className="min-h-12 court:min-h-10 clavier:min-h-10 px-5 py-2.5 court:py-1.5 clavier:py-1.5 rounded-xl bg-primary text-secondary font-display font-bold text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
             >
               <span>Suivant</span>
               <ArrowRight size={15} aria-hidden="true" />
