@@ -4,6 +4,25 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.9.9] — 2026-12-02
+
+### Ajouté
+- **Édition complète des temps du Kiosque-concours (`src/components/shared/ParticipantTimeModal.tsx`, `src/utils/time.ts`, `src/components/admin/AdminDirectView.tsx`, `src/components/matrices/TeardownMatrix.tsx`) :**
+  - Bouton direct **Modifier le temps** sur chaque participant (classé ou en attente) côté Administrateur et Animateur Juge, avec saisie manuelle (`MM:SS.cc` ou secondes), écrasement direct du temps précédent (même plus lent) et réinitialisation.
+- **Onglet `Participants` & contrôles ±10 s pour les Animateurs Juges (`src/components/DashboardShell.tsx`, `src/components/matrices/concours/JudgeConcoursCockpit.tsx`, `src/types.ts`, `src/network.ts`) :**
+  - Nouvel onglet **Participants** dans le cockpit Juge (barre basse en portrait, rail gauche en paysage `court:`) avec `<KpiFilterBar>` (`Tous`, `Classés`, `En attente`), recherche et édition du temps de n'importe quel participant.
+  - Boutons standardisés `-10 s` et `+10 s` disponibles en direct sur les pistes actives (Juge et Admin, synchronisés P2P via `penaltyMs`), sur la carte **Résultat du défi** après arrêt et dans la modale d'édition, avec badge discret côté équipe uniquement (l'Écran Public affiche uniquement le temps final net).
+
+### Amélioré
+- **Tirage au sort Administrateur avec suspense (`src/components/shared/RaffleSpinner.tsx`, `src/utils/raffle.ts`, `src/components/admin/AdminDirectView.tsx`, `src/components/matrices/TeardownMatrix.tsx`) :**
+  - Mode `compact` de `RaffleSpinner` intégré dans la carte Tirage de l'Administrateur (tambour 10 s + confettis synchronisés avec l'Écran Public) tout en conservant la liste des gagnants précédents à côté.
+  - Masquage du nouveau gagnant dans les notifications et l'historique (`getVisibleRaffleDraws`) jusqu'à la fin des 10 s d'animation pour préserver le suspense complet.
+
+### Tests
+- Ajout de `tests/concours-temps-tirage.spec.ts` (édition Admin, pénalités ±10 s et onglet `Participants` Juge, Écran Public sans badge pénalité, et tirage Admin sans spoiler) et extension de `tests/helpers/ecrans.ts` (`juge-participants`) validée par `tests/zero-defilement.spec.ts`.
+
+---
+
 ## [1.9.8] — 2026-12-02
 
 ### Corrigé
