@@ -9,21 +9,35 @@ import {
   Users,
   Timer,
   Check,
-  X
+  X,
+  Edit3,
+  MinusCircle,
+  PlusCircle,
+  Search
 } from 'lucide-react';
 import type { EventSettings, Participant, TrackState } from '../../../types';
 import type { ContestPrizes } from '../../../utils/prizes';
 import { formatTime } from '../../shared/Stopwatch';
 import { useTrackElapsed } from '../../../hooks/useTrackElapsed';
-import { buildRankMap, getRankedParticipants } from '../../../utils/ranking';
+import { buildRankMap, compareByRank, getRankedParticipants, hasValidTime } from '../../../utils/ranking';
+import {
+  MIN_VALID_TIME_MS,
+  PENALTY_STEP_MS,
+  clampValidTimeMs,
+  formatPenaltyLabel,
+  getParticipantPenaltyMs
+} from '../../../utils/time';
 import { networkManager } from '../../../network';
 import Badge from '../../shared/Badge';
 import Button from '../../shared/Button';
 import Card from '../../shared/Card';
 import EmptyState from '../../shared/EmptyState';
+import KpiFilterBar from '../../shared/KpiFilterBar';
 import Modal from '../../shared/Modal';
+import ParticipantTimeModal from '../../shared/ParticipantTimeModal';
 import ContactForm from '../../shared/ContactForm';
 import ScrollZone from '../../shared/ScrollZone';
+import { fieldInputClass } from '../../shared/TextField';
 import { showToast } from '../../shared/Toast';
 import {
   ContactDraft,
@@ -48,18 +62,36 @@ interface JudgeTrackCardProps {
   slotLabel: string;
   track: TrackState;
   onStopAndFinish: (track: TrackState) => void;
+  onAdjustTrackTime: (track: TrackState, deltaMs: number) => void;
   onRelease: (trackId: number) => void;
 }
 
-function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeTrackCardProps) {
+function JudgeTrackCard({
+  slotLabel,
+  track,
+  onStopAndFinish,
+  onAdjustTrackTime,
+  onRelease
+}: JudgeTrackCardProps) {
   const elapsed = useTrackElapsed(track);
+  const penaltyMs = track.penaltyMs ?? 0;
+  const penaltyLabel = formatPenaltyLabel(penaltyMs);
+  const isFinished = !track.isRunning && elapsed > 0;
+
   return (
     <Card variant="highlight" padding="md" className="court:p-3 flex flex-col justify-between gap-3 court:gap-2 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-micro font-bold text-app-primary-ink block">
-            {slotLabel} • Piste {track.trackId}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-micro font-bold text-app-primary-ink">
+              {slotLabel} • Piste {track.trackId}
+            </span>
+            {!isFinished && penaltyLabel && (
+              <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+                {penaltyLabel}
+              </Badge>
+            )}
+          </div>
           <h3 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text truncate">
             {track.participantName}
           </h3>
@@ -83,6 +115,31 @@ function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeT
         </span>
       </div>
 
+      {track.isRunning && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => onAdjustTrackTime(track, -PENALTY_STEP_MS)}
+            className="min-h-11 court:min-h-9"
+            aria-label={`Retirer 10 secondes à ${track.participantName || 'ce joueur'}`}
+          >
+            <MinusCircle size={15} className="text-success" aria-hidden="true" />
+            <span>-10 s</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => onAdjustTrackTime(track, PENALTY_STEP_MS)}
+            className="min-h-11 court:min-h-9"
+            aria-label={`Ajouter 10 secondes à ${track.participantName || 'ce joueur'}`}
+          >
+            <PlusCircle size={15} className="text-warning" aria-hidden="true" />
+            <span>+10 s</span>
+          </Button>
+        </div>
+      )}
+
       {track.isRunning ? (
         <Button
           variant="danger"
@@ -94,8 +151,8 @@ function JudgeTrackCard({ slotLabel, track, onStopAndFinish, onRelease }: JudgeT
           <span>Arrêter {track.participantName}</span>
         </Button>
       ) : (
-        <Badge tone="primary" className="w-full justify-center py-1.5">
-          Prêt au départ
+        <Badge tone={isFinished ? 'success' : 'primary'} className="w-full justify-center py-1.5">
+          {isFinished ? 'Terminé' : 'Prêt au départ'}
         </Badge>
       )}
     </Card>
@@ -112,7 +169,10 @@ interface JudgeConcoursCockpitProps {
   prizes: ContestPrizes;
   judgeId: string;
   judgeName: string;
-  onSaveTimeForParticipant: (participantId: string, timeMs: number) => Promise<void>;
+  activeTab?: 'pistes' | 'participants';
+  onSaveTimeForParticipant: (participantId: string, timeMs: number, penaltyMs?: number) => Promise<void>;
+  onUpdateParticipantTime: (participantId: string, newTimeMs: number, nextPenaltyMs: number) => Promise<void>;
+  onClearParticipantTime?: (participantId: string) => Promise<void>;
 }
 
 export default function JudgeConcoursCockpit({
@@ -122,9 +182,15 @@ export default function JudgeConcoursCockpit({
   prizes,
   judgeId,
   judgeName,
-  onSaveTimeForParticipant
+  activeTab = 'pistes',
+  onSaveTimeForParticipant,
+  onUpdateParticipantTime,
+  onClearParticipantTime
 }: JudgeConcoursCockpitProps) {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
+  const [participantFilter, setParticipantFilter] = useState<'all' | 'ranked' | 'waiting'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [contactDraft, setContactDraft] = useState<ContactDraft>(() => emptyContactDraft('contest'));
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [formResetKey, setFormResetKey] = useState(0);
@@ -337,17 +403,44 @@ export default function JudgeConcoursCockpit({
     setJoinedTrackIds([]);
   };
 
+  const handleAdjustTrackTime = (track: TrackState, deltaMs: number) => {
+    if (!track.participantId) return;
+    const nextPenaltyMs = (track.penaltyMs ?? 0) + deltaMs;
+    if (track.isRunning && track.startTime !== null) {
+      const currentElapsed = networkManager.now() - track.startTime + track.elapsedBeforeStart;
+      const nextElapsed = Math.max(0, Math.round(currentElapsed + deltaMs));
+      networkManager.sendChronoAction({
+        type: 'TIMER_START',
+        trackId: track.trackId,
+        startTime: networkManager.now(),
+        elapsedBeforeStart: nextElapsed,
+        penaltyMs: nextPenaltyMs
+      });
+    } else {
+      const nextElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
+      networkManager.sendChronoAction({
+        type: 'TIMER_STOP',
+        trackId: track.trackId,
+        elapsed: nextElapsed,
+        penaltyMs: nextPenaltyMs
+      });
+    }
+    showToast(`Piste ${track.trackId} : ${deltaMs > 0 ? '+10 s' : '-10 s'}`, 'info');
+  };
+
   const handleStopAndFinish = async (track: TrackState) => {
     if (!track.participantId || !track.isRunning || track.startTime === null) return;
     const elapsedMs = Math.max(1, Math.round(networkManager.now() - track.startTime + track.elapsedBeforeStart));
+    const penaltyMs = track.penaltyMs ?? 0;
 
     networkManager.sendChronoAction({
       type: 'TIMER_STOP',
       trackId: track.trackId,
-      elapsed: elapsedMs
+      elapsed: elapsedMs,
+      penaltyMs
     });
 
-    await onSaveTimeForParticipant(track.participantId, elapsedMs);
+    await onSaveTimeForParticipant(track.participantId, elapsedMs, penaltyMs);
 
     // Calculer immédiatement la place cumulée à afficher dans le résumé de fin de défi
     const updatedList = participants.map((p) => {
@@ -397,6 +490,149 @@ export default function JudgeConcoursCockpit({
     myReadyTracks.length +
     otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length +
     selectedPoolIds.length;
+
+  const liveRankMap = useMemo(() => buildRankMap(participants), [participants]);
+  const liveRankedCount = useMemo(() => getRankedParticipants(participants).length, [participants]);
+  const waitingParticipantsCount = participants.length - liveRankedCount;
+
+  const filteredParticipants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return participants
+      .filter((p) => {
+        if (participantFilter === 'ranked' && !hasValidTime(p)) return false;
+        if (participantFilter === 'waiting' && hasValidTime(p)) return false;
+        if (q && !p.name.toLowerCase().includes(q) && !(p.email || '').toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      })
+      .sort(compareByRank);
+  }, [participants, participantFilter, searchQuery]);
+
+  if (activeTab === 'participants') {
+    return (
+      <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)] court:gap-3">
+        <div className="shrink-0 flex flex-col gap-2.5">
+          <Card padding="sm" className="court:p-3 space-y-2.5 shadow-sm">
+            <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text">
+              Participants ({participants.length})
+            </h2>
+            <KpiFilterBar
+              ariaLabel="Filtrer les participants"
+              items={[
+                {
+                  id: 'all',
+                  label: 'Tous',
+                  value: participants.length,
+                  tone: 'primary',
+                  active: participantFilter === 'all',
+                  onClick: () => setParticipantFilter('all')
+                },
+                {
+                  id: 'ranked',
+                  label: 'Classés',
+                  value: liveRankedCount,
+                  tone: 'success',
+                  active: participantFilter === 'ranked',
+                  onClick: () => setParticipantFilter('ranked')
+                },
+                {
+                  id: 'waiting',
+                  label: 'En attente',
+                  value: waitingParticipantsCount,
+                  tone: 'neutral',
+                  active: participantFilter === 'waiting',
+                  onClick: () => setParticipantFilter('waiting')
+                }
+              ]}
+            />
+            <div className="relative">
+              <label htmlFor="juge-search-participants" className="sr-only">
+                Rechercher un participant
+              </label>
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="juge-search-participants"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher un participant…"
+                className={`${fieldInputClass} pl-9`}
+              />
+            </div>
+          </Card>
+        </div>
+
+        <ScrollZone className="flex-1 min-h-0 space-y-2 pr-1">
+          {filteredParticipants.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={participants.length === 0 ? 'Aucun participant inscrit' : 'Aucun résultat'}
+              description={
+                participants.length === 0
+                  ? 'Inscrivez un joueur depuis l’onglet Mes pistes pour lancer un chrono.'
+                  : 'Essayez un autre filtre ou effacez la recherche.'
+              }
+            />
+          ) : (
+            filteredParticipants.map((p) => {
+              const ranked = hasValidTime(p);
+              const rank = liveRankMap.get(p.id) ?? null;
+              const penaltyMs = getParticipantPenaltyMs(p);
+              const penaltyLabel = formatPenaltyLabel(penaltyMs);
+
+              return (
+                <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {rank !== null ? (
+                        <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>
+                      ) : (
+                        <Badge tone="neutral">En attente</Badge>
+                      )}
+                      <span className="font-display font-bold text-sm text-app-text truncate">
+                        {p.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-xs tabular-nums text-app-primary-ink">
+                        {ranked ? formatTime(p.timeMs!) : '--:--.--'}
+                      </span>
+                      {penaltyLabel && (
+                        <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+                          {penaltyLabel}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    onClick={() => setEditingParticipant(p)}
+                    aria-label={`Modifier le temps de ${p.name}`}
+                  >
+                    <Edit3 size={14} aria-hidden="true" />
+                    <span>{ranked ? 'Modifier' : 'Saisir'}</span>
+                  </Button>
+                </Card>
+              );
+            })
+          )}
+        </ScrollZone>
+
+        <ParticipantTimeModal
+          participant={editingParticipant}
+          onClose={() => setEditingParticipant(null)}
+          onSave={onUpdateParticipantTime}
+          onClear={onClearParticipantTime}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)] court:gap-3">
@@ -462,6 +698,7 @@ export default function JudgeConcoursCockpit({
                 slotLabel={`Joueur ${idx + 1}`}
                 track={track}
                 onStopAndFinish={handleStopAndFinish}
+                onAdjustTrackTime={handleAdjustTrackTime}
                 onRelease={handleReleaseTrack}
               />
             ))}
@@ -567,21 +804,90 @@ export default function JudgeConcoursCockpit({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {results.map((res) => (
-                <Card key={res.participantId} variant="subtle" padding="sm" className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display font-bold text-base text-app-text">
-                      {res.participantName}
-                    </span>
-                    <Badge tone="primary">
-                      Place #{res.rank} / {res.totalRanked}
-                    </Badge>
-                  </div>
-                  <div className="font-mono text-2xl sm:text-3xl font-black text-app-primary-ink tabular-nums">
-                    {formatTime(res.elapsedMs)}
-                  </div>
-                </Card>
-              ))}
+              {results.map((res) => {
+                const liveParticipant = participants.find((p) => p.id === res.participantId);
+                const currentTimeMs =
+                  liveParticipant && hasValidTime(liveParticipant)
+                    ? liveParticipant.timeMs!
+                    : res.elapsedMs;
+                const currentPenaltyMs = liveParticipant ? getParticipantPenaltyMs(liveParticipant) : 0;
+                const currentPenaltyLabel = formatPenaltyLabel(currentPenaltyMs);
+                const currentRank = liveRankMap.get(res.participantId) ?? res.rank;
+                const currentTotal = liveRankedCount > 0 ? liveRankedCount : res.totalRanked;
+                const editableTarget: Participant = liveParticipant || {
+                  id: res.participantId,
+                  eventId: event.id,
+                  name: res.participantName,
+                  email: '',
+                  timeMs: currentTimeMs,
+                  registeredAt: Date.now()
+                };
+
+                return (
+                  <Card key={res.participantId} variant="subtle" padding="sm" className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-base text-app-text truncate">
+                        {res.participantName}
+                      </span>
+                      <Badge tone="primary">
+                        Place #{currentRank} / {currentTotal}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-mono text-2xl sm:text-3xl font-black text-app-primary-ink tabular-nums">
+                        {formatTime(currentTimeMs)}
+                      </div>
+                      {currentPenaltyLabel && (
+                        <Badge tone={currentPenaltyMs > 0 ? 'warning' : 'success'}>
+                          {currentPenaltyLabel}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-app-card-border">
+                      <Button
+                        size="sm"
+                        variant="subtle"
+                        disabled={currentTimeMs <= MIN_VALID_TIME_MS}
+                        onClick={() =>
+                          void onUpdateParticipantTime(
+                            res.participantId,
+                            clampValidTimeMs(currentTimeMs - PENALTY_STEP_MS),
+                            currentPenaltyMs - PENALTY_STEP_MS
+                          )
+                        }
+                        aria-label={`Retirer 10 secondes à ${res.participantName}`}
+                      >
+                        <MinusCircle size={14} className="text-success" aria-hidden="true" />
+                        <span>-10 s</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="subtle"
+                        onClick={() =>
+                          void onUpdateParticipantTime(
+                            res.participantId,
+                            clampValidTimeMs(currentTimeMs + PENALTY_STEP_MS),
+                            currentPenaltyMs + PENALTY_STEP_MS
+                          )
+                        }
+                        aria-label={`Ajouter 10 secondes à ${res.participantName}`}
+                      >
+                        <PlusCircle size={14} className="text-warning" aria-hidden="true" />
+                        <span>+10 s</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="subtle"
+                        onClick={() => setEditingParticipant(editableTarget)}
+                        aria-label={`Modifier le temps de ${res.participantName}`}
+                      >
+                        <Edit3 size={14} aria-hidden="true" />
+                        <span>Modifier</span>
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
 
             <Card variant="subtle" padding="sm" className="space-y-2">
@@ -643,6 +949,13 @@ export default function JudgeConcoursCockpit({
           />
         </form>
       </Modal>
+
+      <ParticipantTimeModal
+        participant={editingParticipant}
+        onClose={() => setEditingParticipant(null)}
+        onSave={onUpdateParticipantTime}
+        onClear={onClearParticipantTime}
+      />
     </div>
   );
 }

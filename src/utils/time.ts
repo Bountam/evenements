@@ -1,3 +1,6 @@
+export const PENALTY_STEP_MS = 10_000;
+export const MIN_VALID_TIME_MS = 10;
+
 // Saisie manuelle d'un temps : « MM:SS.cc », « MM:SS » ou un nombre de secondes
 export function parseTimeInputToMs(input: string): number | null {
   const clean = input.trim();
@@ -19,4 +22,19 @@ export function parseTimeInputToMs(input: string): number | null {
   }
 
   return null;
+}
+
+export function clampValidTimeMs(ms: number): number {
+  return Math.max(MIN_VALID_TIME_MS, Math.round(ms));
+}
+
+export function getParticipantPenaltyMs(p: { extraData?: Record<string, any> }): number {
+  return typeof p.extraData?.penaltyMs === 'number' ? p.extraData.penaltyMs : 0;
+}
+
+export function formatPenaltyLabel(penaltyMs: number): string {
+  if (!penaltyMs) return '';
+  const sec = Math.round(penaltyMs / 1000);
+  if (sec === 0) return '';
+  return sec > 0 ? `+${sec} s` : `${sec} s`;
 }

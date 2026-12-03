@@ -300,7 +300,10 @@ export default function DashboardShell({
     ];
   } else if (event.type === 'kiosque_concours') {
     if (activeViewRole === 'juge') {
-      tabs = [];
+      tabs = [
+        { id: 'pistes', label: 'Mes pistes', shortLabel: 'Pistes', icon: Timer },
+        { id: 'participants', label: 'Participants', shortLabel: 'Participants', icon: Users }
+      ];
     } else {
       tabs = [
         { id: 'pistes', label: 'Pistes', icon: Timer },

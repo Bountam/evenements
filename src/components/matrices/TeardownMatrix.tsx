@@ -9,14 +9,31 @@ import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import PrizeEditorModal, { PrizeImage } from '../shared/PrizeEditorModal';
 import { ContestPrizes, getContestPrizes, serializeContestPrizes } from '../../utils/prizes';
-import { RaffleDraw, getRaffleDraws, getEligibleParticipants, readStoredRaffle, storeRaffle, RAFFLE_DURATION_MS } from '../../utils/raffle';
+import {
+  RaffleDraw,
+  getRaffleDraws,
+  getEligibleParticipants,
+  getVisibleRaffleDraws,
+  readStoredRaffle,
+  storeRaffle,
+  RAFFLE_DURATION_MS
+} from '../../utils/raffle';
+import {
+  PENALTY_STEP_MS,
+  clampValidTimeMs,
+  formatPenaltyLabel,
+  getParticipantPenaltyMs
+} from '../../utils/time';
 import { hasValidTime, getRankedParticipants, compareByRank, buildRankMap } from '../../utils/ranking';
 import { useTrackElapsed } from '../../hooks/useTrackElapsed';
+import Badge from '../shared/Badge';
+import Button from '../shared/Button';
 import PrizeCard from '../shared/PrizeCard';
 import RankBadge from '../shared/RankBadge';
 import StatTile from '../shared/StatTile';
 import RecordChip from '../shared/RecordChip';
 import InlineTimeEditor from '../shared/InlineTimeEditor';
+import ParticipantTimeModal from '../shared/ParticipantTimeModal';
 import ContactForm from '../shared/ContactForm';
 import {
   ContactDraft,
@@ -110,6 +127,7 @@ export default function TeardownMatrix({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [participantFilter, setParticipantFilter] = useState<'all' | 'waiting' | 'ranked'>('all');
   const [manualScoreParticipantId, setManualScoreParticipantId] = useState<string | null>(null);
+  const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [rowActionsParticipantId, setRowActionsParticipantId] = useState<string | null>(null);
 
   // État des 5 pistes (géré en local et synchronisé via networkManager + BroadcastChannel)
@@ -342,30 +360,33 @@ export default function TeardownMatrix({
     }
   };
 
-  // Ajuster le temps d'une piste (pénalité +5s / +10s pour vis oubliée, ou bonus -5s)
+  // Ajuster le temps d'une piste (pénalité +10 s ou bonus -10 s)
   const handleAdjustTrackTime = (trackId: number, deltaMs: number) => {
     const track = tracks[trackId];
     if (!track || !track.participantId) return;
+    const nextPenaltyMs = (track.penaltyMs ?? 0) + deltaMs;
 
     if (track.isRunning && track.startTime !== null) {
       const currentElapsed = networkManager.now() - track.startTime + track.elapsedBeforeStart;
-      const newElapsed = Math.max(0, currentElapsed + deltaMs);
+      const newElapsed = Math.max(0, Math.round(currentElapsed + deltaMs));
       networkManager.sendChronoAction({
         type: 'TIMER_START',
         trackId,
         startTime: networkManager.now(),
-        elapsedBeforeStart: newElapsed
+        elapsedBeforeStart: newElapsed,
+        penaltyMs: nextPenaltyMs
       });
     } else {
-      const newElapsed = Math.max(0, track.elapsedBeforeStart + deltaMs);
+      const newElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
       networkManager.sendChronoAction({
         type: 'TIMER_STOP',
         trackId,
-        elapsed: newElapsed
+        elapsed: newElapsed,
+        penaltyMs: nextPenaltyMs
       });
     }
 
-    const label = deltaMs > 0 ? `+${deltaMs / 1000}s (pénalité)` : `${deltaMs / 1000}s (bonus)`;
+    const label = deltaMs > 0 ? `+${deltaMs / 1000} s (pénalité)` : `${deltaMs / 1000} s (bonus)`;
     showToast(`Piste ${trackId} ajustée : ${label}`, 'info');
   };
 
@@ -506,7 +527,11 @@ export default function TeardownMatrix({
 
       const updatedParticipant: Participant = {
         ...participant,
-        timeMs: finalTime
+        timeMs: finalTime,
+        extraData: {
+          ...(participant.extraData || {}),
+          penaltyMs: track.penaltyMs ?? 0
+        }
       };
 
       // Sauvegarder dans IndexedDB + synchroniser P2P
@@ -558,8 +583,12 @@ export default function TeardownMatrix({
     }
   };
 
-  // Modifier ou saisir manuellement le score d'un participant
-  const handleUpdateScoreManually = async (participantId: string, newTimeMs: number) => {
+  // Modifier ou saisir manuellement le score d'un participant (écrase l'ancien même s'il est plus lent)
+  const handleUpdateScoreManually = async (
+    participantId: string,
+    newTimeMs: number,
+    nextPenaltyMs?: number
+  ) => {
     if (newTimeMs <= 0) {
       showToast('Veuillez saisir un temps valide supérieur à 0.', 'warning');
       return;
@@ -572,9 +601,17 @@ export default function TeardownMatrix({
       }
       if (!participant) return;
 
+      const cleanTime = clampValidTimeMs(newTimeMs);
       const updatedParticipant: Participant = {
         ...participant,
-        timeMs: Math.round(newTimeMs)
+        timeMs: cleanTime,
+        extraData: {
+          ...(participant.extraData || {}),
+          penaltyMs:
+            typeof nextPenaltyMs === 'number'
+              ? nextPenaltyMs
+              : getParticipantPenaltyMs(participant)
+        }
       };
 
       await networkManager.writeToDatabase('participants', 'put', updatedParticipant);
@@ -583,12 +620,34 @@ export default function TeardownMatrix({
       );
       setLastSavedParticipantId(participantId);
       setManualScoreParticipantId(null);
-      showToast(`Score mis à jour pour ${participant.name} : ${formatTime(newTimeMs)}`, 'success');
+      showToast(`Score mis à jour pour ${participant.name} : ${formatTime(cleanTime)}`, 'success');
       await loadParticipants();
     } catch (e) {
       console.error(e);
       showToast('Erreur lors de la mise à jour du score.', 'error');
     }
+  };
+
+  const clearParticipantScoreInDb = async (participantId: string) => {
+    const participant =
+      (await db.participants.get(participantId)) ||
+      participants.find((p) => p.id === participantId);
+    if (!participant) return;
+
+    const updatedParticipant: Participant = {
+      ...participant,
+      timeMs: null,
+      extraData: {
+        ...(participant.extraData || {}),
+        penaltyMs: 0
+      }
+    };
+    await networkManager.writeToDatabase('participants', 'put', updatedParticipant);
+    setParticipants((prev) =>
+      prev.map((p) => (p.id === participantId ? updatedParticipant : p))
+    );
+    showToast(`Score de ${participant.name} réinitialisé.`, 'info');
+    await loadParticipants();
   };
 
   // Réinitialiser le score d'un participant (le remettre en attente)
@@ -604,16 +663,7 @@ export default function TeardownMatrix({
     if (!confirmed) return;
 
     try {
-      const updatedParticipant: Participant = {
-        ...participant,
-        timeMs: null
-      };
-      await networkManager.writeToDatabase('participants', 'put', updatedParticipant);
-      setParticipants((prev) =>
-        prev.map((p) => (p.id === participantId ? updatedParticipant : p))
-      );
-      showToast(`Score de ${participant.name} réinitialisé.`, 'info');
-      await loadParticipants();
+      await clearParticipantScoreInDb(participantId);
     } catch (e) {
       console.error(e);
     }
@@ -943,7 +993,11 @@ export default function TeardownMatrix({
   }, [runningCount, waitingCount, raffle.status, onTabBadgesChange]);
   useEffect(() => () => onTabBadgesChange?.({}), [onTabBadgesChange]);
 
-  const saveTimeForParticipant = async (participantId: string, finalTime: number) => {
+  const saveTimeForParticipant = async (
+    participantId: string,
+    finalTime: number,
+    penaltyMs: number = 0
+  ) => {
     try {
       let participant = await db.participants.get(participantId);
       if (!participant) {
@@ -954,6 +1008,7 @@ export default function TeardownMatrix({
       const previousBest =
         typeof participant.timeMs === 'number' && participant.timeMs > 0 ? participant.timeMs : null;
       const bestToSave = previousBest !== null ? Math.min(previousBest, finalTime) : finalTime;
+      const shouldUpdatePenalty = previousBest === null || finalTime <= previousBest;
 
       const existingScores = participants
         .filter((p) => p.id !== participant!.id && typeof p.timeMs === 'number' && p.timeMs > 0)
@@ -963,7 +1018,11 @@ export default function TeardownMatrix({
 
       const updatedParticipant: Participant = {
         ...participant,
-        timeMs: bestToSave
+        timeMs: bestToSave,
+        extraData: {
+          ...(participant.extraData || {}),
+          penaltyMs: shouldUpdatePenalty ? penaltyMs : getParticipantPenaltyMs(participant)
+        }
       };
 
       await networkManager.writeToDatabase('participants', 'put', updatedParticipant);
@@ -1011,7 +1070,10 @@ export default function TeardownMatrix({
         prizes={prizes}
         judgeId={resolvedJudgeId}
         judgeName={resolvedJudgeName}
+        activeTab={activeTab === 'participants' ? 'participants' : 'pistes'}
         onSaveTimeForParticipant={saveTimeForParticipant}
+        onUpdateParticipantTime={handleUpdateScoreManually}
+        onClearParticipantTime={clearParticipantScoreInDb}
       />
     );
   }
@@ -1306,6 +1368,9 @@ export default function TeardownMatrix({
   // ============================================================================
   // RENDU DE L'ÉCRAN ORGANISATEUR (ADMIN / ARBITRAGE)
   // ============================================================================
+  const visibleRaffleDraws = getVisibleRaffleDraws(raffleDraws, raffle);
+  const lockCocktailUi = raffle.status === 'spinning' && activeTab !== 'tirage';
+
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
       {/* Annonce du tirage pour les lecteurs d'écran (région présente avant le changement) */}
@@ -1317,8 +1382,8 @@ export default function TeardownMatrix({
             : ''}
       </p>
 
-      {/* Bandeau de contrôle du tirage au sort lorsqu'il est actif */}
-      {raffle.status !== 'idle' && (
+      {/* Bandeau de contrôle du tirage au sort lorsqu'il est actif hors onglet Tirage */}
+      {raffle.status !== 'idle' && activeTab !== 'tirage' && (
         <div
           ref={raffleBannerRef}
           tabIndex={-1}
@@ -1350,14 +1415,14 @@ export default function TeardownMatrix({
               onClick={() => startRaffle(true)}
               disabled={eligibleForRaffle.length === 0}
               title="Marquer cette personne absente et tirer un autre nom"
-              className="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-app-input border border-app-card-border text-xs font-bold font-display uppercase text-app-text hover:border-primary disabled:opacity-40 transition cursor-pointer"
+              className="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-app-input border border-app-card-border text-xs font-bold font-display uppercase text-app-text hover:border-primary disabled:opacity-40 transition-colors duration-150 cursor-pointer"
             >
               Absent ? Retirer un autre nom
             </button>
           )}
           <button
             onClick={resetRaffle}
-            className="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-danger/10 border border-danger/40 text-xs font-bold font-display uppercase text-danger hover:text-white hover:bg-danger/20 transition cursor-pointer"
+            className="w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-danger/10 border border-danger/40 text-xs font-bold font-display uppercase text-danger hover:text-white hover:bg-danger/20 transition-colors duration-150 cursor-pointer"
           >
             Fermer le tirage et revenir aux chronos
           </button>
@@ -1372,12 +1437,19 @@ export default function TeardownMatrix({
         onSave={handleSavePrizes}
       />
 
+      <ParticipantTimeModal
+        participant={editingParticipant}
+        onClose={() => setEditingParticipant(null)}
+        onSave={handleUpdateScoreManually}
+        onClear={clearParticipantScoreInDb}
+      />
+
       {/* Contenu de l'onglet de régie actif */}
       <ScrollZone className="flex-1 min-h-0 pr-1">
       <div
-        inert={raffle.status === 'spinning'}
+        inert={lockCocktailUi}
         className={`grid grid-cols-12 gap-3.5 items-start transition-opacity duration-300 ${
-          raffle.status === 'spinning' ? 'opacity-40 scale-[0.99]' : ''
+          lockCocktailUi ? 'opacity-40 scale-[0.99]' : ''
         }`}
       >
         {/* ================================================================ */}
@@ -1492,21 +1564,54 @@ export default function TeardownMatrix({
               </span>
             </div>
 
-            <button
-              id="launch-raffle"
-              onClick={() => startRaffle()}
-              disabled={eligibleForRaffle.length === 0}
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-primary to-primary text-secondary font-black font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer shadow-md"
-            >
-              <Sparkles size={13} />
-              <span>Lancer le tirage ({eligibleForRaffle.length})</span>
-            </button>
+            {raffle.status === 'idle' ? (
+              <button
+                id="launch-raffle"
+                onClick={() => startRaffle()}
+                disabled={eligibleForRaffle.length === 0}
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-primary to-primary text-secondary font-black font-display uppercase tracking-wider text-xs hover:scale-[1.02] active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-transform duration-150 cursor-pointer shadow-md"
+              >
+                <Sparkles size={13} />
+                <span>Lancer le tirage ({eligibleForRaffle.length})</span>
+              </button>
+            ) : (
+              <div className="space-y-2.5">
+                <RaffleSpinner
+                  compact
+                  readOnly
+                  state={raffle}
+                  participants={participants}
+                  candidates={eligibleForRaffle}
+                  onStartRaffle={() => startRaffle()}
+                  onResetRaffle={resetRaffle}
+                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {raffle.status === 'celebrating' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={eligibleForRaffle.length === 0}
+                      onClick={() => startRaffle(true)}
+                    >
+                      Absent ? Retirer un autre nom
+                    </Button>
+                  )}
+                  <Button
+                    variant={raffle.status === 'celebrating' ? 'subtle' : 'ghost'}
+                    size="sm"
+                    onClick={resetRaffle}
+                  >
+                    Fermer le tirage
+                  </Button>
+                </div>
+              </div>
+            )}
 
-            {/* Dernier tirage et historique */}
-            {raffleDraws.length > 0 ? (
+            {/* Dernier tirage et historique (sans spoiler pendant le défilement) */}
+            {visibleRaffleDraws.length > 0 ? (
               <div className="space-y-1.5">
                 {(() => {
-                  const last = raffleDraws[raffleDraws.length - 1];
+                  const last = visibleRaffleDraws[visibleRaffleDraws.length - 1];
                   return (
                     <div className="p-2.5 rounded-xl bg-app-primary-soft border border-app-primary-soft-border space-y-1 relative overflow-hidden">
                       <span className="text-micro uppercase font-black text-app-primary-ink tracking-wider flex items-center gap-1">
@@ -1524,13 +1629,13 @@ export default function TeardownMatrix({
                           Tiré à {new Date(last.at).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })}
                         </p>
                       </div>
-                      {last.status === 'gagnant' && (
+                      {last.status === 'gagnant' && raffle.status === 'idle' && (
                         <button
                           type="button"
                           onClick={() => startRaffle(true)}
                           disabled={eligibleForRaffle.length === 0}
                           title="Marquer cette personne absente et tirer un autre nom"
-                          className="w-full mt-1 py-1 px-2 rounded-lg bg-app-input border border-app-card-border text-micro font-bold uppercase text-app-text-muted hover:text-app-text hover:border-primary disabled:opacity-40 transition cursor-pointer"
+                          className="w-full mt-1 py-1 px-2 rounded-lg bg-app-input border border-app-card-border text-micro font-bold uppercase text-app-text-muted hover:text-app-text hover:border-primary disabled:opacity-40 transition-colors duration-150 cursor-pointer"
                         >
                           Absent ? Retirer un autre nom
                         </button>
@@ -1539,9 +1644,9 @@ export default function TeardownMatrix({
                   );
                 })()}
 
-                {raffleDraws.length > 1 && (
+                {visibleRaffleDraws.length > 1 && (
                   <ScrollZone as="ul" className="text-micro font-sans space-y-0.5 max-h-24 pr-1">
-                    {raffleDraws
+                    {visibleRaffleDraws
                       .slice(0, -1)
                       .reverse()
                       .map((d) => (
@@ -1570,7 +1675,7 @@ export default function TeardownMatrix({
             <button
               type="button"
               onClick={() => setIsPrizeEditorOpen(true)}
-              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-app-input border border-app-card-border text-app-text-muted hover:text-app-text hover:border-primary text-micro font-bold uppercase tracking-wider transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-app-input border border-app-card-border text-app-text-muted hover:text-app-text hover:border-primary text-micro font-bold uppercase tracking-wider transition-colors duration-150 cursor-pointer"
             >
               <Settings2 size={12} />
               <span>Modifier les prix</span>
@@ -1725,6 +1830,8 @@ export default function TeardownMatrix({
                   const isRowActionsOpen = rowActionsParticipantId === p.id;
 
                   const rankIndex = rankMap.get(p.id) ?? null;
+                  const penaltyMs = getParticipantPenaltyMs(p);
+                  const penaltyLabel = formatPenaltyLabel(penaltyMs);
 
                   return (
                     <div
@@ -1747,7 +1854,7 @@ export default function TeardownMatrix({
                             )}
                             <h4 className="text-xs font-bold text-app-text truncate">{p.name}</h4>
                           </div>
-                          <div className="text-micro font-sans mt-0.5">
+                          <div className="text-micro font-sans mt-0.5 flex items-center gap-1.5 flex-wrap">
                             {isAssigned ? (
                               <span className="text-app-primary-ink font-bold inline-flex items-center gap-1">
                                 <Timer size={11} aria-hidden="true" />
@@ -1761,10 +1868,25 @@ export default function TeardownMatrix({
                             ) : (
                               <span className="text-app-text-muted italic">En attente</span>
                             )}
+                            {penaltyLabel && (
+                              <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+                                {penaltyLabel}
+                              </Badge>
+                            )}
                           </div>
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingParticipant(p)}
+                            title={hasTime ? 'Modifier le temps' : 'Saisir un temps'}
+                            aria-label={`Modifier le temps de ${p.name}`}
+                            className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-app-input border border-app-card-border text-app-text-muted hover:text-app-text hover:border-primary transition-colors duration-150 cursor-pointer"
+                          >
+                            <Edit3 size={15} aria-hidden="true" />
+                          </button>
+
                           {!isAssigned && (
                             <button
                               type="button"
@@ -1909,6 +2031,8 @@ function AdminTrackBlock({
   const time = useTrackElapsed(track);
 
   const hasElapsed = track.isRunning || time > 0;
+  const penaltyMs = track.penaltyMs ?? 0;
+  const penaltyLabel = formatPenaltyLabel(penaltyMs);
 
   // Au clavier, parcourir la liste ne doit pas assigner la première personne survolée :
   // la sélection reste en attente jusqu'à Entrée ou au bouton « Attribuer »
@@ -2112,6 +2236,11 @@ function AdminTrackBlock({
               <span className="hidden @[17rem]:inline">Temps arrêté</span>
             </span>
           )}
+          {penaltyLabel && (
+            <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+              {penaltyLabel}
+            </Badge>
+          )}
         </div>
 
         <h4 className="font-bold text-app-text text-xs font-display uppercase truncate min-w-0 max-w-[45cqi]">
@@ -2130,42 +2259,31 @@ function AdminTrackBlock({
         {formatTime(time)}
       </div>
 
-      {/* Barre d'ajustements / pénalités rapides */}
+      {/* Barre d'ajustements / pénalités rapides (-10 s / +10 s) */}
       <div className="flex items-center justify-between gap-1.5 text-xs">
         <span className="font-bold text-app-text-muted uppercase text-micro hidden @[15rem]:inline">Pénalités</span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onAdjustTime(-5000)}
+            onClick={() => onAdjustTime(-PENALTY_STEP_MS)}
             disabled={!hasElapsed}
-            title="Retirer 5 secondes (bonus)"
-            aria-label={`Retirer 5 secondes, piste ${track.trackId}`}
-            className="min-h-11 min-w-11 flex items-center justify-center gap-1 px-2 rounded-lg bg-success/10 border border-success/40 text-success hover:bg-success/20 font-mono font-bold disabled:opacity-30 cursor-pointer transition"
+            title="Retirer 10 secondes (bonus)"
+            aria-label={`Retirer 10 secondes, piste ${track.trackId}`}
+            className="min-h-11 min-w-11 flex items-center justify-center gap-1 px-2.5 rounded-lg bg-success/10 border border-success/40 text-success hover:bg-success/20 font-mono font-bold disabled:opacity-30 cursor-pointer transition-colors duration-150"
           >
             <MinusCircle size={14} aria-hidden="true" />
-            <span>5s</span>
+            <span>-10 s</span>
           </button>
           <button
             type="button"
-            onClick={() => onAdjustTime(5000)}
-            disabled={!hasElapsed}
-            title="Ajouter 5 secondes de pénalité"
-            aria-label={`Ajouter 5 secondes de pénalité, piste ${track.trackId}`}
-            className="min-h-11 min-w-11 flex items-center justify-center gap-1 px-2 rounded-lg bg-warning/10 border border-warning/40 text-warning hover:bg-warning/20 font-mono font-bold disabled:opacity-30 cursor-pointer transition"
-          >
-            <PlusCircle size={14} aria-hidden="true" />
-            <span>5s</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onAdjustTime(10000)}
+            onClick={() => onAdjustTime(PENALTY_STEP_MS)}
             disabled={!hasElapsed}
             title="Ajouter 10 secondes de pénalité"
             aria-label={`Ajouter 10 secondes de pénalité, piste ${track.trackId}`}
-            className="min-h-11 min-w-11 flex items-center justify-center gap-1 px-2 rounded-lg bg-danger/10 border border-danger/40 text-danger hover:bg-danger/20 font-mono font-bold disabled:opacity-30 cursor-pointer transition"
+            className="min-h-11 min-w-11 flex items-center justify-center gap-1 px-2.5 rounded-lg bg-warning/10 border border-warning/40 text-warning hover:bg-warning/20 font-mono font-bold disabled:opacity-30 cursor-pointer transition-colors duration-150"
           >
             <PlusCircle size={14} aria-hidden="true" />
-            <span>10s</span>
+            <span>+10 s</span>
           </button>
         </div>
       </div>

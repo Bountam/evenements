@@ -62,3 +62,14 @@ export function storeRaffle(eventId: string, state: RaffleState) {
 
 // Durée de l'animation du tirage, partagée par l'écran public et la console
 export const RAFFLE_DURATION_MS = 10000;
+
+// Masque le gagnant en cours de défilement dans l'historique afin de préserver le suspense pendant 10 s
+export function getVisibleRaffleDraws(draws: RaffleDraw[], raffle: RaffleState): RaffleDraw[] {
+  if (raffle.status === 'spinning' && raffle.winnerId && draws.length > 0) {
+    const last = draws[draws.length - 1];
+    if (last.participantId === raffle.winnerId) {
+      return draws.slice(0, -1);
+    }
+  }
+  return draws;
+}

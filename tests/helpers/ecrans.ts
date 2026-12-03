@@ -152,6 +152,19 @@ export const ECRANS: Ecran[] = [
     }
   },
   {
+    id: 'juge-participants',
+    titre: 'Cockpit juge : participants',
+    tailles: TAILLES_MOBILES,
+    preparer: async (page) => {
+      await concoursSurTablette(page);
+      await page.getByRole('button', { name: /Animateur Juge/i }).click();
+      await page.locator('#mob-vol-displayName').fill('Marc Juge');
+      await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+      await page.getByRole('tab', { name: /Participants/i }).click();
+      await expect(page.locator('#juge-search-participants')).toBeVisible();
+    }
+  },
+  {
     id: 'reparateur-file',
     titre: "Réparateur : file d'attente",
     tailles: TAILLES_MOBILES,

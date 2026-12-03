@@ -1831,6 +1831,7 @@ class P2PNetworkManager {
         track.isRunning = false;
         track.startTime = null;
         track.elapsedBeforeStart = 0;
+        track.penaltyMs = 0;
         this.tracksState[action.trackId] = { ...track };
         this.persistTracksState();
         if (this.onTracksSync) this.onTracksSync({ ...this.tracksState });
@@ -1861,6 +1862,9 @@ class P2PNetworkManager {
         track.isRunning = true;
         track.startTime = action.startTime;
         track.elapsedBeforeStart = action.elapsedBeforeStart;
+        if (typeof action.penaltyMs === 'number') {
+          track.penaltyMs = action.penaltyMs;
+        }
         this.tracksState[action.trackId] = { ...track };
         this.persistTracksState();
         if (this.onTracksSync) this.onTracksSync({ ...this.tracksState });
@@ -1886,6 +1890,9 @@ class P2PNetworkManager {
         track.isRunning = false;
         track.startTime = null;
         track.elapsedBeforeStart = action.elapsed;
+        if (typeof action.penaltyMs === 'number') {
+          track.penaltyMs = action.penaltyMs;
+        }
         this.tracksState[action.trackId] = { ...track };
         this.persistTracksState();
         if (this.onTracksSync) this.onTracksSync({ ...this.tracksState });
@@ -1896,6 +1903,7 @@ class P2PNetworkManager {
         track.isRunning = false;
         track.startTime = null;
         track.elapsedBeforeStart = 0;
+        track.penaltyMs = 0;
         this.tracksState[action.trackId] = { ...track };
         this.persistTracksState();
         if (this.onTracksSync) this.onTracksSync({ ...this.tracksState });

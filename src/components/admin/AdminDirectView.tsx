@@ -6,11 +6,14 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Edit3,
   GraduationCap,
   MapPin,
+  MinusCircle,
   Pause,
   Play,
   Plus,
+  PlusCircle,
   RotateCcw,
   Ticket,
   Timer,
@@ -25,6 +28,7 @@ import type {
   EventSettings,
   GenericAttendee,
   Participant,
+  RaffleState,
   RepairTicket,
   Technician,
   TrackState,
@@ -35,7 +39,20 @@ import { networkManager } from '../../network';
 import { computeEventLiveSummary, type KpiTone } from '../../utils/adminMetrics';
 import { isInstallActive, isInstallDone, isInstallFailed, MAX_COMPUTERS_PER_VOLUNTEER } from '../../utils/installFest';
 import { getRankedParticipants, hasValidTime } from '../../utils/ranking';
-import { getEligibleParticipants, getRaffleDraws, RAFFLE_DURATION_MS } from '../../utils/raffle';
+import {
+  getEligibleParticipants,
+  getRaffleDraws,
+  getVisibleRaffleDraws,
+  RAFFLE_DURATION_MS,
+  readStoredRaffle,
+  storeRaffle
+} from '../../utils/raffle';
+import {
+  PENALTY_STEP_MS,
+  clampValidTimeMs,
+  formatPenaltyLabel,
+  getParticipantPenaltyMs
+} from '../../utils/time';
 import { useTrackElapsed } from '../../hooks/useTrackElapsed';
 import { formatTime } from '../shared/Stopwatch';
 import Card from '../shared/Card';
@@ -43,6 +60,8 @@ import Button from '../shared/Button';
 import Badge from '../shared/Badge';
 import Modal from '../shared/Modal';
 import EmptyState from '../shared/EmptyState';
+import ParticipantTimeModal from '../shared/ParticipantTimeModal';
+import RaffleSpinner from '../shared/RaffleSpinner';
 import ScrollZone from '../shared/ScrollZone';
 import { showToast } from '../shared/Toast';
 
@@ -76,16 +95,23 @@ function TrackLiveCard({
   track,
   onStartPause,
   onRelease,
-  onOpenAssign
+  onOpenAssign,
+  onAdjustTime,
+  onSaveTrack
 }: {
   track: TrackState;
   onStartPause: (track: TrackState) => void;
   onRelease: (trackId: number) => void;
   onOpenAssign: (trackId: number) => void;
+  onAdjustTime: (track: TrackState, deltaMs: number) => void;
+  onSaveTrack: (track: TrackState) => void;
 }) {
   const elapsed = useTrackElapsed(track);
   const occupied = Boolean(track.participantId && track.participantId !== 'autre-evenement');
   const blockedOther = track.participantId === 'autre-evenement';
+  const hasElapsed = track.isRunning || elapsed > 0;
+  const penaltyMs = track.penaltyMs ?? 0;
+  const penaltyLabel = formatPenaltyLabel(penaltyMs);
 
   return (
     <Card padding="sm" variant={track.isRunning ? 'highlight' : 'default'} className="space-y-2.5">
@@ -94,6 +120,11 @@ function TrackLiveCard({
           <Badge tone={track.isRunning ? 'success' : occupied ? 'primary' : 'neutral'}>
             Piste {track.trackId}
           </Badge>
+          {penaltyLabel && (
+            <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+              {penaltyLabel}
+            </Badge>
+          )}
           {track.judgeName && (
             <span className="text-micro text-app-text-muted truncate">Juge : {track.judgeName}</span>
           )}
@@ -106,30 +137,66 @@ function TrackLiveCard({
       {blockedOther ? (
         <p className="text-xs text-app-text-muted">Occupée par une autre activité</p>
       ) : occupied ? (
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display font-bold text-sm text-app-text truncate">
-            {track.participantName}
-          </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              size="sm"
-              variant={track.isRunning ? 'secondary' : 'primary'}
-              onClick={() => onStartPause(track)}
-              aria-label={track.isRunning ? `Mettre en pause la piste ${track.trackId}` : `Démarrer la piste ${track.trackId}`}
-            >
-              {track.isRunning ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-              <span>{track.isRunning ? 'Pause' : 'Démarrer'}</span>
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => onRelease(track.trackId)}
-              title="Libérer la piste"
-              aria-label={`Libérer la piste ${track.trackId}`}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-            </Button>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-display font-bold text-sm text-app-text truncate">
+              {track.participantName}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                size="sm"
+                variant={track.isRunning ? 'secondary' : 'primary'}
+                onClick={() => onStartPause(track)}
+                aria-label={track.isRunning ? `Mettre en pause la piste ${track.trackId}` : `Démarrer la piste ${track.trackId}`}
+              >
+                {track.isRunning ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                <span>{track.isRunning ? 'Pause' : 'Démarrer'}</span>
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => onRelease(track.trackId)}
+                title="Libérer la piste"
+                aria-label={`Libérer la piste ${track.trackId}`}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
+
+          {hasElapsed && (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-app-card-border">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() => onAdjustTime(track, -PENALTY_STEP_MS)}
+                  aria-label={`Retirer 10 secondes, piste ${track.trackId}`}
+                >
+                  <MinusCircle size={14} className="text-success" aria-hidden="true" />
+                  <span>-10 s</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() => onAdjustTime(track, PENALTY_STEP_MS)}
+                  aria-label={`Ajouter 10 secondes, piste ${track.trackId}`}
+                >
+                  <PlusCircle size={14} className="text-warning" aria-hidden="true" />
+                  <span>+10 s</span>
+                </Button>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onSaveTrack(track)}
+                aria-label={`Valider le temps de ${track.participantName || 'ce joueur'}, piste ${track.trackId}`}
+              >
+                <Check size={14} className="text-success" aria-hidden="true" />
+                <span>Valider</span>
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
@@ -165,6 +232,38 @@ export default function AdminDirectView({
   const [moveTicket, setMoveTicket] = useState<RepairTicket | null>(null);
   const [assignTicket, setAssignTicket] = useState<RepairTicket | null>(null);
   const [assignTrackId, setAssignTrackId] = useState<number | null>(null);
+  const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
+  const [raffle, setRaffle] = useState<RaffleState>(() => readStoredRaffle(event.id));
+  const [isMdUp, setIsMdUp] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsMdUp(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    storeRaffle(event.id, raffle);
+  }, [raffle]);
+
+  useEffect(() => {
+    if (raffle.status !== 'spinning' || !raffle.spinStartTime) return;
+    const elapsed = networkManager.now() - raffle.spinStartTime;
+    const timeLeft = RAFFLE_DURATION_MS - elapsed;
+    if (timeLeft <= 0) {
+      setRaffle((prev) => ({ ...prev, status: 'celebrating' }));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setRaffle((prev) => ({ ...prev, status: 'celebrating' }));
+    }, timeLeft);
+    return () => window.clearTimeout(timer);
+  }, [raffle.status, raffle.spinStartTime]);
 
   const loadData = async () => {
     try {
@@ -185,6 +284,7 @@ export default function AdminDirectView({
 
   useEffect(() => {
     void loadData();
+    setRaffle(readStoredRaffle(event.id));
     const unsub = registerSyncListener(() => {
       void loadData();
     });
@@ -193,10 +293,31 @@ export default function AdminDirectView({
       setRawTracks({ ...updated });
       prevTracksSync?.(updated);
     };
+    const prevRaffleAction = networkManager.onRaffleAction;
+    networkManager.onRaffleAction = (action) => {
+      if (action.type === 'RAFFLE_START') {
+        setRaffle({ status: 'spinning', winnerId: action.winnerId, spinStartTime: action.spinStartTime });
+      } else if (action.type === 'RAFFLE_RESET') {
+        setRaffle({ status: 'idle', winnerId: null, spinStartTime: null });
+      }
+      prevRaffleAction?.(action);
+    };
+    const channel = new BroadcastChannel(`insertech_teardown_sync_${event.id}`);
+    const onChannelMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'RAFFLE_START') {
+        setRaffle({ status: 'spinning', winnerId: e.data.winnerId, spinStartTime: e.data.spinStartTime });
+      } else if (e.data?.type === 'RAFFLE_RESET') {
+        setRaffle({ status: 'idle', winnerId: null, spinStartTime: null });
+      }
+    };
+    channel.addEventListener('message', onChannelMessage);
     const timer = window.setInterval(() => setNow(Date.now()), 10_000);
     return () => {
       unsub();
       if (networkManager.onTracksSync) networkManager.onTracksSync = prevTracksSync ?? null;
+      networkManager.onRaffleAction = prevRaffleAction ?? null;
+      channel.removeEventListener('message', onChannelMessage);
+      channel.close();
       window.clearInterval(timer);
     };
   }, [event.id]);
@@ -372,8 +493,11 @@ export default function AdminDirectView({
     showToast(`${participant.name} placé sur la piste ${trackId}.`, 'success');
   };
 
-  const handleLaunchRaffle = async () => {
-    const draws = getRaffleDraws(event);
+  const handleLaunchRaffle = async (markLastAbsent = false) => {
+    const draws = [...getRaffleDraws(event)];
+    if (markLastAbsent && draws.length > 0) {
+      draws[draws.length - 1] = { ...draws[draws.length - 1], status: 'absent' };
+    }
     const eligible = getEligibleParticipants(participants, draws);
     if (eligible.length === 0) {
       showToast('Aucun participant éligible pour le tirage.', 'warning');
@@ -381,6 +505,7 @@ export default function AdminDirectView({
     }
     const winner = eligible[Math.floor(Math.random() * eligible.length)];
     const spinStartTime = networkManager.now();
+    setRaffle({ status: 'spinning', winnerId: winner.id, spinStartTime });
     networkManager.sendChronoAction({ type: 'RAFFLE_START', spinStartTime, winnerId: winner.id });
     const channel = new BroadcastChannel(`insertech_teardown_sync_${event.id}`);
     channel.postMessage({ type: 'RAFFLE_START', spinStartTime, winnerId: winner.id });
@@ -403,7 +528,121 @@ export default function AdminDirectView({
         raffleWinnerName: winner.name
       }
     });
-    showToast(`Tirage lancé ! Gagnant tiré : ${winner.name}.`, 'success');
+    showToast('Tirage au sort lancé !', 'info');
+  };
+
+  const handleResetRaffle = () => {
+    setRaffle({ status: 'idle', winnerId: null, spinStartTime: null });
+    networkManager.sendChronoAction({ type: 'RAFFLE_RESET' });
+    const channel = new BroadcastChannel(`insertech_teardown_sync_${event.id}`);
+    channel.postMessage({ type: 'RAFFLE_RESET' });
+    channel.close();
+  };
+
+  const handleTrackAdjustTime = (track: TrackState, deltaMs: number) => {
+    if (!track.participantId || track.participantId === 'autre-evenement') return;
+    const nextPenaltyMs = (track.penaltyMs ?? 0) + deltaMs;
+    if (track.isRunning && track.startTime !== null) {
+      const currentElapsed = networkManager.now() - track.startTime + track.elapsedBeforeStart;
+      const nextElapsed = Math.max(0, Math.round(currentElapsed + deltaMs));
+      networkManager.sendChronoAction({
+        type: 'TIMER_START',
+        trackId: track.trackId,
+        startTime: networkManager.now(),
+        elapsedBeforeStart: nextElapsed,
+        penaltyMs: nextPenaltyMs
+      });
+    } else {
+      const nextElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
+      networkManager.sendChronoAction({
+        type: 'TIMER_STOP',
+        trackId: track.trackId,
+        elapsed: nextElapsed,
+        penaltyMs: nextPenaltyMs
+      });
+    }
+    showToast(`Piste ${track.trackId} : ${deltaMs > 0 ? '+10 s' : '-10 s'}`, 'info');
+  };
+
+  const handleSaveTrackScore = async (track: TrackState) => {
+    if (!track.participantId || track.participantId === 'autre-evenement') return;
+    const rawElapsed =
+      track.isRunning && track.startTime !== null
+        ? networkManager.now() - track.startTime + track.elapsedBeforeStart
+        : track.elapsedBeforeStart;
+    const finalTime = Math.round(rawElapsed);
+    if (finalTime <= 0) {
+      showToast("Démarrez d'abord le chronomètre avant de valider.", 'warning');
+      return;
+    }
+    const existing =
+      (await db.participants.get(track.participantId)) ||
+      participants.find((p) => p.id === track.participantId);
+    if (!existing) return;
+
+    const cleanTime = clampValidTimeMs(finalTime);
+    const updated: Participant = {
+      ...existing,
+      timeMs: cleanTime,
+      extraData: {
+        ...(existing.extraData || {}),
+        penaltyMs: track.penaltyMs ?? 0
+      }
+    };
+    await networkManager.writeToDatabase('participants', 'put', updated);
+    setParticipants((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    networkManager.sendChronoAction({
+      type: 'TRACK_ASSIGN',
+      trackId: track.trackId,
+      participantId: null,
+      participantName: null,
+      eventId: event.id
+    });
+    showToast(`Temps enregistré pour ${updated.name} : ${formatTime(cleanTime)}`, 'success');
+    await loadData();
+  };
+
+  const handleSaveParticipantTime = async (
+    participantId: string,
+    newTimeMs: number,
+    nextPenaltyMs: number
+  ) => {
+    const existing =
+      (await db.participants.get(participantId)) ||
+      participants.find((p) => p.id === participantId);
+    if (!existing) return;
+    const cleanTime = clampValidTimeMs(newTimeMs);
+    const updated: Participant = {
+      ...existing,
+      timeMs: cleanTime,
+      extraData: {
+        ...(existing.extraData || {}),
+        penaltyMs: nextPenaltyMs
+      }
+    };
+    await networkManager.writeToDatabase('participants', 'put', updated);
+    setParticipants((prev) => prev.map((p) => (p.id === participantId ? updated : p)));
+    showToast(`Temps mis à jour pour ${updated.name} : ${formatTime(cleanTime)}`, 'success');
+    await loadData();
+  };
+
+  const handleClearParticipantTime = async (participantId: string) => {
+    const existing =
+      (await db.participants.get(participantId)) ||
+      participants.find((p) => p.id === participantId);
+    if (!existing) return;
+    const updated: Participant = {
+      ...existing,
+      timeMs: null,
+      extraData: {
+        ...(existing.extraData || {}),
+        penaltyMs: 0
+      }
+    };
+    await networkManager.writeToDatabase('participants', 'put', updated);
+    setParticipants((prev) => prev.map((p) => (p.id === participantId ? updated : p)));
+    showToast(`Temps effacé pour ${updated.name}.`, 'info');
+    await loadData();
   };
 
   // --- Actions Install Fest ---
@@ -791,6 +1030,7 @@ export default function AdminDirectView({
     const waitingParticipants = participants.filter((p) => !hasValidTime(p) && !onTrackIds.has(p.id));
     const rankedParticipants = getRankedParticipants(participants);
     const draws = getRaffleDraws(event);
+    const visibleDraws = getVisibleRaffleDraws(draws, raffle);
     const eligible = getEligibleParticipants(participants, draws);
 
     const renderTracksPanel = () => (
@@ -802,6 +1042,8 @@ export default function AdminDirectView({
             onStartPause={handleTrackStartPause}
             onRelease={handleTrackRelease}
             onOpenAssign={(id) => setAssignTrackId(id)}
+            onAdjustTime={handleTrackAdjustTime}
+            onSaveTrack={(t) => void handleSaveTrackScore(t)}
           />
         ))}
       </div>
@@ -824,21 +1066,32 @@ export default function AdminDirectView({
                 <span className="font-display font-bold text-sm text-app-text block truncate">{p.name}</span>
                 <span className="text-micro text-app-text-muted">{p.postalCode || p.email || 'Inscrit'}</span>
               </div>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  const free = visibleTracks.find((tr) => !tr.participantId && !tr.ownerJudgeId);
-                  if (!free) {
-                    showToast('Toutes les pistes sont occupées.', 'warning');
-                    return;
-                  }
-                  handleAssignToTrack(free.trackId, p);
-                }}
-              >
-                <Timer size={14} aria-hidden="true" />
-                <span>Sur piste</span>
-              </Button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="icon-sm"
+                  variant="subtle"
+                  onClick={() => setEditingParticipant(p)}
+                  aria-label={`Modifier le temps de ${p.name}`}
+                  title="Saisir un temps"
+                >
+                  <Edit3 size={14} aria-hidden="true" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    const free = visibleTracks.find((tr) => !tr.participantId && !tr.ownerJudgeId);
+                    if (!free) {
+                      showToast('Toutes les pistes sont occupées.', 'warning');
+                      return;
+                    }
+                    handleAssignToTrack(free.trackId, p);
+                  }}
+                >
+                  <Timer size={14} aria-hidden="true" />
+                  <span>Sur piste</span>
+                </Button>
+              </div>
             </Card>
           ))
         )}
@@ -854,17 +1107,37 @@ export default function AdminDirectView({
             description="Le classement s'affichera ici dès le premier passage."
           />
         ) : (
-          rankedParticipants.map((p, idx) => (
-            <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Badge tone={idx === 0 ? 'primary' : 'neutral'}>#{idx + 1}</Badge>
-                <span className="font-display font-bold text-sm text-app-text truncate">{p.name}</span>
-              </div>
-              <span className="font-mono font-bold text-sm tabular-nums text-app-primary-ink">
-                {formatTime(p.timeMs!)}
-              </span>
-            </Card>
-          ))
+          rankedParticipants.map((p, idx) => {
+            const penaltyMs = getParticipantPenaltyMs(p);
+            const penaltyLabel = formatPenaltyLabel(penaltyMs);
+            return (
+              <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Badge tone={idx === 0 ? 'primary' : 'neutral'}>#{idx + 1}</Badge>
+                  <span className="font-display font-bold text-sm text-app-text truncate">{p.name}</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {penaltyLabel && (
+                    <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
+                      {penaltyLabel}
+                    </Badge>
+                  )}
+                  <span className="font-mono font-bold text-sm tabular-nums text-app-primary-ink">
+                    {formatTime(p.timeMs!)}
+                  </span>
+                  <Button
+                    size="icon-sm"
+                    variant="subtle"
+                    onClick={() => setEditingParticipant(p)}
+                    aria-label={`Modifier le temps de ${p.name}`}
+                    title="Modifier le temps"
+                  >
+                    <Edit3 size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              </Card>
+            );
+          })
         )}
       </div>
     );
@@ -878,23 +1151,64 @@ export default function AdminDirectView({
               {eligible.length} participant{eligible.length > 1 ? 's' : ''} éligible{eligible.length > 1 ? 's' : ''}
             </p>
           </div>
-          <Button
-            variant="primary"
-            size="md"
-            disabled={eligible.length === 0}
-            onClick={() => void handleLaunchRaffle()}
-          >
-            <Ticket size={15} aria-hidden="true" />
-            <span>Lancer le tirage</span>
-          </Button>
+          {raffle.status === 'idle' && (
+            <Button
+              variant="primary"
+              size="md"
+              disabled={eligible.length === 0}
+              onClick={() => void handleLaunchRaffle(false)}
+            >
+              <Ticket size={15} aria-hidden="true" />
+              <span>Lancer le tirage</span>
+            </Button>
+          )}
         </div>
 
-        {draws.length > 0 && (
+        {raffle.status !== 'idle' && (
+          <div className="space-y-3">
+            <RaffleSpinner
+              compact
+              readOnly
+              state={raffle}
+              participants={participants}
+              candidates={eligible}
+              onStartRaffle={() => void handleLaunchRaffle(false)}
+              onResetRaffle={handleResetRaffle}
+            />
+            {raffle.status === 'celebrating' ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={eligible.length === 0}
+                  onClick={() => void handleLaunchRaffle(true)}
+                >
+                  Absent ? Retirer un autre nom
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  onClick={handleResetRaffle}
+                >
+                  Fermer le tirage
+                </Button>
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <Button variant="ghost" size="sm" onClick={handleResetRaffle}>
+                  Fermer le tirage
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {visibleDraws.length > 0 && (
           <div className="space-y-1.5 pt-2 border-t border-app-card-border">
             <span className="text-xs font-semibold text-app-text-muted">Gagnants récents</span>
-            {draws.map((d, i) => (
+            {[...visibleDraws].reverse().map((d, i) => (
               <div
-                key={`${d.participantId}-${i}`}
+                key={`${d.participantId}-${d.at}-${i}`}
                 className="px-3 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
               >
                 <span className="font-display font-bold text-sm text-app-text truncate">{d.name}</span>
@@ -910,41 +1224,43 @@ export default function AdminDirectView({
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {renderKpiBar()}
 
-        <ScrollZone className="flex-1 min-h-0 md:hidden">
-          {activeFilter === 'tracks' && renderTracksPanel()}
-          {activeFilter === 'queue' && renderWaitingPanel()}
-          {activeFilter === 'ranked' && renderRankedPanel()}
-          {activeFilter === 'tirage' && renderRafflePanel()}
-        </ScrollZone>
-
-        <div className="hidden md:grid md:grid-cols-12 gap-4 flex-1 min-h-0">
-          <div className="md:col-span-7 flex flex-col min-h-0 gap-2">
-            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Pistes en direct</h2>
-            <ScrollZone className="flex-1 min-h-0">{renderTracksPanel()}</ScrollZone>
+        {!isMdUp ? (
+          <ScrollZone className="flex-1 min-h-0">
+            {activeFilter === 'tracks' && renderTracksPanel()}
+            {activeFilter === 'queue' && renderWaitingPanel()}
+            {activeFilter === 'ranked' && renderRankedPanel()}
+            {activeFilter === 'tirage' && renderRafflePanel()}
+          </ScrollZone>
+        ) : (
+          <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
+            <div className="col-span-7 flex flex-col min-h-0 gap-2">
+              <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Pistes en direct</h2>
+              <ScrollZone className="flex-1 min-h-0">{renderTracksPanel()}</ScrollZone>
+            </div>
+            <div className="col-span-5 flex flex-col min-h-0 gap-2">
+              <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
+                {activeFilter === 'tirage' ? 'Tirage au sort' : activeFilter === 'ranked' ? 'Classement' : 'File & Classement'}
+              </h2>
+              <ScrollZone className="flex-1 min-h-0">
+                {activeFilter === 'tirage' ? (
+                  renderRafflePanel()
+                ) : activeFilter === 'ranked' ? (
+                  renderRankedPanel()
+                ) : (
+                  <div className="space-y-4">
+                    {renderWaitingPanel()}
+                    {rankedParticipants.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-app-card-border">
+                        <p className="text-xs font-semibold text-app-text-muted">Top classement</p>
+                        {renderRankedPanel()}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </ScrollZone>
+            </div>
           </div>
-          <div className="md:col-span-5 flex flex-col min-h-0 gap-2">
-            <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
-              {activeFilter === 'tirage' ? 'Tirage au sort' : activeFilter === 'ranked' ? 'Classement' : 'File & Classement'}
-            </h2>
-            <ScrollZone className="flex-1 min-h-0">
-              {activeFilter === 'tirage' ? (
-                renderRafflePanel()
-              ) : activeFilter === 'ranked' ? (
-                renderRankedPanel()
-              ) : (
-                <div className="space-y-4">
-                  {renderWaitingPanel()}
-                  {rankedParticipants.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-app-card-border">
-                      <p className="text-xs font-semibold text-app-text-muted">Top classement</p>
-                      {renderRankedPanel()}
-                    </div>
-                  )}
-                </div>
-              )}
-            </ScrollZone>
-          </div>
-        </div>
+        )}
 
         <Modal
           isOpen={assignTrackId !== null}
@@ -969,6 +1285,13 @@ export default function AdminDirectView({
             </div>
           )}
         </Modal>
+
+        <ParticipantTimeModal
+          participant={editingParticipant}
+          onClose={() => setEditingParticipant(null)}
+          onSave={handleSaveParticipantTime}
+          onClear={handleClearParticipantTime}
+        />
       </div>
     );
   }

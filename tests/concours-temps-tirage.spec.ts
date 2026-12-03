@@ -1,0 +1,227 @@
+import { expect, test } from '@playwright/test';
+import { allerSurRole, creerEvenement } from './helpers/adminNav';
+
+const URL = 'http://localhost:4173/';
+
+const SIMULATE_ANDROID = () => {
+  (window as any).androidBridge = { postMessage: () => {} };
+};
+
+test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s et Écran Public sans badge pénalité', async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(URL);
+  await creerEvenement(page, /Kiosque-concours/, 'Concours Admin Temps');
+
+  // Inscrire 2 participants via Animateur d'Accueil (restent en attente)
+  await allerSurRole(page, /Animateur d'Accueil/i);
+  await page.getByRole('tab', { name: 'Participants' }).click();
+
+  for (const [name, phone] of [
+    ['Alice Roy', '514 555-1001'],
+    ['Bob Leduc', '514 555-1002']
+  ]) {
+    await page.locator('#participant-displayName').fill(name);
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.locator('#participant-phone').fill(phone);
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.locator('#participant-consentActivity').check();
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.getByRole('button', { name: 'Inscrire le participant' }).click();
+    await expect(page.getByText(`${name} inscrit avec succès !`)).toBeVisible();
+  }
+
+  // Retour Admin Direct
+  await page.getByRole('button', { name: 'Retour Admin' }).click();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+  await expect(page.getByText('Alice Roy').first()).toBeVisible();
+  const initialRankedText = await page.getByRole('tab', { name: /Classés/i }).innerText();
+  const initialRanked = parseInt(initialRankedText, 10) || 0;
+
+  // 1. Saisir un temps pour Alice Roy (en attente) + pénalité +10 s -> 00:55.00 (+10 s)
+  await page.getByRole('button', { name: 'Modifier le temps de Alice Roy' }).click();
+  await page.locator('#participant-time-edit-input').fill('45');
+  await page.getByRole('button', { name: 'Ajouter 10 secondes à Alice Roy' }).click();
+  await expect(page.locator('#participant-time-edit-input')).toHaveValue('00:55.00');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page.getByText('00:55.00').first()).toBeVisible();
+  await expect(page.getByText('+10 s').first()).toBeVisible();
+
+  // 2. Modifier le temps d'Alice pour un temps PLUS LENT (01:20.00) + bonus -10 s -> 01:10.00
+  await page.getByRole('button', { name: 'Modifier le temps de Alice Roy' }).click();
+  await page.locator('#participant-time-edit-input').fill('01:20.00');
+  await page.getByRole('button', { name: 'Retirer 10 secondes à Alice Roy' }).click();
+  await expect(page.locator('#participant-time-edit-input')).toHaveValue('01:10.00');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page.getByText('01:10.00').first()).toBeVisible();
+
+  // 3. Envoyer Bob Leduc sur piste 1, démarrer, appliquer +10 s en direct, puis valider
+  await page.getByRole('button', { name: /Sur piste/i }).first().click();
+  await page.getByRole('button', { name: 'Démarrer la piste 1' }).click();
+  await page.waitForTimeout(150);
+  await page.getByRole('button', { name: 'Ajouter 10 secondes, piste 1' }).click();
+  await expect(page.getByText('+10 s').first()).toBeVisible();
+  await page.getByRole('button', { name: /Valider le temps de Bob Leduc/i }).click();
+
+  await expect(page.getByRole('tab', { name: /Classés/i })).toContainText(String(initialRanked + 2));
+
+  // 4. Vérifier que l'Écran Public affiche les temps nets SANS badge +10 s / -10 s
+  await page.getByRole('tab', { name: 'Public' }).click();
+  await expect(page.getByText('01:10.00').first()).toBeVisible();
+  await expect(page.getByText('+10 s')).toHaveCount(0);
+  await expect(page.getByText('-10 s')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test('Animateur Juge : pénalités ±10 s en direct et après arrêt, modification manuelle et onglet Participants', async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(URL);
+  await creerEvenement(page, /Kiosque-concours/, 'Concours Juge Temps');
+
+  await page.addInitScript(SIMULATE_ANDROID);
+  await page.reload();
+  await page.getByRole('button', { name: /Animateur Juge/i }).click();
+  await page.locator('#mob-vol-displayName').fill('Marc Juge');
+  await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+
+  // Onglets attendus côté Juge : Mes pistes + Participants (aucun Tirage ni Écran Public)
+  await expect(page.getByRole('tab', { name: /Mes pistes/i })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Participants/i })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Tirage/i })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /Écran public/i })).toHaveCount(0);
+
+  // Inscrire 2 joueurs devant le juge
+  await page.getByRole('button', { name: /Inscrire mon 1er joueur/i }).click();
+  await page.locator('#juge-displayName').fill('Claire Morin');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-phone').fill('514 555-3001');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-consentActivity').check();
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
+
+  await page.getByRole('button', { name: /\+ Inscrire un joueur devant moi/i }).click();
+  await page.locator('#juge-displayName').fill('David Gagnon');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-phone').fill('514 555-3002');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-consentActivity').check();
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
+
+  // Démarrer les 2 joueurs, appliquer +10 s en direct à Claire Morin
+  await page.getByRole('button', { name: /Démarrer mes 2 joueurs/i }).click();
+  await page.waitForTimeout(150);
+  await page.getByRole('button', { name: 'Ajouter 10 secondes à Claire Morin' }).click();
+  await expect(page.getByText('+10 s').first()).toBeVisible();
+
+  await page.getByRole('button', { name: /Arrêter Claire Morin/i }).click();
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: /Arrêter David Gagnon/i }).click();
+
+  // Sur l'écran Résultat du défi : ajuster +10 s / -10 s et modifier manuellement (temps plus lent)
+  await expect(page.getByRole('heading', { name: /Résultat du défi/i })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajouter 10 secondes à David Gagnon' }).click();
+  await expect(page.getByText(/00:10\.\d{2}/).nth(1)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Modifier le temps de Claire Morin' }).click();
+  await page.locator('#participant-time-edit-input').fill('02:00.00');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('02:00.00').first()).toBeVisible();
+
+  // Basculer sur l'onglet Participants pour modifier n'importe quel participant
+  await page.getByRole('tab', { name: /Participants/i }).click();
+  await page.locator('#juge-search-participants').fill('Claire');
+  await page.getByRole('button', { name: 'Modifier le temps de Claire Morin' }).click();
+  await page.locator('#participant-time-edit-input').fill('01:30.00');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('01:30.00').first()).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test('Admin Tirage : animation tambour avec suspense pendant 10 s puis révélation sans spoiler', async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(URL);
+  await creerEvenement(page, /Kiosque-concours/, 'Concours Tirage Suspense');
+
+  // Injecter 2 participants directement dans IndexedDB pour tester le tirage rapidement
+  await page.evaluate(async () => {
+    const req = indexedDB.open('insertech_events_db');
+    await new Promise<void>((resolve, reject) => {
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const idb = req.result;
+        const evTx = idb.transaction('events', 'readonly');
+        const getAll = evTx.objectStore('events').getAll();
+        getAll.onsuccess = () => {
+          const ev = getAll.result[0];
+          const tx = idb.transaction('participants', 'readwrite');
+          const store = tx.objectStore('participants');
+          store.put({
+            id: 'p-raffle-1',
+            eventId: ev.id,
+            name: 'Eva Tremblay',
+            email: 'eva@example.com',
+            timeMs: 32000,
+            registeredAt: Date.now() - 2000
+          });
+          store.put({
+            id: 'p-raffle-2',
+            eventId: ev.id,
+            name: 'Félix Bouchard',
+            email: 'felix@example.com',
+            timeMs: 41000,
+            registeredAt: Date.now() - 1000
+          });
+          tx.oncomplete = () => {
+            idb.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      };
+    });
+  });
+
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+
+  // Ouvrir la section Tirage dans AdminDirectView
+  await page.getByRole('tab', { name: /Tirage/i }).click();
+  await page.getByRole('button', { name: 'Lancer le tirage' }).click();
+
+  // Pendant les 10 s : tambour visible, aucun toast spoiler, aucun gagnant dans l'historique
+  await expect(page.getByRole('progressbar', { name: 'Progression du tirage' })).toBeVisible();
+  await expect(page.getByText('Tirage au sort lancé !')).toBeVisible();
+  await expect(page.getByText(/Gagnant tiré/i)).toHaveCount(0);
+  await expect(page.getByText('Gagnants récents')).toHaveCount(0);
+
+  // Après 10 s : révélation du gagnant + boutons Absent / Fermer
+  await expect(page.getByText('Félicitations au gagnant !')).toBeVisible({ timeout: 14_000 });
+  await expect(page.getByRole('button', { name: /Absent \? Retirer un autre nom/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Fermer le tirage/i })).toBeVisible();
+  await expect(page.getByText('Gagnants récents')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

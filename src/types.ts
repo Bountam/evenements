@@ -105,6 +105,7 @@ export interface TrackState {
   isRunning: boolean;
   startTime: number | null;
   elapsedBeforeStart: number;
+  penaltyMs?: number; // Cumul net des pénalités/bonus appliqués sur la piste en cours
   eventId?: string | null; // Événement propriétaire de l'assignation (les pistes sont partagées entre événements)
   judgeId?: string | null; // Identifiant de l'animateur juge qui contrôle la piste
   judgeName?: string | null; // Nom affiché aux autres animateurs pour le départ commun
@@ -286,13 +287,13 @@ export interface LearnerProgression {
 export type SyncMessage =
   | { type: 'EVENT_CHANGED'; eventId: string }
   | { type: 'STATE_SYNC'; payload: any }
-  | { type: 'TIMER_START'; trackId: number; startTime: number; elapsedBeforeStart: number }
+  | { type: 'TIMER_START'; trackId: number; startTime: number; elapsedBeforeStart: number; penaltyMs?: number }
   | { type: 'TIMER_START_BATCH'; trackIds: number[]; startTime: number }
   // Réservation de pistes par un juge (le PC hôte n'accorde que les pistes libres et sans propriétaire)
   | { type: 'JUDGE_CLAIM'; judgeId: string; judgeName: string; trackIds: number[] }
   // Libérer une piste réservée (laptop administrateur : tablette perdue, juge parti)
   | { type: 'TRACK_RELEASE'; trackId: number }
-  | { type: 'TIMER_STOP'; trackId: number; elapsed: number }
+  | { type: 'TIMER_STOP'; trackId: number; elapsed: number; penaltyMs?: number }
   | { type: 'TIMER_RESET'; trackId: number }
   | { type: 'RAFFLE_START'; spinStartTime: number; winnerId: string }
   | { type: 'RAFFLE_RESET' }
