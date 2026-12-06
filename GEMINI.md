@@ -89,7 +89,7 @@ Définis dans `src/types.ts` et gérés par `src/utils/modeLock.ts` + `src/compo
 
 Toujours respecter le contrat [`DESIGN.md`](DESIGN.md) et activer le skill projet `.agents/skills/insertech-mobile-first-design/SKILL.md` avant toute création ou refonte d'écran dans `src/` (thème clair mat par défaut, sombre via `.dark`) :
 - **Interdit (bloqué par `npm run lint`) :** `text-[...px]`, couleurs hexadécimales `[#...]`, espacements `p-0.2` / `m-0.2`, variantes `dark:`, classes Tailwind dynamiques (`bg-${color}`), `transition-all`, `rounded-3xl`, `tracking-widest`, `bg-secondary text-app-primary-ink`, `overflow-auto`/`scroll` hors `<ScrollZone>`, `h-screen`/`vh`, `alert()`/`confirm()` natifs et emojis Unicode dans `src/components/`.
-- **Obligatoire :** tokens sémantiques (`bg-primary text-secondary`, `bg-secondary text-primary`, `text-app-primary-ink` sur fond clair, `bg-app-card`, `bg-app-surface-subtle`, `text-app-text`, `text-app-text-muted`, `border-app-card-border`, `bg-*-soft` / `text-*`), primitives partagées (`Button`, `Card`, `Badge`, `EmptyState`, `SectionHeader`, `Modal`, `ScrollZone`, `KpiFilterBar`), en-tête ≤ 3 emplacements, `court:` en paysage uniquement + `clavier:` à la saisie + grilles `@container`, 0 duplication DOM d'`id`, `<input type="file" className="hidden">`, casse phrase par défaut et validation `tests/zero-defilement.spec.ts` sur tous les rôles.
+- **Obligatoire :** tokens sémantiques (`bg-primary text-secondary`, `bg-secondary text-primary`, `text-app-primary-ink` sur fond clair, `bg-app-card`, `bg-app-surface-subtle`, `text-app-text`, `text-app-text-muted`, `border-app-card-border`, `bg-*-soft` / `text-*`), **rayons de bordure concentriques** (`Rayon_interne = max(0, Rayon_externe - Padding)` via `rounded-concentric` ou palier inférieur ; voir `DESIGN.md §2.1`), primitives partagées (`Button`, `Card`, `Badge`, `EmptyState`, `SectionHeader`, `Modal`, `ScrollZone`, `KpiFilterBar`), en-tête ≤ 3 emplacements, `court:` en paysage uniquement + `clavier:` à la saisie + grilles `@container`, 0 duplication DOM d'`id`, `<input type="file" className="hidden">`, casse phrase par défaut et validation `tests/zero-defilement.spec.ts` sur tous les rôles.
 
 ---
 
@@ -110,3 +110,10 @@ npx cap sync android
 cd android
 .\gradlew.bat assembleDebug testDebugUnitTest --no-daemon
 ```
+
+<!-- START_ORCHESTRATION_3_PILIERS -->
+## Orchestration Multi-Agents (Cittadel + Antigravity + Claude Code)
+- **Niveau 1 — Cittadel (`cittadel` MCP, Local & Gratuit)** : Prioritaire pour résumer les gros fichiers/logs (> 200 lignes), interroger la mémoire locale, générer du boilerplate/mocks/docstrings ou traiter des données sensibles.
+- **Niveau 2 — Antigravity Orchestrator (Gemini 4, Pilote)** : Planification (Carbon/Neon), édition multi-fichiers (Hydrogen), exécution des commandes et tests.
+- **Niveau 3 — Claude Code (`claude-code` MCP, Expert)** : Déléguer uniquement pour (1) critiquer un plan touchant > 5 fichiers, (2) débloquer une erreur après 2 échecs de l'Executor, (3) auditer le `git diff` final avant commit. Max 2 itérations de revue.
+<!-- END_ORCHESTRATION_3_PILIERS -->

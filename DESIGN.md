@@ -1,6 +1,6 @@
 ---
 name: Atelier lumineux — Insertech Événements
-version: "2.1"
+version: "2.2"
 defaultTheme: light
 fonts:
   sans: Roboto
@@ -60,8 +60,44 @@ radii:
 
 - **Polices embarquées hors-ligne** : `Roboto` (corps, formulaires, boutons, tableaux) et `Oswald` (titres majeurs `h1`/`h2`, chiffres d'impact, Écran Public).
 - **Casse phrase par défaut** : proscrire le `uppercase` et le `tracking-widest` systématiques sur les boutons, labels de champs et cartes. Réserver la majuscule aux titres compacts d'Écran Public et aux repères ponctuels justifiés.
-- **Rayons concentriques** : modales et grandes cartes `rounded-2xl` (`16px`) → boutons, champs et sous-cartes `rounded-xl` (`12px`) → badges et onglets `rounded-lg` (`8px`).
+- **Rayons concentriques** : voir la règle mathématique détaillée en section 2.1 (`Rayon_interne = max(0, Rayon_externe - Padding)`).
 - **Mouvement GPU sobre** : zéro `transition-all` et zéro `scale()` au survol global. Utiliser uniquement `transition-colors`, `transition-opacity` ou `transition-transform` (150–220 ms) avec prise en charge de `prefers-reduced-motion: reduce`.
+
+### 2.1 Rayons de bordure concentriques (Concentric Border Radius)
+
+Tout élément enfant arrondi adjacent aux coins d'un conteneur parent arrondi séparé par un espacement (`padding`) doit calculer son rayon selon la formule :
+
+$$
+\text{Rayon}_{\text{interne}} = \max(0, \text{Rayon}_{\text{externe}} - \text{Padding})
+$$
+
+1. **Respecter la concentricité des rayons de bordure** : un élément enfant imbriqué dans un conteneur arrondi (par exemple un bouton pleine largeur en bas de carte, un item de menu ou un tiroir) ne doit jamais hériter du même `border-radius` que son parent lorsqu'un `padding` les sépare (`Rayon externe (12px) - Padding (4px) = Rayon interne (8px)`).
+2. **Éviter la distorsion géométrique des coins** : appliquer le même rayon à l'enfant et au parent malgré un `padding` brise la concentricité et crée un espacement irrégulier dans la diagonale du coin.
+3. **Assurer la cohérence optique des composants imbriqués** : ajuster mathématiquement les courbures élimine l'aspect générique et unifie la finition de l'interface. *(Exception : ne pas altérer les petites icônes ou boutons isolés centrés, éloignés des coins du conteneur.)*
+
+#### Correspondance Tailwind CSS v4 & paliers optiques
+
+- **Imbrication serrée (`Padding < Rayon_externe`, formule exacte) :**
+  - `rounded-2xl` (16px) + `p-1` (4px) → `12px` (`rounded-xl`)
+  - `rounded-2xl` (16px) + `p-1.5` (6px) → `10px` (`rounded-concentric` avec `[--radius-outer:1rem] [--radius-pad:0.375rem]`)
+  - `rounded-2xl` (16px) + `p-2` (8px) → `8px` (`rounded-lg`)
+  - `rounded-2xl` (16px) + `p-2.5` (10px) → `6px` (`rounded-md`)
+  - `rounded-2xl` (16px) + `p-3` (12px) → `4px` (`rounded-sm`)
+  - `rounded-xl` (12px) + `p-1` (4px) → `8px` (`rounded-lg`)
+  - `rounded-xl` (12px) + `p-1.5` (6px) → `6px` (`rounded-md`)
+  - `rounded-xl` (12px) + `p-2` (8px) → `4px` (`rounded-sm`)
+  - `rounded-xl` (12px) + `p-2.5` (10px) → `2px` (`rounded-xs`)
+  - `rounded-lg` (8px) + `p-1` (4px) → `4px` (`rounded-sm`)
+- **Imbrication aérée (`Padding >= Rayon_externe`, ex. `Card p-4`/`p-5`/`p-6`, `Modal p-5`, `details rounded-xl p-3`/`p-3.5`) :** le coin interne dépasse le centre de courbure externe (`max(0, R_ext - P) = 0px`). On applique un palier optique strictement inférieur au parent (`R_interne < R_externe`) afin de préserver la continuité courbe sans jamais partager le même rayon :
+  - Parent `rounded-2xl` (16px, `P >= 16px`) → enfant en `rounded-xl` (12px) ou `rounded-lg` (8px), jamais `rounded-2xl`.
+  - Parent `rounded-xl` (12px, `P >= 12px`) → enfant en `rounded-lg` (8px), jamais `rounded-xl`.
+  - Parent `rounded-lg` (8px, `P >= 8px`) → enfant en `rounded-sm` (4px), jamais `rounded-lg` ni `rounded-xl`.
+
+#### Convention CSS / Tailwind v4
+
+- Définir `@utility rounded-concentric { border-radius: max(0px, calc(var(--radius-outer, 0px) - var(--radius-pad, 0px))); }` dans `src/index.css`.
+- Lorsque le résultat correspond à une valeur personnalisée (ex. `10px`) ou varie par breakpoint (`sm:`, `court:`), poser `[--radius-outer:...]` et `[--radius-pad:...]` sur le parent et `rounded-concentric` sur l'enfant. Sinon, utiliser directement le token Tailwind équivalent (`rounded-xl`, `rounded-lg`, `rounded-md`, `rounded-sm`, `rounded-xs`).
+- Les primitives partagées (`Card`, `Button`, `EmptyState`, `Badge`, `TextField`) filtrent toute classe `rounded-*` de base présente dans `className` (ou `inputClassName`) pour éviter tout conflit de cascade Tailwind v4.
 
 ## 3. Composants canoniques & micro-copie
 

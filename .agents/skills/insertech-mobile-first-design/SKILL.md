@@ -23,6 +23,7 @@ description: >-
    - Jamais 2 copies de champs montées simultanément (`hidden md:grid` + `md:hidden`) : utiliser un unique arbre DOM ou `matchMedia`.
    - Toujours `className="hidden"` sur `<input type="file">` (jamais `sr-only` hors `h-dvh`).
    - 1 seul `Button variant="primary"` visible par écran/étape ; zéro `rounded-3xl`, `tracking-widest`, `bg-secondary text-app-primary-ink`, `uppercase` systématique hors Écran Public, `transition-all`, `dark:`, couleur `[#...]` ou `confirm()`/`alert()` natifs.
+   - **Rayons concentriques (`DESIGN.md §2.1`)** : tout composant arrondi adjacent aux coins d'un parent (`R_externe`, `Padding`) applique `R_interne = max(0, R_externe - Padding)` (via `rounded-concentric` + `--radius-outer` / `--radius-pad` en imbrication serrée, ou un palier strictement inférieur en imbrication aérée `P >= R_ext` — ne jamais réutiliser le même `rounded-*` que le parent).
 
 ## 2. Procédure de vérification obligatoire
 1. `npm run lint` — doit afficher `Design system : aucun écart.` et `Version ... synchronisée sur toutes les cibles.`.
