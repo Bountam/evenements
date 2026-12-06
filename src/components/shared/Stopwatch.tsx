@@ -126,7 +126,7 @@ export default function Stopwatch({
       {/* Affichage digital télémétrique segmenté */}
       <div
         aria-hidden="true"
-        className={`stopwatch-lcd font-mono font-bold tracking-wider tabular-nums px-4 py-3.5 rounded-2xl border transition-colors duration-200 mb-4 w-full text-center flex items-baseline justify-center gap-1 sm:gap-1.5 ${
+        className={`stopwatch-lcd font-mono font-bold tracking-wider tabular-nums px-4 py-3.5 rounded-xl border transition-colors duration-200 mb-4 w-full text-center flex items-baseline justify-center gap-1 sm:gap-1.5 ${
           state.isRunning ? 'border-app-primary-soft-border' : 'border-app-card-border'
         }`}
       >

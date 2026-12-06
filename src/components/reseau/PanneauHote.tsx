@@ -226,7 +226,7 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
                     type="button"
                     onClick={() => networkManager.getHoteLocal()?.retirerManuelle(t.adresse)}
                     aria-label={`Retirer ${t.nom}`}
-                    className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-app-text-muted hover:text-danger cursor-pointer"
+                    className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-xs text-app-text-muted hover:text-danger cursor-pointer"
                   >
                     <Trash2 size={13} aria-hidden="true" />
                   </button>

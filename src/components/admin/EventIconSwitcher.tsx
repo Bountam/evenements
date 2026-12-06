@@ -132,14 +132,14 @@ export default function EventIconSwitcher({
                       setOpen(false);
                       if (!isCurrent) onSelectEvent(evt);
                     }}
-                    className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors duration-150 ${
+                    className={`w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors duration-150 ${
                       isCurrent
                         ? 'bg-app-primary-soft/70 border-2 border-primary'
                         : 'bg-app-surface-subtle border-app-card-border hover:border-app-primary-soft-border'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="w-9 h-9 rounded-xl bg-app-card border border-app-card-border text-app-primary-ink flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink flex items-center justify-center shrink-0">
                         <Icon size={16} aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">

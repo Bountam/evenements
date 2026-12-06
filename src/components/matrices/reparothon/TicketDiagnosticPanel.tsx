@@ -111,7 +111,7 @@ export default function TicketDiagnosticPanel({
           </div>
         </div>
 
-        <p className="text-sm text-app-text bg-app-input border border-app-card-border rounded-2xl px-4 py-3">
+        <p className="text-sm text-app-text bg-app-input border border-app-card-border rounded-xl px-4 py-3">
           <strong className="text-app-text-muted uppercase text-micro mr-1.5">Symptôme noté :</strong>
           {ticket.initialDiagnosis || 'Aucun détail supplémentaire saisi à l’accueil.'}
         </p>
@@ -151,7 +151,7 @@ export default function TicketDiagnosticPanel({
                 type="button"
                 aria-pressed={checked}
                 onClick={() => onToggleCheck(question.id)}
-                className={`w-full min-h-14 p-3.5 rounded-2xl border-2 text-left cursor-pointer transition-colors flex items-start justify-between gap-3 ${
+                className={`w-full min-h-14 p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors flex items-start justify-between gap-3 ${
                   checked
                     ? 'bg-primary text-secondary border-primary'
                     : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -204,7 +204,7 @@ export default function TicketDiagnosticPanel({
                 type="button"
                 aria-pressed={checked}
                 onClick={() => onToggleCheck(check.id)}
-                className={`w-full min-h-14 p-3.5 rounded-2xl border-2 text-left cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                className={`w-full min-h-14 p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                   checked
                     ? 'bg-primary text-secondary border-primary'
                     : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'

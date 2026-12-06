@@ -197,17 +197,17 @@ export default function PanneauMajTablettes({ onOpenMobileInstall }: PanneauMajT
           Lorsque le cache PC est prêt, toute tablette plus ancienne qui se connecte à l’accueil reçoit automatiquement la mise à jour avec suivi visuel.
         </p>
         <div className="flex flex-wrap gap-2">
-          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-bold cursor-pointer hover:border-primary">
+          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-app-card border border-app-card-border text-xs font-bold cursor-pointer hover:border-primary">
             <FileUp size={14} aria-hidden="true" />
             <span>Choisir un fichier .apk</span>
             <input id="apk-fichier" type="file" accept=".apk,application/vnd.android.package-archive" className="sr-only" onChange={choisirFichier} disabled={chargement} />
           </label>
-          <Button size="sm" onClick={telechargerGithub} disabled={chargement}>
+          <Button size="sm" className="rounded-lg" onClick={telechargerGithub} disabled={chargement}>
             <Download size={14} aria-hidden="true" />
             <span>Télécharger depuis GitHub</span>
           </Button>
           {onOpenMobileInstall && (
-            <Button size="sm" onClick={onOpenMobileInstall}>
+            <Button size="sm" className="rounded-lg" onClick={onOpenMobileInstall}>
               <QrCode size={14} aria-hidden="true" />
               <span>Installer par QR</span>
             </Button>
@@ -225,7 +225,7 @@ export default function PanneauMajTablettes({ onOpenMobileInstall }: PanneauMajT
                 <label htmlFor="apk-version" className="text-xs font-bold text-app-text block">Version de l'APK</label>
                 <input id="apk-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="1.9.0" className={`${champ} font-mono`} />
               </div>
-              <Button variant="primary" size="sm" onClick={envoyer} disabled={reliees === 0}>
+              <Button variant="primary" size="sm" className="rounded-lg" onClick={envoyer} disabled={reliees === 0}>
                 <Send size={14} aria-hidden="true" />
                 <span>Envoyer aux tablettes ({reliees})</span>
               </Button>
@@ -245,7 +245,7 @@ export default function PanneauMajTablettes({ onOpenMobileInstall }: PanneauMajT
                   {texteEnvoi(e)}
                 </span>
                 {['refusee', 'erreur', 'perdue', 'autorisation', 'confirmation'].includes(e.etat) && (
-                  <Button size="sm" onClick={() => networkManager.renvoyerMiseAJour(e.nom)} aria-label={`Renvoyer à ${e.nom}`}>
+                  <Button size="sm" className="rounded-sm" onClick={() => networkManager.renvoyerMiseAJour(e.nom)} aria-label={`Renvoyer à ${e.nom}`}>
                     <RefreshCw size={12} aria-hidden="true" />
                   </Button>
                 )}

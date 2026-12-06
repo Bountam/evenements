@@ -1,4 +1,5 @@
 import React from 'react';
+import { withDefaultRadius } from './Button';
 
 export const fieldLabelClass = 'text-xs font-semibold text-app-text block';
 export const fieldInputClass =
@@ -28,7 +29,7 @@ export default function TextField({ id, label, icon: Icon, error, className = ''
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           {...inputProps}
-          className={`w-full min-h-10 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-sm focus:outline-none focus:border-app-primary-ink transition-colors duration-150 placeholder:text-app-text-muted/75 ${Icon ? 'pl-9' : ''} ${inputClassName}`}
+          className={`w-full min-h-10 bg-app-input border border-app-input-border ${withDefaultRadius('rounded-xl', inputClassName)} px-3 py-2 text-app-text text-sm focus:outline-none focus:border-app-primary-ink transition-colors duration-150 placeholder:text-app-text-muted/75 ${Icon ? 'pl-9' : ''} ${inputClassName}`}
         />
       </div>
       {error && (

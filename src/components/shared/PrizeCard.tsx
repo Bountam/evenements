@@ -41,14 +41,16 @@ export default function PrizeCard({ kind, prize, size }: PrizeCardProps) {
 
   return (
     <div
-      className={`bg-gradient-to-br ${style.gradient} via-app-card to-app-card border-2 ${style.border} shadow-md relative overflow-hidden group ${
-        isLarge ? 'p-3 sm:p-3.5 rounded-2xl flex items-center gap-3.5' : 'p-2.5 rounded-2xl flex flex-col justify-between'
+      className={`bg-gradient-to-br ${style.gradient} via-app-card to-app-card border-2 ${style.border} shadow-md relative overflow-hidden group [--radius-outer:1rem] ${
+        isLarge
+          ? 'p-3 sm:p-3.5 [--radius-pad:0.75rem] sm:[--radius-pad:0.875rem] rounded-2xl flex items-center gap-3.5'
+          : 'p-2.5 [--radius-pad:0.625rem] rounded-2xl flex flex-col justify-between'
       }`}
     >
       <div className={isLarge ? 'contents' : 'flex items-center gap-2 mb-1'}>
         <div
-          className={`rounded-xl bg-white border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm overflow-hidden ${
-            isLarge ? 'w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-2xl p-2' : 'w-14 h-14 xl:w-16 xl:h-16 p-1'
+          className={`rounded-concentric bg-white border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm overflow-hidden ${
+            isLarge ? 'w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 p-2' : 'w-14 h-14 xl:w-16 xl:h-16 p-1'
           }`}
         >
           <PrizeImage

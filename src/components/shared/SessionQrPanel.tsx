@@ -66,7 +66,7 @@ function QrTile({ step, title, icon: Icon, dataUrl, alt, large, children }: QrTi
         <Icon size={14} className="text-app-primary-ink" aria-hidden="true" />
         <span>{title}</span>
       </figcaption>
-      <div className="p-2 bg-white rounded-xl">
+      <div className="p-2 bg-white rounded-lg">
         {dataUrl ? (
           <img src={dataUrl} alt={alt} className={`${large ? 'w-64 h-64' : 'w-36 h-36'} object-contain`} />
         ) : (
@@ -161,12 +161,14 @@ export default function SessionQrPanel({ sessionCode, cle, evenementNom = '' }: 
             onChange={(e) => setSsid(e.target.value)}
             placeholder="Ex. Partage Insertech"
             autoComplete="off"
+            inputClassName="rounded-lg"
           />
           <div className="flex items-end gap-2">
             <TextField
               id="net-wifi-password"
               label="Mot de passe (vide si réseau ouvert)"
               className="flex-grow"
+              inputClassName="rounded-lg"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -175,6 +177,7 @@ export default function SessionQrPanel({ sessionCode, cle, evenementNom = '' }: 
             <Button
               variant="secondary"
               size="icon-sm"
+              className="rounded-lg"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               aria-pressed={showPassword}

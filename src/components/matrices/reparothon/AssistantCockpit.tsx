@@ -207,6 +207,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                 description="Dès qu'un réparateur demande de l'aide ou appelle une table, l'action apparaîtra ici."
                 actionLabel={filter !== 'all' ? 'Voir toutes les actions' : undefined}
                 onAction={filter !== 'all' ? () => changeFilter('all') : undefined}
+                className="rounded-xl"
               />
             ) : (
               <div className="space-y-4">
@@ -222,7 +223,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                 </div>
 
                 {activeAction.kind === 'help' && (
-                  <Card variant="subtle" padding="md" className="border-2 border-warning/40 bg-warning-soft/40 space-y-4">
+                  <Card variant="subtle" padding="md" className="rounded-xl border-2 border-warning/40 bg-warning-soft/40 space-y-4">
                     <div className="space-y-1.5">
                       <Badge tone="warning">
                         Table {activeAction.ticket.extraData?.tableNumber || '?'}
@@ -239,7 +240,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                       variant="primary"
                       size="lg"
                       onClick={() => void resolveHelp(activeAction.ticket)}
-                      className="w-full"
+                      className="w-full rounded-lg"
                     >
                       <CheckCircle size={18} aria-hidden="true" />
                       <span>J'interviens / Résolu</span>
@@ -248,7 +249,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                 )}
 
                 {activeAction.kind === 'call' && (
-                  <Card variant="highlight" padding="md" className="space-y-4">
+                  <Card variant="highlight" padding="md" className="rounded-xl space-y-4">
                     <div className="space-y-1">
                       <h4 className="text-lg font-display font-bold text-app-text">
                         {activeAction.ticket.visitorName} → Table {activeAction.ticket.extraData?.tableNumber || '?'}
@@ -262,7 +263,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                       variant="primary"
                       size="lg"
                       onClick={() => void confirmInstalled(activeAction.ticket)}
-                      className="w-full"
+                      className="w-full rounded-lg"
                     >
                       <CheckCircle size={18} aria-hidden="true" />
                       <span>Installé à la table</span>
@@ -271,7 +272,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                 )}
 
                 {activeAction.kind === 'exit' && (
-                  <Card variant="subtle" padding="md" className="space-y-4">
+                  <Card variant="subtle" padding="md" className="rounded-xl space-y-4">
                     <div className="space-y-1">
                       <h4 className="text-lg font-display font-bold text-app-text">
                         {activeAction.ticket.visitorName} — {activeAction.ticket.objectName}
@@ -286,7 +287,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                       variant="primary"
                       size="lg"
                       onClick={() => confirmExitHandled(activeAction.ticket)}
-                      className="w-full"
+                      className="w-full rounded-lg"
                     >
                       <CheckCircle size={18} aria-hidden="true" />
                       <span>Orientation effectuée</span>
@@ -326,7 +327,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                           variant="primary"
                           size="sm"
                           onClick={() => void resolveHelp(t)}
-                          className="shrink-0"
+                          className="shrink-0 rounded-lg"
                         >
                           <CheckCircle size={15} aria-hidden="true" />
                           <span>J'interviens / Résolu</span>
@@ -365,7 +366,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                           variant="secondary"
                           size="sm"
                           onClick={() => void confirmInstalled(t)}
-                          className="shrink-0"
+                          className="shrink-0 rounded-lg"
                         >
                           <CheckCircle size={15} className="text-app-primary-ink" aria-hidden="true" />
                           <span>Installé à la table</span>
@@ -405,7 +406,7 @@ export default function AssistantCockpit({ tickets, onReload }: AssistantCockpit
                             variant="subtle"
                             size="sm"
                             onClick={() => confirmExitHandled(t)}
-                            className="w-full mt-1"
+                            className="w-full mt-1 rounded-lg"
                           >
                             <CheckCircle size={13} aria-hidden="true" />
                             <span>Orientation effectuée</span>

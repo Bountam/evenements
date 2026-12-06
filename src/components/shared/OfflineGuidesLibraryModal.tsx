@@ -503,7 +503,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
         {/* ONGLET 1 : BIBLIOTHÈQUE DE FICHES */}
         {tab === 'library' && (
           <div className="space-y-3">
-            <Card variant="subtle" padding="sm" className="space-y-2.5">
+            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-app-text-muted">
                   <strong className="text-app-text">
@@ -515,17 +515,18 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   </strong>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  <Button variant="subtle" size="sm" onClick={handlePushGuidesToTablets}>
+                  <Button variant="subtle" size="sm" className="rounded-lg" onClick={handlePushGuidesToTablets}>
                     <Send className="w-3.5 h-3.5" />
                     Pousser sur les tablettes
                   </Button>
-                  <Button variant="subtle" size="sm" onClick={() => void handleExportPack()}>
+                  <Button variant="subtle" size="sm" className="rounded-lg" onClick={() => void handleExportPack()}>
                     <Download className="w-3.5 h-3.5" />
                     Exporter JSON
                   </Button>
                   <Button
                     variant="primary"
                     size="sm"
+                    className="rounded-lg"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Upload className="w-3.5 h-3.5" />
@@ -549,7 +550,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   onChange={(e) => setLibraryFilter(e.target.value)}
                   placeholder="Filtrer les fiches (ex. BSOD, SSD, BitLocker, ThinkPad)…"
                   aria-label="Filtrer la bibliothèque"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-app-card border border-app-card-border text-sm text-app-text"
+                  className="w-full h-10 pl-9 pr-3 rounded-lg bg-app-card border border-app-card-border text-sm text-app-text"
                 />
               </div>
             </Card>
@@ -594,6 +595,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                     <Button
                       variant="subtle"
                       size="icon-sm"
+                      className="rounded-lg"
                       aria-label={`Éditer en Markdown : ${g.title}`}
                       title="Éditer / adapter en Markdown"
                       onClick={() => openGuideInMarkdownEditor(g)}
@@ -604,6 +606,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                       <Button
                         variant="subtle"
                         size="icon-sm"
+                        className="rounded-lg"
                         aria-label={`Lier un article iFixit à ${g.title}`}
                         title="Lier un article iFixit"
                         onClick={() => {
@@ -618,6 +621,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                       <Button
                         variant="danger"
                         size="icon-sm"
+                        className="rounded-lg"
                         aria-label={`Supprimer ${g.title}`}
                         onClick={async () => {
                           await deleteOfflineGuide(g.id);
@@ -850,7 +854,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
         {/* ONGLET 3 : ARCHIVES KIWIX (.ZIM) SUR LE PC HÔTE */}
         {tab === 'kiwix' && !relayed && (
           <div className="space-y-3">
-            <Card variant="subtle" padding="sm" className="space-y-2.5">
+            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <HardDrive className="w-4 h-4 text-app-primary-ink" />
@@ -870,6 +874,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   <Button
                     variant="subtle"
                     size="sm"
+                    className="rounded-lg"
                     onClick={async () => {
                       const r = await openZimFolder();
                       if (!r.ok && r.error) showToast(r.error, 'warning');
@@ -881,6 +886,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   <Button
                     variant="primary"
                     size="sm"
+                    className="rounded-lg"
                     disabled={zimBusy}
                     onClick={async () => {
                       setZimBusy(true);
@@ -921,7 +927,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
             {zimStatus.archives.length > 0 ? (
               <div className="space-y-1.5">
                 {zimStatus.archives.map((arch) => (
-                  <Card key={arch.id} padding="sm" className="flex items-center justify-between gap-2">
+                  <Card key={arch.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Badge tone="success">{arch.category}</Badge>
@@ -936,7 +942,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                 ))}
               </div>
             ) : (
-              <Card variant="subtle" padding="sm" className="space-y-2">
+              <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
                 <p className="text-xs font-bold text-app-text">
                   Archives .zim recommandées (à copier dans le dossier encyclopédie puis Recharger) :
                 </p>
@@ -944,7 +950,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   {RECOMMENDED_ZIM_PACKAGES.map((pkg) => (
                     <div
                       key={pkg.name}
-                      className="rounded-xl bg-app-card border border-app-card-border p-2.5 text-xs space-y-0.5"
+                      className="rounded-lg bg-app-card border border-app-card-border p-2.5 text-xs space-y-0.5"
                     >
                       <p className="font-mono font-bold text-app-primary-ink break-all">
                         {pkg.name}
@@ -971,10 +977,11 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   icon={StickyNote}
                   title="Aucune note d’atelier"
                   description="Les astuces publiées par les réparateurs durant l’événement apparaîtront ici."
+                  className="rounded-xl"
                 />
               ) : (
                 workshopNotes.map((note) => (
-                  <Card key={note.id} padding="sm" className="space-y-2">
+                  <Card key={note.id} padding="sm" className="rounded-xl space-y-2">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -989,6 +996,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                         <Button
                           variant="secondary"
                           size="sm"
+                          className="rounded-lg"
                           onClick={() => promoteNoteToGuide(note)}
                         >
                           Promouvoir en fiche
@@ -996,6 +1004,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                         <Button
                           variant="danger"
                           size="icon-sm"
+                          className="rounded-lg"
                           aria-label="Supprimer cette note"
                           onClick={async () => {
                             await networkManager.writeToDatabase('workshopNotes', 'delete', note.id);
@@ -1022,7 +1031,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                 </p>
               ) : (
                 feedbackList.map((fb) => (
-                  <Card key={fb.id} padding="sm" className="flex items-center justify-between gap-2">
+                  <Card key={fb.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Badge tone={fb.vote === 'utile' ? 'success' : 'warning'}>
@@ -1050,6 +1059,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                       <Button
                         variant="subtle"
                         size="sm"
+                        className="rounded-lg"
                         onClick={async () => {
                           await networkManager.writeToDatabase('guideFeedback', 'put', {
                             ...fb,
@@ -1081,7 +1091,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
 
         {tab === 'ifixit' && !relayed && !preview && (
           <div className="space-y-4">
-            <Card variant="subtle" padding="sm" className="space-y-2">
+            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
                   <KeyRound size={14} className="text-app-primary-ink" aria-hidden="true" />
@@ -1096,11 +1106,12 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   placeholder="ifx_..."
-                  className="flex-1 min-w-40 bg-app-card border border-app-input-border rounded-xl px-3 py-2 min-h-10 text-xs text-app-text font-mono"
+                  className="flex-1 min-w-40 bg-app-card border border-app-input-border rounded-lg px-3 py-2 min-h-10 text-xs text-app-text font-mono"
                 />
                 <Button
                   variant="subtle"
                   size="sm"
+                  className="rounded-lg"
                   onClick={() => {
                     setIfixitApiKey(apiKeyInput);
                     setHasKey(hasIfixitApiKey());
@@ -1113,6 +1124,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                 <Button
                   variant="subtle"
                   size="sm"
+                  className="rounded-lg"
                   disabled={testingKey || !hasKey}
                   onClick={async () => {
                     setTestingKey(true);
@@ -1166,6 +1178,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                     <Button
                       variant="danger"
                       size="icon-sm"
+                      className="rounded-lg"
                       aria-label={`Retirer le lien ${l.title}`}
                       onClick={async () => {
                         await unlinkIfixitArticle(targetGuide.id, l);
@@ -1220,6 +1233,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                       <Button
                         variant="subtle"
                         size="sm"
+                        className="rounded-lg"
                         disabled={isBusy}
                         aria-label={`Aperçu de ${res.title}`}
                         onClick={() => void handlePreview(res)}
@@ -1230,6 +1244,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
                       <Button
                         variant={isLinked ? 'secondary' : 'primary'}
                         size="sm"
+                        className="rounded-lg"
                         disabled={isBusy || !targetGuide || isLinked}
                         aria-label={`Lier ${res.title} à la fiche`}
                         onClick={() => void handleLink(res)}

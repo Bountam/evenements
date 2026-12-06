@@ -65,7 +65,7 @@ export default function WorkRoleBar({ event, activeRole, onSelectRole, isTablet 
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs hover:border-primary/60 transition-colors cursor-pointer flex items-center gap-2"
+          className="min-h-11 px-4 py-2 rounded-sm bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs hover:border-primary/60 transition-colors cursor-pointer flex items-center gap-2"
         >
           <ArrowLeftRight size={15} className="text-app-primary-ink" aria-hidden="true" />
           <span>Changer mon rôle</span>
@@ -82,7 +82,7 @@ export default function WorkRoleBar({ event, activeRole, onSelectRole, isTablet 
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => handlePick(role)}
-                className={`min-h-24 p-4 rounded-2xl border-2 flex flex-col items-start justify-center gap-1.5 text-left transition-colors cursor-pointer ${
+                className={`min-h-24 p-4 rounded-xl border-2 flex flex-col items-start justify-center gap-1.5 text-left transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                     : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'

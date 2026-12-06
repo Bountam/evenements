@@ -367,6 +367,7 @@ export default function FormateurEvaluationPanel({ attendees, onReload }: Format
             icon={GraduationCap}
             title="Aucun formé inscrit pour le moment"
             description="Inscrivez des participants depuis l'onglet Présences & Inscriptions pour démarrer l'évaluation."
+            className="rounded-xl"
           />
         ) : viewMode === 'guided' && currentLearner ? (
           <div className="space-y-3">

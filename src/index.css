@@ -202,6 +202,11 @@ body.dark {
   box-shadow: var(--app-shadow-card);
 }
 
+/* Rayon de bordure concentrique : R_interne = max(0, R_externe - Padding) */
+@utility rounded-concentric {
+  border-radius: max(0px, calc(var(--radius-outer, 0px) - var(--radius-pad, 0px)));
+}
+
 @utility glass-panel {
   background: var(--app-header);
   backdrop-filter: blur(12px);

@@ -1304,7 +1304,7 @@ export default function ReparothonMatrix({
                   <span className="font-semibold text-app-text">{formatPublicShortName(activeCelebration.visitorName)}</span> a été sauvé par{' '}
                   <span className="font-semibold text-app-text">{activeCelebration.techName}</span> !
                 </p>
-                <div className="inline-block bg-app-primary-soft border border-app-primary-soft-border px-6 py-2.5 rounded-2xl text-app-primary-ink font-mono text-xl font-bold">
+                <div className="inline-block bg-app-primary-soft border border-app-primary-soft-border px-6 py-2.5 rounded-xl text-app-primary-ink font-mono text-xl font-bold">
                   {(() => {
                     const cCo2 = activeCelebration.co2Kg ?? Math.round((activeCelebration.weightKg || 1.5) * 72);
                     const cKm = computeCo2Equivalences(cCo2).carKm;
@@ -1630,7 +1630,7 @@ export default function ReparothonMatrix({
                     : setWizardScreen('category')
                 }
                 aria-current={wizardStep === 1 ? 'step' : undefined}
-                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-sm sm:rounded-lg court:rounded-sm border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 1
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 1
@@ -1639,7 +1639,7 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xs flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 1
                       ? 'bg-secondary text-primary'
                       : wizardStep > 1
@@ -1662,7 +1662,7 @@ export default function ReparothonMatrix({
                     : setWizardScreen('domain')
                 }
                 aria-current={wizardStep === 2 ? 'step' : undefined}
-                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-sm sm:rounded-lg court:rounded-sm border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 2
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 2
@@ -1671,7 +1671,7 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xs flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 2
                       ? 'bg-secondary text-primary'
                       : wizardStep > 2
@@ -1690,7 +1690,7 @@ export default function ReparothonMatrix({
                 type="button"
                 onClick={handleProceedToParticipant}
                 aria-current={wizardStep === 3 ? 'step' : undefined}
-                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
+                className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-sm sm:rounded-lg court:rounded-sm border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                   wizardStep === 3
                     ? 'bg-primary text-secondary border-primary font-black shadow-md'
                     : wizardStep > 3
@@ -1699,7 +1699,7 @@ export default function ReparothonMatrix({
                 }`}
               >
                 <span
-                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xs flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                     wizardStep === 3
                       ? 'bg-secondary text-primary'
                       : wizardStep > 3
@@ -1719,14 +1719,14 @@ export default function ReparothonMatrix({
                   type="button"
                   onClick={handleProceedToVolunteer}
                   aria-current={wizardStep === 4 ? 'step' : undefined}
-                  className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-xl border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
+                  className={`min-h-12 court:min-h-10 p-2 sm:p-2.5 court:px-3 court:py-2 rounded-sm sm:rounded-lg court:rounded-sm border-2 transition-colors cursor-pointer flex flex-col sm:flex-row court:flex-row items-center justify-center sm:justify-start court:justify-start gap-1 sm:gap-2.5 text-center sm:text-left court:text-left ${
                     wizardStep === 4
                       ? 'bg-primary text-secondary border-primary font-black shadow-md'
                       : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xs flex items-center justify-center font-display font-black text-xs sm:text-sm shrink-0 ${
                       wizardStep === 4 ? 'bg-secondary text-primary' : 'bg-app-card text-app-text-muted'
                     }`}
                   >
@@ -1836,7 +1836,7 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`min-w-0 min-h-24 p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer ${
+                      className={`min-w-0 min-h-24 p-3 rounded-xl border-2 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -1856,7 +1856,7 @@ export default function ReparothonMatrix({
                   <button
                     type="button"
                     onClick={() => setWizardScreen('cart')}
-                    className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                    className="min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                   >
                     <ArrowLeft size={16} aria-hidden="true" />
                     <span>
@@ -1911,7 +1911,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('category')}
-                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                  className="min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -1995,7 +1995,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('brand')}
-                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                  className="min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -2005,7 +2005,7 @@ export default function ReparothonMatrix({
                   <button
                     type="button"
                     onClick={() => setWizardScreen('domain')}
-                    className="min-h-14 px-6 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center gap-2 shadow-lg"
+                    className="min-h-14 px-6 py-3 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center gap-2 shadow-lg"
                   >
                     <span>Continuer</span>
                     <ArrowRight size={18} aria-hidden="true" />
@@ -2034,7 +2034,7 @@ export default function ReparothonMatrix({
                   type="button"
                   aria-pressed={draftProblemDomain === 'materiel'}
                   onClick={() => handleSelectDomain('materiel')}
-                  className={`min-h-28 p-5 rounded-2xl border-2 flex items-center justify-between gap-4 transition-colors cursor-pointer ${
+                  className={`min-h-28 p-5 rounded-xl border-2 flex items-center justify-between gap-4 transition-colors cursor-pointer ${
                     draftProblemDomain === 'materiel'
                       ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                       : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -2071,7 +2071,7 @@ export default function ReparothonMatrix({
                   type="button"
                   aria-pressed={draftProblemDomain === 'logiciel'}
                   onClick={() => handleSelectDomain('logiciel')}
-                  className={`min-h-28 p-5 rounded-2xl border-2 flex items-center justify-between gap-4 transition-colors cursor-pointer ${
+                  className={`min-h-28 p-5 rounded-xl border-2 flex items-center justify-between gap-4 transition-colors cursor-pointer ${
                     draftProblemDomain === 'logiciel'
                       ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                       : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -2109,7 +2109,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('model')}
-                  className="min-h-12 px-4 py-2.5 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
+                  className="min-h-12 px-4 py-2.5 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -2171,7 +2171,7 @@ export default function ReparothonMatrix({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => toggleSymptom(problem.id)}
-                      className={`min-h-16 p-3 rounded-2xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 text-left ${
+                      className={`min-h-16 p-3 rounded-xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 text-left ${
                         isSelected
                           ? 'bg-primary text-secondary border-primary font-black shadow-lg'
                           : 'bg-app-input text-app-text border-app-card-border hover:border-primary/60'
@@ -2179,7 +2179,7 @@ export default function ReparothonMatrix({
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                             isSelected ? 'bg-secondary/20 text-secondary' : 'bg-app-primary-soft text-app-primary-ink'
                           }`}
                         >
@@ -2201,7 +2201,7 @@ export default function ReparothonMatrix({
               </div>
 
               {draftSymptoms.length > 0 && (
-                <div className="bg-app-input border border-app-card-border rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-app-input border border-app-card-border rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-micro uppercase font-black text-app-text-muted mr-1">
                       Sélection ({draftSymptoms.length}) :
@@ -2209,7 +2209,7 @@ export default function ReparothonMatrix({
                     {draftSymptoms.map((s) => (
                       <span
                         key={s}
-                        className="text-xs bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border px-2.5 py-0.5 rounded-lg font-bold"
+                        className="text-xs bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border px-2.5 py-0.5 rounded-sm font-bold"
                       >
                         {s}
                       </span>
@@ -2252,7 +2252,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('domain')}
-                  className="min-h-11 px-4 py-2 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -2261,7 +2261,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={handleProceedToPrecision}
-                  className="min-h-12 px-8 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                  className="min-h-12 px-8 py-3 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
                 >
                   <span>Continuer</span>
                   <ArrowRight size={18} aria-hidden="true" />
@@ -2321,7 +2321,7 @@ export default function ReparothonMatrix({
               )}
 
               <div
-                className="p-3.5 rounded-2xl bg-app-input border border-app-card-border space-y-2.5"
+                className="p-3.5 rounded-xl bg-app-input border border-app-card-border space-y-2.5"
                 role="group"
                 aria-label="État rapide de l'appareil"
               >
@@ -2339,7 +2339,7 @@ export default function ReparothonMatrix({
                         onClick={() =>
                           setDraftPowerState((prev) => (prev === stateKey ? undefined : stateKey))
                         }
-                        className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                        className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                           active
                             ? 'bg-primary text-secondary border-primary font-black'
                             : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
@@ -2355,7 +2355,7 @@ export default function ReparothonMatrix({
                     type="button"
                     aria-pressed={draftHasCharger}
                     onClick={() => setDraftHasCharger((prev) => !prev)}
-                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                    className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                       draftHasCharger
                         ? 'bg-primary text-secondary border-primary font-black'
                         : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
@@ -2369,7 +2369,7 @@ export default function ReparothonMatrix({
                     type="button"
                     aria-pressed={draftHasBackup}
                     onClick={() => setDraftHasBackup((prev) => !prev)}
-                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                    className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                       draftHasBackup
                         ? 'bg-success/20 text-success border-success font-black'
                         : 'bg-app-card text-app-text border-app-card-border hover:border-primary/60'
@@ -2383,7 +2383,7 @@ export default function ReparothonMatrix({
                     type="button"
                     aria-pressed={draftLiquidOrDrop}
                     onClick={() => setDraftLiquidOrDrop((prev) => !prev)}
-                    className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                    className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                       draftLiquidOrDrop
                         ? 'bg-danger/15 text-danger border-danger font-black'
                         : 'bg-app-card text-app-text border-app-card-border hover:border-danger/60'
@@ -2399,7 +2399,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('symptoms')}
-                  className="min-h-11 px-4 py-2 rounded-2xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="min-h-11 px-4 py-2 rounded-xl bg-app-input border border-app-card-border text-app-text font-display font-bold uppercase text-xs sm:text-sm hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span>Retour</span>
@@ -2408,7 +2408,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={handleProceedToCart}
-                  className="min-h-12 px-8 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                  className="min-h-12 px-8 py-3 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-sm sm:text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
                 >
                   <span>Continuer</span>
                   <ArrowRight size={18} aria-hidden="true" />
@@ -2454,7 +2454,7 @@ export default function ReparothonMatrix({
                   return (
                     <div
                       key={dev.id}
-                      className="p-4 rounded-2xl bg-app-input border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-xl bg-app-input border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -2478,7 +2478,7 @@ export default function ReparothonMatrix({
                           aria-label={`Système d'exploitation de ${devName}`}
                           value={dev.os}
                           onChange={(e) => handleUpdateQueuedDeviceOS(dev.id, e.target.value as OperatingSystem)}
-                          className="min-h-11 px-2.5 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-mono font-bold text-app-text focus:outline-none focus:border-primary cursor-pointer"
+                          className="min-h-11 px-2.5 py-2 rounded-lg bg-app-card border border-app-card-border text-xs font-mono font-bold text-app-text focus:outline-none focus:border-primary cursor-pointer"
                         >
                           {OS_BUTTONS.map((osOpt) => (
                             <option key={osOpt.id} value={osOpt.id}>
@@ -2490,7 +2490,7 @@ export default function ReparothonMatrix({
                         <button
                           type="button"
                           onClick={() => handleEditQueuedDevice(dev)}
-                          className="min-h-11 px-3.5 py-2 rounded-xl bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-1.5"
+                          className="min-h-11 px-3.5 py-2 rounded-lg bg-app-card border border-app-card-border text-xs font-display font-bold uppercase text-app-text hover:border-primary/50 transition-colors cursor-pointer flex items-center gap-1.5"
                         >
                           <Edit3 size={14} className="text-app-primary-ink" aria-hidden="true" />
                           <span>Modifier</span>
@@ -2500,7 +2500,7 @@ export default function ReparothonMatrix({
                           type="button"
                           onClick={() => handleRemoveQueuedDevice(dev.id)}
                           aria-label={`Retirer l'appareil ${devName}`}
-                          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-app-card border border-app-card-border text-app-text-muted hover:text-danger hover:border-danger/40 transition-colors cursor-pointer"
+                          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-app-card border border-app-card-border text-app-text-muted hover:text-danger hover:border-danger/40 transition-colors cursor-pointer"
                         >
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
@@ -2514,7 +2514,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={handleStartNewDeviceFromCart}
-                  className="min-h-14 px-5 py-3.5 rounded-2xl bg-app-primary-soft border-2 border-primary text-app-primary-ink font-display font-black uppercase tracking-wider text-sm hover:bg-primary/25 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2"
+                  className="min-h-14 px-5 py-3.5 rounded-xl bg-app-primary-soft border-2 border-primary text-app-primary-ink font-display font-black uppercase tracking-wider text-sm hover:bg-primary/25 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Plus size={18} aria-hidden="true" />
                   <span>+ Ajouter un autre appareil</span>
@@ -2523,7 +2523,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('participant')}
-                  className="min-h-14 px-8 py-3.5 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-xl"
+                  className="min-h-14 px-8 py-3.5 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-base hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-xl"
                 >
                   <span>Inscrire le participant</span>
                   <ArrowRight size={18} aria-hidden="true" />
@@ -2552,7 +2552,7 @@ export default function ReparothonMatrix({
                 <button
                   type="button"
                   onClick={() => setWizardScreen('cart')}
-                  className="min-h-9 px-3 py-1 rounded-xl bg-app-card border border-app-card-border text-xs font-bold text-app-primary-ink hover:border-primary/50 cursor-pointer shrink-0"
+                  className="min-h-9 px-3 py-1 rounded-sm bg-app-card border border-app-card-border text-xs font-bold text-app-primary-ink hover:border-primary/50 cursor-pointer shrink-0"
                 >
                   Modifier les appareils
                 </button>
@@ -2647,7 +2647,7 @@ export default function ReparothonMatrix({
                   renderSubmitActions={() => (
                     <button
                       type="submit"
-                      className="min-h-12 px-6 py-3 rounded-2xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-xs sm:text-sm hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                      className="min-h-12 px-6 py-3 rounded-xl bg-primary text-secondary font-display font-black uppercase tracking-wider text-xs sm:text-sm hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
                     >
                       <CheckCircle size={18} aria-hidden="true" />
                       <span>
@@ -2800,7 +2800,7 @@ export default function ReparothonMatrix({
             {technicians.map((t) => (
               <div
                 key={t.id}
-                className="p-3.5 rounded-2xl bg-app-input/70 border border-app-card-border flex flex-col justify-between gap-2.5"
+                className="p-3.5 rounded-xl bg-app-input/70 border border-app-card-border flex flex-col justify-between gap-2.5"
               >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -2957,7 +2957,7 @@ export default function ReparothonMatrix({
                   return (
                     <div
                       key={t.id}
-                      className="p-4 rounded-2xl bg-app-input/70 border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="p-4 rounded-xl bg-app-input/70 border border-app-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -3008,7 +3008,7 @@ export default function ReparothonMatrix({
                           ) : null}
                         </p>
 
-                        <div className="text-xs text-app-text-muted font-sans bg-app-card p-3 rounded-xl mt-2 space-y-2 border border-app-card-border">
+                        <div className="text-xs text-app-text-muted font-sans bg-app-card p-3 rounded-lg mt-2 space-y-2 border border-app-card-border">
                           <div className="flex flex-wrap gap-1.5">
                             <span className="text-micro bg-secondary/20 text-app-text border border-secondary/30 px-2 py-0.5 rounded font-mono font-bold uppercase">
                               Catégorie: {t.objectCategory.replace('_', ' ')}
@@ -3040,7 +3040,7 @@ export default function ReparothonMatrix({
                             aria-label={`Assigner un technicien pour ${t.objectName}`}
                             onChange={(e) => handleAssignTicket(t.id, e.target.value)}
                             defaultValue=""
-                            className="bg-app-input border border-app-input-border rounded-xl px-3 py-2 min-h-10 text-app-text text-xs focus:outline-none focus:border-primary transition-colors"
+                            className="bg-app-input border border-app-input-border rounded-lg px-3 py-2 min-h-10 text-app-text text-xs focus:outline-none focus:border-primary transition-colors"
                           >
                             <option value="" disabled>
                               Assigner à...
@@ -3067,7 +3067,7 @@ export default function ReparothonMatrix({
                                   objectName: t.objectName
                                 });
                               }}
-                              className="min-h-10 px-3.5 py-1.5 rounded-xl bg-primary text-secondary text-micro font-bold font-display uppercase hover:opacity-90 active:scale-95 transition-opacity cursor-pointer"
+                              className="min-h-10 px-3.5 py-1.5 rounded-lg bg-primary text-secondary text-micro font-bold font-display uppercase hover:opacity-90 active:scale-95 transition-opacity cursor-pointer"
                             >
                               Réparé
                             </button>
@@ -3082,7 +3082,7 @@ export default function ReparothonMatrix({
                                   objectName: t.objectName
                                 });
                               }}
-                              className="min-h-10 px-3.5 py-1.5 rounded-xl bg-success/15 text-success border border-success/30 text-micro font-bold font-display uppercase hover:bg-success/25 active:scale-95 transition-colors cursor-pointer"
+                              className="min-h-10 px-3.5 py-1.5 rounded-lg bg-success/15 text-success border border-success/30 text-micro font-bold font-display uppercase hover:bg-success/25 active:scale-95 transition-colors cursor-pointer"
                             >
                               Réparable
                             </button>
@@ -3097,7 +3097,7 @@ export default function ReparothonMatrix({
                                   objectName: t.objectName
                                 });
                               }}
-                              className="min-h-10 px-3.5 py-1.5 rounded-xl bg-danger/15 text-danger border border-danger/30 text-micro font-bold font-display uppercase hover:bg-danger/25 active:scale-95 transition-colors cursor-pointer"
+                              className="min-h-10 px-3.5 py-1.5 rounded-lg bg-danger/15 text-danger border border-danger/30 text-micro font-bold font-display uppercase hover:bg-danger/25 active:scale-95 transition-colors cursor-pointer"
                             >
                               Irréparable
                             </button>
@@ -3108,7 +3108,7 @@ export default function ReparothonMatrix({
                           type="button"
                           onClick={() => handleDeleteTicket(t.id)}
                           aria-label={`Supprimer le diagnostic de ${t.visitorName}`}
-                          className="min-h-10 min-w-10 flex items-center justify-center rounded-xl text-app-text-muted hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+                          className="min-h-10 min-w-10 flex items-center justify-center rounded-lg text-app-text-muted hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
                         >
                           <Trash2 size={15} />
                         </button>

@@ -174,7 +174,7 @@ export default function RaffleSpinner({
             className={
               compact
                 ? 'relative h-24 sm:h-28 w-full rounded-xl bg-app-input border-2 border-primary/50 shadow-inner flex items-center justify-center overflow-hidden px-3'
-                : 'relative h-[clamp(8rem,14vw,14rem)] w-full max-w-5xl rounded-2xl bg-app-input border-2 border-primary/50 shadow-inner flex items-center justify-center overflow-hidden px-4'
+                : 'relative h-[clamp(8rem,14vw,14rem)] w-full max-w-5xl rounded-xl bg-app-input border-2 border-primary/50 shadow-inner flex items-center justify-center overflow-hidden px-4'
             }
             style={{ perspective: '600px' }}
           >
@@ -275,7 +275,7 @@ export default function RaffleSpinner({
             className={
               compact
                 ? 'min-h-14 max-w-full flex items-center justify-center px-4 py-2 rounded-xl bg-app-primary-soft border-2 border-primary/50 mt-2 podium-shimmer shadow-sm'
-                : 'min-h-[84px] max-w-full flex items-center justify-center px-6 py-3 rounded-2xl bg-app-primary-soft border-2 border-primary/50 mt-3 podium-shimmer shadow-lg'
+                : 'min-h-[84px] max-w-full flex items-center justify-center px-6 py-3 rounded-xl bg-app-primary-soft border-2 border-primary/50 mt-3 podium-shimmer shadow-lg'
             }
           >
             <h2

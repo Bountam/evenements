@@ -124,7 +124,7 @@ export default function AdminMapAndGodMode({
               return (
                 <div
                   key={tech.id}
-                  className="p-4 rounded-2xl bg-app-input border border-app-card-border flex flex-col justify-between gap-3"
+                  className="p-4 rounded-xl bg-app-input border border-app-card-border flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -146,7 +146,7 @@ export default function AdminMapAndGodMode({
                           const elapsedMin = Math.max(0, Math.floor((now - startAt) / 60000));
                           const tone = elapsedMin > 45 ? 'late' : elapsedMin >= 30 ? 'warn' : 'ok';
                           return (
-                            <div key={t.id} className="p-2.5 rounded-xl bg-app-card border border-app-card-border space-y-1.5">
+                            <div key={t.id} className="p-2.5 rounded-lg bg-app-card border border-app-card-border space-y-1.5">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-bold text-app-text truncate">{t.objectName}</span>
                                 <span
@@ -196,7 +196,7 @@ export default function AdminMapAndGodMode({
                       aria-label={`Assigner un appareil supplémentaire à ${tech.name}`}
                       value=""
                       onChange={(e) => assignTicketToTech(e.target.value, tech)}
-                      className="w-full bg-app-card border border-app-card-border rounded-xl px-3 py-2 min-h-10 text-xs text-app-text cursor-pointer"
+                      className="w-full bg-app-card border border-app-card-border rounded-lg px-3 py-2 min-h-10 text-xs text-app-text cursor-pointer"
                     >
                       <option value="" disabled>
                         {activeForTech.length > 0 ? '+ Assigner un 2e appareil...' : '+ Assigner un appareil...'}

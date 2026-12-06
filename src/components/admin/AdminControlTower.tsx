@@ -146,12 +146,12 @@ function CardActionMenu({
         <EllipsisVertical size={16} aria-hidden="true" />
       </Button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-40 w-56 p-1.5 rounded-2xl bg-app-card border border-app-card-border shadow-xl flex flex-col gap-1">
+        <div className="absolute right-0 top-full mt-1 z-40 w-56 p-1.5 rounded-2xl [--radius-outer:1rem] [--radius-pad:0.375rem] bg-app-card border border-app-card-border shadow-xl flex flex-col gap-1">
           {status !== 'en_cours' && (
             <Button
               size="sm"
               variant="ghost"
-              className="w-full !justify-start"
+              className="w-full !justify-start rounded-concentric"
               onClick={() => {
                 setOpen(false);
                 void onChangeStatus(event, 'en_cours');
@@ -165,7 +165,7 @@ function CardActionMenu({
             <Button
               size="sm"
               variant="ghost"
-              className="w-full !justify-start"
+              className="w-full !justify-start rounded-concentric"
               onClick={() => {
                 setOpen(false);
                 void onChangeStatus(event, 'a_venir');
@@ -179,7 +179,7 @@ function CardActionMenu({
             <Button
               size="sm"
               variant="ghost"
-              className="w-full !justify-start"
+              className="w-full !justify-start rounded-concentric"
               onClick={() => {
                 setOpen(false);
                 void onChangeStatus(event, 'termine');
@@ -193,7 +193,7 @@ function CardActionMenu({
             <Button
               size="sm"
               variant="ghost"
-              className="w-full !justify-start"
+              className="w-full !justify-start rounded-concentric"
               onClick={() => {
                 setOpen(false);
                 void onChangeStatus(event, 'archive');
@@ -206,7 +206,7 @@ function CardActionMenu({
           <Button
             size="sm"
             variant="ghost"
-            className="w-full !justify-start"
+            className="w-full !justify-start rounded-concentric"
             onClick={() => {
               setOpen(false);
               onOpenImpactReport(event);
@@ -219,7 +219,7 @@ function CardActionMenu({
           <Button
             size="sm"
             variant="ghost"
-            className="w-full !justify-start text-danger hover:bg-danger-soft"
+            className="w-full !justify-start rounded-concentric text-danger hover:bg-danger-soft"
             onClick={() => void handleDelete()}
           >
             <Trash2 size={14} aria-hidden="true" />
@@ -376,7 +376,7 @@ export default function AdminControlTower({
               {(close) => (
                 <>
                   {mismatchedClientVersions.length > 0 && (
-                    <div className="px-2.5 py-1.5 rounded-xl bg-warning-soft border border-warning-border text-warning text-micro font-semibold flex items-center gap-1.5">
+                    <div className="px-2.5 py-1.5 rounded-lg bg-warning-soft border border-warning-border text-warning text-micro font-semibold flex items-center gap-1.5">
                       <AlertTriangle size={13} aria-hidden="true" />
                       <span>Tablette en {mismatchedClientVersions[0]} (PC {currentVersion})</span>
                     </div>

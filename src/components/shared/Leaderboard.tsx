@@ -211,7 +211,7 @@ export default function Leaderboard({
           {/* LISTE DYNAMIQUE DES PARTICIPANTS (Poursuite : 4e rang et suivants) */}
           <ScrollZone className="flex-1 min-h-0 space-y-2 pr-1">
             {pursuitParticipants.length === 0 ? (
-              <div className="py-6 px-4 rounded-2xl bg-app-surface-subtle/60 border border-dashed border-app-card-border text-center flex flex-col items-center justify-center my-auto">
+              <div className="py-6 px-4 rounded-xl bg-app-surface-subtle/60 border border-dashed border-app-card-border text-center flex flex-col items-center justify-center my-auto">
                 <Sparkles size={24} className="text-app-primary-ink mb-2" aria-hidden="true" />
                 <h5 className="text-kiosk-body font-bold text-app-text font-display">
                   Places disponibles dans le classement

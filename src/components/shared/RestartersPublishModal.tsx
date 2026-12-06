@@ -254,7 +254,7 @@ export default function RestartersPublishModal({
               <button
                 type="button"
                 onClick={() => setTargetMode('create')}
-                className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                   targetMode === 'create'
                     ? 'bg-primary text-secondary border-primary'
                     : 'bg-app-card text-app-text border-app-card-border'
@@ -265,7 +265,7 @@ export default function RestartersPublishModal({
               <button
                 type="button"
                 onClick={() => setTargetMode('existing')}
-                className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                   targetMode === 'existing'
                     ? 'bg-primary text-secondary border-primary'
                     : 'bg-app-card text-app-text border-app-card-border'

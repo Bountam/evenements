@@ -739,7 +739,7 @@ export default function IfixitGuidesPanel({
                   placeholder="Coller la clé iFixit…"
                   className="flex-1 h-9 px-3 rounded-lg bg-app-surface-subtle border border-app-card-border text-xs text-app-text"
                 />
-                <Button type="submit" variant="primary" size="sm">
+                <Button type="submit" variant="primary" size="sm" className="rounded-lg">
                   Tester & enregistrer
                 </Button>
               </div>
@@ -808,7 +808,7 @@ export default function IfixitGuidesPanel({
                     disabled={openingArticleId !== null}
                     className="w-full text-left rounded-xl bg-app-card border border-app-card-border hover:border-app-primary-soft-border p-2.5 flex items-center gap-3 transition-colors"
                   >
-                    <div className="w-16 h-12 rounded-lg bg-app-surface-subtle border border-app-card-border overflow-hidden shrink-0 flex items-center justify-center">
+                    <div className="w-16 h-12 rounded-xs bg-app-surface-subtle border border-app-card-border overflow-hidden shrink-0 flex items-center justify-center">
                       {thumb ? (
                         <img src={thumb} alt="" className="w-full h-full object-cover" />
                       ) : (

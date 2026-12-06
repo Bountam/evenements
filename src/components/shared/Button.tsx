@@ -3,8 +3,15 @@ import React from 'react';
 export type ButtonVariant = 'primary' | 'secondary' | 'subtle' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm';
 
+const HAS_BASE_RADIUS = /(?:^|\s)rounded(?:-(?:none|xs|sm|md|lg|xl|2xl|full|concentric|\[[^\]]+\]))?(?=\s|$)/;
+
+/** Retourne le rayon par défaut si `className` ne fournit pas déjà une classe `rounded-*` de base. */
+export function withDefaultRadius(fallbackRadius: string, className = ''): string {
+  return HAS_BASE_RADIUS.test(className) ? '' : fallbackRadius;
+}
+
 const BASE =
-  'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-secondary font-bold shadow-xs hover:brightness-95',
@@ -36,5 +43,11 @@ export default function Button({
   className = '',
   ...rest
 }: ButtonProps) {
-  return <button type={type} className={`${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`} {...rest} />;
+  return (
+    <button
+      type={type}
+      className={`${BASE} ${withDefaultRadius('rounded-xl', className)} ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      {...rest}
+    />
+  );
 }

@@ -474,7 +474,7 @@ export default function RepairToolboxPanel({
               </Badge>
             </div>
 
-            <div className="rounded-2xl bg-app-surface-subtle border-2 border-app-primary-soft-border p-5">
+            <div className="rounded-xl bg-app-surface-subtle border-2 border-app-primary-soft-border p-5">
               <code className="block font-mono text-xl sm:text-2xl font-bold text-app-text whitespace-pre-wrap break-all leading-relaxed select-all">
                 {zoomedCommand.command}
               </code>

@@ -479,6 +479,7 @@ export default function DiagnosticDecisionTree({
                       <Button
                         variant="subtle"
                         size="sm"
+                        className="rounded-lg"
                         onClick={() => onOpenGuide(step.recommendedGuideId!)}
                       >
                         <BookOpenCheck className="w-3.5 h-3.5" />
@@ -732,7 +733,7 @@ export default function DiagnosticDecisionTree({
                       <span className={`text-xs font-bold ${checked ? 'line-through text-app-text-muted' : 'text-app-text'}`}>
                         {item.label}
                       </span>
-                      <Badge tone={categoryTone}>{categoryLabel}</Badge>
+                      <Badge tone={categoryTone} className="rounded-sm">{categoryLabel}</Badge>
                     </div>
                   </button>
                 );

@@ -501,13 +501,13 @@ export default function EventCreationWizard({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => handlePickType(matrix)}
-                    className={`p-3.5 rounded-2xl border text-left flex items-start gap-3 cursor-pointer transition-colors duration-150 ${
+                    className={`p-3.5 rounded-xl border text-left flex items-start gap-3 cursor-pointer transition-colors duration-150 ${
                       selected
                         ? 'bg-app-primary-soft/70 border-2 border-primary'
                         : 'bg-app-surface-subtle border-app-card-border hover:border-app-primary-soft-border'
                     }`}
                   >
-                    <span className="p-2 rounded-xl bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
+                    <span className="p-2 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
                       <Icon size={18} aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
@@ -537,13 +537,13 @@ export default function EventCreationWizard({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => handlePickType(matrix)}
-                    className={`p-3 rounded-2xl border text-left flex items-center gap-3 cursor-pointer transition-colors duration-150 ${
+                    className={`p-3 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-colors duration-150 ${
                       selected
                         ? 'bg-app-primary-soft/70 border-2 border-primary'
                         : 'bg-app-surface-subtle border-app-card-border hover:border-app-primary-soft-border'
                     }`}
                   >
-                    <span className="p-2 rounded-xl bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
+                    <span className="p-2 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
                       <Icon size={17} aria-hidden="true" />
                     </span>
                     <span className="font-display font-bold text-sm text-app-text leading-tight">

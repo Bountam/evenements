@@ -1,5 +1,5 @@
 import React from 'react';
-import Button from './Button';
+import Button, { withDefaultRadius } from './Button';
 
 interface EmptyStateProps {
   icon: React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' }>;
@@ -21,7 +21,7 @@ export default function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`surface-card rounded-2xl p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
+      className={`surface-card ${withDefaultRadius('rounded-2xl', className)} p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
     >
       <div
         className="w-11 h-11 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0"

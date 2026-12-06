@@ -544,7 +544,7 @@ export default function MatrixSelector({ onCreateEvent, onImportEvent }: MatrixS
                 <div className="flex flex-col sm:flex-row gap-3 items-start">
                   <label
                     htmlFor="partnerLogosSelector"
-                    className="min-h-10 px-3.5 py-2 rounded-xl bg-app-card border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer transition-colors duration-150 inline-flex items-center gap-2 shrink-0 focus-within:ring-2 focus-within:ring-secondary"
+                    className="min-h-10 px-3.5 py-2 rounded-lg bg-app-card border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer transition-colors duration-150 inline-flex items-center gap-2 shrink-0 focus-within:ring-2 focus-within:ring-secondary"
                   >
                     <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
                     <span>Ajouter des logos</span>
@@ -563,7 +563,7 @@ export default function MatrixSelector({ onCreateEvent, onImportEvent }: MatrixS
                   {partnerLogos.length > 0 && (
                     <div className="flex-grow grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
                       {partnerLogos.map((logo) => (
-                        <div key={logo.id} className="relative group/logo rounded-xl overflow-hidden border border-app-card-border bg-white aspect-video flex items-center justify-center p-1.5">
+                        <div key={logo.id} className="relative group/logo rounded-lg overflow-hidden border border-app-card-border bg-white aspect-video flex items-center justify-center p-1.5">
                           <img src={logo.data} alt={logo.name} className="max-h-full max-w-full object-contain" />
                           <button
                             type="button"
@@ -589,6 +589,7 @@ export default function MatrixSelector({ onCreateEvent, onImportEvent }: MatrixS
                       type="button"
                       size="sm"
                       variant="secondary"
+                      className="rounded-lg"
                       onClick={() => downloadImportExample(fmt)}
                     >
                       {fmt.toUpperCase()}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { withDefaultRadius } from './Button';
 
 export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
 
@@ -20,7 +21,7 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 export default function Badge({ tone = 'neutral', className = '', children, ...rest }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-semibold leading-tight shrink-0 ${TONES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 ${withDefaultRadius('rounded-lg', className)} border text-xs font-semibold leading-tight shrink-0 ${TONES[tone]} ${className}`}
       {...rest}
     >
       {children}

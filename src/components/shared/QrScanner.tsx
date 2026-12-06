@@ -92,7 +92,7 @@ export default function QrScanner({ isOpen, onClose, onResult }: QrScannerProps)
         ) : (
           <div className="relative rounded-xl overflow-hidden bg-black aspect-square">
             <video ref={videoRef} muted playsInline className="w-full h-full object-cover" aria-label="Image de la caméra" />
-            <div className="absolute inset-8 border-4 border-primary/80 rounded-2xl pointer-events-none" aria-hidden="true"></div>
+            <div className="absolute inset-8 border-4 border-primary/80 rounded-lg pointer-events-none" aria-hidden="true"></div>
           </div>
         )}
         <p role="status" aria-live="polite" className="min-h-5 text-xs font-bold text-warning">{message}</p>

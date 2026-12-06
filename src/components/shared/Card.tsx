@@ -1,4 +1,5 @@
 import React from 'react';
+import { withDefaultRadius } from './Button';
 
 export type CardVariant = 'default' | 'subtle' | 'highlight';
 export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
@@ -32,7 +33,10 @@ export default function Card({
   ...rest
 }: CardProps) {
   return (
-    <Tag className={`rounded-2xl text-app-text ${VARIANTS[variant]} ${PADDINGS[padding]} ${className}`} {...rest}>
+    <Tag
+      className={`${withDefaultRadius('rounded-2xl', className)} text-app-text ${VARIANTS[variant]} ${PADDINGS[padding]} ${className}`}
+      {...rest}
+    >
       {children}
     </Tag>
   );

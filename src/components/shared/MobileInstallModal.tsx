@@ -347,12 +347,12 @@ export default function MobileInstallModal({
                               type="button"
                               onClick={handleSyncGithubCache}
                               disabled={busy}
-                              className="min-h-9 px-3 py-1.5 rounded-xl bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                              className="min-h-9 px-3 py-1.5 rounded-sm bg-primary text-secondary font-display font-black uppercase text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                             >
                               <RefreshCw size={13} className={busy ? 'animate-spin' : ''} aria-hidden="true" />
                               <span>{pcStatus?.cached ? 'Actualiser depuis GitHub' : 'Télécharger depuis GitHub'}</span>
                             </button>
-                            <label className="min-h-9 px-3 py-1.5 rounded-xl bg-app-card border border-app-card-border hover:border-primary/60 text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5">
+                            <label className="min-h-9 px-3 py-1.5 rounded-sm bg-app-card border border-app-card-border hover:border-primary/60 text-app-text font-display font-bold uppercase text-xs cursor-pointer inline-flex items-center gap-1.5">
                               <FileUp size={13} aria-hidden="true" />
                               <span>Choisir un .apk</span>
                               <input
@@ -398,7 +398,7 @@ export default function MobileInstallModal({
 
                 {activeQrTarget && (
                   <div className="flex flex-col items-center text-center space-y-2.5 p-4 rounded-2xl bg-app-input border border-app-card-border">
-                    <div className="p-3 bg-white rounded-2xl border-2 border-primary/50 shadow-md">
+                    <div className="p-3 bg-white rounded-xl border-2 border-primary/50 shadow-md">
                       {qrCodeDataUrl ? (
                         <img
                           src={qrCodeDataUrl}

@@ -230,6 +230,7 @@ function GuideStepBody({
                     <Button
                       variant="subtle"
                       size="sm"
+                      className="rounded-lg"
                       onClick={() => onCopyCommand(cmd.id, cmd.command)}
                     >
                       {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -238,6 +239,7 @@ function GuideStepBody({
                     <Button
                       variant="subtle"
                       size="sm"
+                      className="rounded-lg"
                       onClick={() => onZoomCommand(cmd)}
                     >
                       <Maximize2 className="w-3.5 h-3.5" />
@@ -597,6 +599,7 @@ export default function IfixitGuideViewer({
                       <Button
                         variant="subtle"
                         size="sm"
+                        className="rounded-lg"
                         onClick={() => void handleCopyCommand(cmdObj.id, code)}
                       >
                         {copiedCmdId === cmdObj.id ? (
@@ -606,7 +609,7 @@ export default function IfixitGuideViewer({
                         )}
                         {copiedCmdId === cmdObj.id ? 'Copié' : 'Copier'}
                       </Button>
-                      <Button variant="subtle" size="sm" onClick={() => setZoomCommand(cmdObj)}>
+                      <Button variant="subtle" size="sm" className="rounded-lg" onClick={() => setZoomCommand(cmdObj)}>
                         <Maximize2 className="w-3.5 h-3.5" />
                         Agrandir
                       </Button>
@@ -1009,6 +1012,7 @@ export default function IfixitGuideViewer({
                   <Button
                     variant="primary"
                     size="sm"
+                    className="rounded-lg"
                     onClick={() => void handleSubmitVote('a_ameliorer', feedbackReason, feedbackComment)}
                   >
                     Envoyer le retour
@@ -1077,7 +1081,7 @@ export default function IfixitGuideViewer({
       >
         {zoomCommand && (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-app-surface-subtle border-2 border-app-primary-soft-border p-5">
+            <div className="rounded-xl bg-app-surface-subtle border-2 border-app-primary-soft-border p-5">
               <code className="block font-mono text-xl sm:text-2xl font-bold text-app-text whitespace-pre-wrap break-all leading-relaxed select-all">
                 {zoomCommand.command}
               </code>

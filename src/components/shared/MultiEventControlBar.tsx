@@ -140,7 +140,7 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                     setMenuOpen(false);
                     onSelectEvent(evt);
                   }}
-                  className={`w-full min-h-10 px-3 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer text-xs font-display font-bold ${
+                  className={`w-full min-h-10 px-3 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 cursor-pointer text-xs font-display font-bold ${
                     isCurrent
                       ? 'bg-primary text-secondary border-primary'
                       : 'bg-app-surface-subtle text-app-text border-app-card-border hover:border-app-primary-soft-border'
@@ -161,7 +161,7 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                   setMenuOpen(false);
                   setShowTower(true);
                 }}
-                className="flex-1 !bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
+                className="flex-1 rounded-lg !bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
               >
                 <LayoutGrid size={13} aria-hidden="true" />
                 <span>Tour de contrôle</span>
@@ -174,7 +174,7 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                 setMenuOpen(false);
                 setShowPicker(true);
               }}
-              className="flex-1"
+              className="flex-1 rounded-lg"
             >
               <Pin size={13} className="text-app-primary-ink" aria-hidden="true" />
               <span>Épingler</span>
@@ -196,6 +196,7 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
                 <Button
                   variant="primary"
                   size="sm"
+                  className="rounded-lg"
                   onClick={() => {
                     setShowTower(false);
                     onSelectEvent(evt);
@@ -266,6 +267,7 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
               key={evt.id}
               variant={evt.id === activeEvent.id ? 'primary' : 'secondary'}
               size="sm"
+              className="rounded-md"
               onClick={() => onSelectEvent(evt)}
             >
               {evt.name}
@@ -279,13 +281,13 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
               variant="subtle"
               size="sm"
               onClick={() => setShowTower((v) => !v)}
-              className="!bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
+              className="rounded-md !bg-app-primary-soft !border-app-primary-soft-border text-app-primary-ink"
             >
               <LayoutGrid size={14} aria-hidden="true" />
               <span>Tour de contrôle</span>
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={() => setShowPicker(true)}>
+          <Button variant="secondary" size="sm" className="rounded-md" onClick={() => setShowPicker(true)}>
             <Layers size={14} className="text-app-primary-ink" aria-hidden="true" />
             <span>Multi-événements</span>
           </Button>

@@ -696,7 +696,7 @@ export default function ReparateurCockpit({
               icon={Wrench}
               title="Aucun appareil en attente"
               description="Les prochains appareils enregistrés à l’accueil apparaîtront automatiquement ici."
-              className="py-5"
+              className="py-5 rounded-xl"
             />
           ) : (
             <ScrollZone aria-label="Appareils en attente" className="flex-1 space-y-2.5 court:space-y-2">
@@ -734,7 +734,7 @@ export default function ReparateurCockpit({
                       size="lg"
                       onClick={() => handleTakeTicket(t)}
                       data-primary-action={index === 0 ? true : undefined}
-                      className="shrink-0"
+                      className="shrink-0 rounded-lg"
                     >
                       <span>Prendre cet appareil</span>
                       <ArrowRight size={16} aria-hidden="true" />
@@ -795,7 +795,7 @@ export default function ReparateurCockpit({
       {/* BANDEAU CONTEXTUEL COMPACT 2 LIGNES + TIROIR PRÉ-TRIAGE */}
       <section
         aria-label="Fiche technique de l'appareil"
-        className="shrink-0 court:col-start-1 bg-app-card border border-app-card-border p-2.5 sm:p-3.5 court:p-2 rounded-2xl shadow-sm space-y-2"
+        className="shrink-0 court:col-start-1 bg-app-card border border-app-card-border p-2.5 sm:p-3.5 court:p-2 [--radius-outer:1rem] [--radius-pad:0.625rem] sm:[--radius-pad:0.875rem] court:[--radius-pad:0.5rem] rounded-2xl shadow-sm space-y-2"
       >
         {/* Ligne 1 : Nom appareil + chrono + file + actions compactes */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -919,7 +919,7 @@ export default function ReparateurCockpit({
         {showTriageDrawer && (
           <div
             aria-label="Indices de pré-triage"
-            className="rounded-xl bg-app-surface-subtle border border-app-card-border p-2.5 space-y-1.5 text-xs"
+            className="rounded-concentric bg-app-surface-subtle border border-app-card-border p-2.5 space-y-1.5 text-xs"
           >
             <p className="text-app-text font-semibold">
               {activeTicket.initialDiagnosis || 'Aucun symptôme précisé.'}
@@ -1078,7 +1078,7 @@ export default function ReparateurCockpit({
                         setReportStatus(opt.id);
                         setReportSubStep(2);
                       }}
-                      className={`min-h-20 p-4 rounded-2xl border-2 font-extrabold text-base cursor-pointer transition-colors ${
+                      className={`min-h-20 p-4 rounded-xl border-2 font-extrabold text-base cursor-pointer transition-colors ${
                         reportStatus === opt.id
                           ? 'bg-primary text-secondary border-primary'
                           : 'bg-app-surface-subtle text-app-text border-app-card-border hover:border-app-primary-soft-border'

@@ -824,7 +824,7 @@ export default function JudgeConcoursCockpit({
                 };
 
                 return (
-                  <Card key={res.participantId} variant="subtle" padding="sm" className="space-y-2.5">
+                  <Card key={res.participantId} variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display font-bold text-base text-app-text truncate">
                         {res.participantName}
@@ -847,6 +847,7 @@ export default function JudgeConcoursCockpit({
                       <Button
                         size="sm"
                         variant="subtle"
+                        className="rounded-lg"
                         disabled={currentTimeMs <= MIN_VALID_TIME_MS}
                         onClick={() =>
                           void onUpdateParticipantTime(
@@ -863,6 +864,7 @@ export default function JudgeConcoursCockpit({
                       <Button
                         size="sm"
                         variant="subtle"
+                        className="rounded-lg"
                         onClick={() =>
                           void onUpdateParticipantTime(
                             res.participantId,
@@ -878,6 +880,7 @@ export default function JudgeConcoursCockpit({
                       <Button
                         size="sm"
                         variant="subtle"
+                        className="rounded-lg"
                         onClick={() => setEditingParticipant(editableTarget)}
                         aria-label={`Modifier le temps de ${res.participantName}`}
                       >
@@ -890,17 +893,17 @@ export default function JudgeConcoursCockpit({
               })}
             </div>
 
-            <Card variant="subtle" padding="sm" className="space-y-2">
+            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-display font-bold text-app-primary-ink">
                 <Gift size={15} aria-hidden="true" />
                 <span>Rappel des prix à gagner</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
+                <div className="p-2.5 rounded-lg bg-app-card border border-app-card-border">
                   <span className="text-micro font-bold text-app-text-muted block">Meilleur chrono</span>
                   <strong className="text-app-text">{prizes.best.title}</strong>
                 </div>
-                <div className="p-2.5 rounded-xl bg-app-card border border-app-card-border">
+                <div className="p-2.5 rounded-lg bg-app-card border border-app-card-border">
                   <span className="text-micro font-bold text-app-text-muted block">Tirage parmi tous</span>
                   <strong className="text-app-text">{prizes.raffle.title}</strong>
                 </div>

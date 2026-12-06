@@ -822,6 +822,7 @@ export default function AdminDirectView({
                             <Button
                               size="icon-sm"
                               variant="ghost"
+                              className="rounded-lg"
                               onClick={() => void callTable(t)}
                               title="Appeler sur l'Écran Public"
                               aria-label={`Appeler ${t.visitorName}`}
@@ -831,6 +832,7 @@ export default function AdminDirectView({
                             <Button
                               size="sm"
                               variant="secondary"
+                              className="rounded-lg"
                               onClick={() => setMoveTicket(t)}
                               aria-label={`Déplacer ${t.objectName}`}
                             >

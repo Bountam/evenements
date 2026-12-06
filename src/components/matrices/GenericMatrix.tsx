@@ -445,7 +445,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                   icon={Users}
                   title="Aucun participant enregistré"
                   description="Utilisez le formulaire pour inscrire les premiers participants."
-                  className="w-full"
+                  className="w-full rounded-xl"
                 />
               </div>
             ) : (
@@ -503,7 +503,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                               key={opt.lvl}
                               type="button"
                               onClick={() => setQuickBeforeLevel(a.id, opt.lvl)}
-                              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors duration-150 cursor-pointer inline-flex items-center gap-1 ${
+                              className={`min-h-11 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors duration-150 cursor-pointer inline-flex items-center gap-1 ${
                                 active
                                   ? 'bg-primary text-secondary border-primary'
                                   : 'bg-app-input text-app-text-muted border-app-card-border hover:border-app-primary-soft-border'
@@ -522,7 +522,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                     <button
                       onClick={() => togglePresence(a.id)}
-                      className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
+                      className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-lg border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
                         a.presenceConfirmed
                           ? 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
                           : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
@@ -535,7 +535,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
                     {a.presenceConfirmed && (
                       <button
                         onClick={() => setSelectedAttendeeId(selectedAttendeeId === a.id ? null : a.id)}
-                        className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
+                        className={`flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-lg border text-micro font-bold font-display transition-colors duration-150 cursor-pointer ${
                           a.feedbackScore !== undefined
                             ? 'bg-info-soft text-info border-info-border'
                             : 'bg-app-input text-app-text-muted border-app-card-border hover:text-app-text'
@@ -548,7 +548,7 @@ export default function GenericMatrix({ event, activeTab, workRole = 'admin' }: 
 
                     <button
                       onClick={() => handleDeleteAttendee(a.id)}
-                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-app-text-muted hover:text-danger hover:bg-danger-soft cursor-pointer"
+                      className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-app-text-muted hover:text-danger hover:bg-danger-soft cursor-pointer"
                     >
                       <Trash2 size={13} />
                     </button>

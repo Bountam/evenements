@@ -1149,7 +1149,7 @@ export default function TeardownMatrix({
                   )}
 
                   {/* Compteur intégré : Inscriptions du jour */}
-                  <div className="mt-2.5 w-full py-1.5 px-3 rounded-2xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-kiosk-caption shadow-sm">
+                  <div className="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-kiosk-caption shadow-sm">
                     <span className="flex items-center gap-1.5 font-bold text-app-text">
                       <Users size={14} className="text-app-primary-ink" />
                       <span>Inscriptions du jour</span>
@@ -2462,7 +2462,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
       {/* Zone Chronomètre Géant LCD */}
       <div className="my-auto py-2 space-y-2">
         <div
-          className="stopwatch-lcd py-2 sm:py-3.5 px-4 rounded-2xl bg-app-input border border-app-primary-soft-border font-mono font-black text-[clamp(2.5rem,15cqi,10rem)] leading-none tracking-wider tabular-nums text-center shadow-inner flex items-center justify-center"
+          className="stopwatch-lcd py-2 sm:py-3.5 px-4 rounded-xl bg-app-input border border-app-primary-soft-border font-mono font-black text-[clamp(2.5rem,15cqi,10rem)] leading-none tracking-wider tabular-nums text-center shadow-inner flex items-center justify-center"
         >
           <span className={track.isRunning ? digitsClass : time > 0 ? 'text-success' : 'text-app-text stopwatch-digits-idle'}>
             {formatTime(time)}

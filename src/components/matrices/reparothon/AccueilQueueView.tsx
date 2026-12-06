@@ -129,7 +129,7 @@ export default function AccueilQueueView({
               description="Ajustez le filtre ou inscrivez un participant depuis la console d'accueil."
               actionLabel={filter !== 'all' || search ? 'Afficher tous' : undefined}
               onAction={filter !== 'all' || search ? () => { setFilter('all'); setSearch(''); } : undefined}
-              className="w-full"
+              className="w-full rounded-xl"
             />
           </div>
         ) : (
@@ -148,7 +148,7 @@ export default function AccueilQueueView({
                   key={t.id}
                   variant="subtle"
                   padding="sm"
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -180,6 +180,7 @@ export default function AccueilQueueView({
                       <Button
                         variant="primary"
                         size="sm"
+                        className="rounded-lg"
                         onClick={() => handleCallToTable(t)}
                       >
                         <Megaphone size={14} aria-hidden="true" />
@@ -189,6 +190,7 @@ export default function AccueilQueueView({
                     <Button
                       variant="secondary"
                       size="sm"
+                      className="rounded-lg"
                       onClick={() => onAddDeviceForVisitor(t)}
                     >
                       <PackagePlus size={14} className="text-app-primary-ink" aria-hidden="true" />
