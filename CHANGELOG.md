@@ -4,6 +4,15 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.10.1] — 2026-12-06
+
+### Sécurité
+- **Remédiation complète des alertes Dependabot (`npm audit` : 0 vulnérabilité) :**
+  - Remplacement de `xlsx@0.18.5` (vulnérabilités Prototype Pollution et ReDoS sans correctif amont) par `write-excel-file@4.1.1` et `read-excel-file@9.3.24` via le module unifié `src/utils/excel.ts` (`buildXlsxBlob`, `readXlsxFirstSheet`), appliqué à tous les imports/exports `.xlsx` (`App.tsx`, `MatrixSelector.tsx`, `EventCreationWizard.tsx`, `contactExport.ts`, `impactReport.ts`) et aux tests (`tests/contact-form.spec.ts`, `tests/impact-report-ux.spec.ts`).
+  - Ajout de `"overrides": { "tar": "^8.1.3" }` dans `package.json` (éliminant les alertes `node-tar` sous `@capacitor/cli`) et mise à jour des dépendances transitives/dev (`cross-spawn@7.1.2`, `ws@8.23.1`, `postcss@8.5.34`, `source-map-js@1.3.0`, `browserslist@4.29.6`, `minimatch@11.0.10`, `vite@6.4.6`).
+
+---
+
 ## [1.10.0] — 2026-12-06
 
 ### Ajouté
