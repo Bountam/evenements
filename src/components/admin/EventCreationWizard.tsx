@@ -4,21 +4,35 @@ import {
   ArrowRight,
   Building,
   Check,
+  ChevronDown,
+  Globe,
   MapPin,
   Plus,
   SlidersHorizontal,
   Trash2,
   Upload
 } from 'lucide-react';
-import type { EventSettings, EventStatus, EventType, PartnerLogo } from '../../types';
+import type {
+  EventSettings,
+  EventStatus,
+  EventType,
+  PartnerLogo,
+  RestartersUpcomingEvent
+} from '../../types';
 import { MATRICES_LIST, type MatrixDetails } from '../MatrixSelector';
 import { defaultStatusForDate, EVENT_STATUS_LABELS, todayIsoDate } from '../../utils/eventStatus';
+import {
+  fetchRestartersGroupEvents,
+  getRestartersGroupId,
+  splitUpcomingAndRecentEvents
+} from '../../services/restartersService';
 import { fileAccept } from '../../native/android';
 import { saveFile } from '../../utils/saveFile';
 import { showToast } from '../shared/Toast';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import Badge from '../shared/Badge';
+import ScrollZone from '../shared/ScrollZone';
 import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
 
 interface EventCreationWizardProps {
@@ -121,6 +135,12 @@ export default function EventCreationWizard({
   const [partner, setPartner] = useState('');
   const [partnerLogos, setPartnerLogos] = useState<PartnerLogo[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [restartersEventId, setRestartersEventId] = useState<number | null>(null);
+  const [showRestartersPicker, setShowRestartersPicker] = useState(false);
+  const [loadingRestartersEvents, setLoadingRestartersEvents] = useState(false);
+  const [restartersEvents, setRestartersEvents] = useState<RestartersUpcomingEvent[]>([]);
+  const [restartersImportType, setRestartersImportType] = useState<'reparothon' | 'install_fest_linux'>('reparothon');
+  const [showPastRestartersEvents, setShowPastRestartersEvents] = useState(false);
 
   const resetForm = () => {
     setStep(1);
@@ -135,6 +155,9 @@ export default function EventCreationWizard({
     setPartner('');
     setPartnerLogos([]);
     setErrors({});
+    setRestartersEventId(null);
+    setShowRestartersPicker(false);
+    setShowPastRestartersEvents(false);
   };
 
   const handleClose = () => {
@@ -175,10 +198,50 @@ export default function EventCreationWizard({
       status,
       partner: partner.trim() || undefined,
       place: place.trim() || undefined,
-      extraData: { partnerLogos }
+      extraData: {
+        partnerLogos,
+        ...(restartersEventId
+          ? { restartersEventId, restartersGroupId: getRestartersGroupId() }
+          : {})
+      }
     });
     resetForm();
     onClose();
+  };
+
+  const handleOpenRestartersPicker = async () => {
+    setShowRestartersPicker(true);
+    setLoadingRestartersEvents(true);
+    try {
+      const list = await fetchRestartersGroupEvents(getRestartersGroupId());
+      setRestartersEvents(list);
+      if (list.length === 0) {
+        showToast('Aucun événement trouvé pour ce groupe sur Restarters.net.', 'info');
+      }
+    } catch {
+      setRestartersEvents([]);
+      showToast('Restarters.net injoignable (mode hors-ligne ?).', 'warning');
+    } finally {
+      setLoadingRestartersEvents(false);
+    }
+  };
+
+  const handlePickRestartersEvent = (ev: RestartersUpcomingEvent) => {
+    const isoDate = ev.start && /^\d{4}-\d{2}-\d{2}/.test(ev.start)
+      ? ev.start.slice(0, 10)
+      : todayIsoDate();
+    setSelectedType(restartersImportType);
+    setName(ev.title.trim() || 'Réparothon Insertech');
+    setDate(isoDate);
+    setStatus(defaultStatusForDate(isoDate));
+    setStatusTouched(false);
+    setLocation(ev.location?.trim() || 'Montréal, QC');
+    setPlace(ev.location?.trim() || '');
+    setPartner('Insertech');
+    setRestartersEventId(ev.id);
+    setShowRestartersPicker(false);
+    setStep(2);
+    showToast(`Événement Restarters #${ev.id} importé pour vérification.`, 'success');
   };
 
   const handleAddLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -232,24 +295,41 @@ export default function EventCreationWizard({
       maxWidth="max-w-3xl"
       footer={
         step === 1 ? (
-          <div className="w-full flex items-center justify-between gap-2">
-            <label
-              htmlFor="wizardImportSelector"
-              className="min-h-10 px-3 py-1.5 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
-            >
-              <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Importer un fichier</span>
-              <input
-                id="wizardImportSelector"
-                type="file"
-                accept={fileAccept('.json,.csv,.md,.tex,.latex,.xlsx,.xls')}
-                onChange={(e) => {
-                  onImportEvent(e);
-                  onClose();
-                }}
-                className="sr-only"
-              />
-            </label>
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="wizardImportSelector"
+                className="min-h-10 px-3 py-1.5 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
+              >
+                <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Importer un fichier</span>
+                <input
+                  id="wizardImportSelector"
+                  type="file"
+                  accept={fileAccept('.json,.csv,.md,.tex,.latex,.xlsx,.xls')}
+                  onChange={(e) => {
+                    onImportEvent(e);
+                    onClose();
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="btn-import-restarters-event"
+                onClick={() =>
+                  showRestartersPicker
+                    ? setShowRestartersPicker(false)
+                    : void handleOpenRestartersPicker()
+                }
+              >
+                <Globe size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>
+                  {showRestartersPicker ? 'Retour aux types' : 'Importer depuis Restarters'}
+                </span>
+              </Button>
+            </div>
             <Button variant="secondary" size="md" onClick={handleClose}>
               Annuler
             </Button>
@@ -291,7 +371,123 @@ export default function EventCreationWizard({
         )
       }
     >
-      {step === 1 && (
+      {step === 1 && showRestartersPicker && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-app-text">
+                Calendrier Restarters.net (groupe #{getRestartersGroupId()})
+              </p>
+              <p className="text-xs text-app-text-muted">
+                Choisissez le type local puis cliquez sur un événement pour pré-remplir la fiche.
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              {(['reparothon', 'install_fest_linux'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setRestartersImportType(t)}
+                  className={`min-h-9 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                    restartersImportType === t
+                      ? 'bg-primary text-secondary border-primary'
+                      : 'bg-app-surface-subtle text-app-text border-app-card-border'
+                  }`}
+                >
+                  {t === 'reparothon' ? 'Réparothon' : 'Install Fest Linux'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loadingRestartersEvents ? (
+            <p className="py-8 text-center text-xs text-app-text-muted">
+              Chargement des événements Restarters.net…
+            </p>
+          ) : (
+            (() => {
+              const { upcoming, recent } = splitUpcomingAndRecentEvents(restartersEvents);
+              const visibleRecent = showPastRestartersEvents ? recent.slice(0, 15) : [];
+              return (
+                <ScrollZone className="max-h-72 space-y-2 pr-1">
+                  {upcoming.length > 0 && (
+                    <p className="text-micro font-bold uppercase text-app-primary-ink">
+                      À venir ({upcoming.length})
+                    </p>
+                  )}
+                  {upcoming.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      data-testid={`restarters-event-pick-${ev.id}`}
+                      onClick={() => handlePickRestartersEvent(ev)}
+                      className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-display font-bold text-sm text-app-text block truncate">
+                          {ev.title}
+                        </span>
+                        <span className="text-xs text-app-text-muted block truncate">
+                          {ev.start.slice(0, 10)} • {ev.location}
+                        </span>
+                      </div>
+                      <Badge tone="info">#{ev.id}</Badge>
+                    </button>
+                  ))}
+
+                  {recent.length > 0 && (
+                    <div className="pt-1 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPastRestartersEvents((v) => !v)}
+                        className="text-xs font-semibold text-app-primary-ink inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ChevronDown
+                          size={14}
+                          className={showPastRestartersEvents ? 'rotate-180 transition-transform' : 'transition-transform'}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {showPastRestartersEvents
+                            ? 'Masquer les événements récents'
+                            : `Voir les événements récents (${Math.min(recent.length, 15)})`}
+                        </span>
+                      </button>
+                      {visibleRecent.map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          data-testid={`restarters-event-pick-${ev.id}`}
+                          onClick={() => handlePickRestartersEvent(ev)}
+                          className="w-full p-3 rounded-xl bg-app-card border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-display font-bold text-sm text-app-text block truncate">
+                              {ev.title}
+                            </span>
+                            <span className="text-xs text-app-text-muted block truncate">
+                              {ev.start.slice(0, 10)} • {ev.location}
+                            </span>
+                          </div>
+                          <Badge tone="neutral">#{ev.id}</Badge>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {upcoming.length === 0 && recent.length === 0 && (
+                    <p className="py-6 text-center text-xs text-app-text-muted">
+                      Aucun événement disponible.
+                    </p>
+                  )}
+                </ScrollZone>
+              );
+            })()
+          )}
+        </div>
+      )}
+
+      {step === 1 && !showRestartersPicker && (
         <div role="radiogroup" aria-label="Choisir le type d'activité" className="@container space-y-4">
           <div className="space-y-2">
             <p className="text-xs font-semibold text-app-text-muted">Activités terrain & réparation</p>

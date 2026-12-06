@@ -10,13 +10,17 @@ import {
   Clock,
   Users,
   GraduationCap,
-  Layers
+  Layers,
+  Globe
 } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
+import Badge from './Badge';
+import RestartersPublishModal from './RestartersPublishModal';
 import { showToast } from './Toast';
-import type { EventSettings } from '../../types';
+import type { EventSettings, RestartersHistoricalStats } from '../../types';
 import {
+  computeCo2Equivalences,
   computeEventImpactSummary,
   exportConsolidatedMultiEventXlsx,
   exportEventImpactFile,
@@ -24,6 +28,10 @@ import {
   type EventImpactSummary,
   type ImpactExportFormat
 } from '../../utils/impactReport';
+import {
+  getCachedRestartersHistory,
+  onRestartersHistoryChange
+} from '../../services/restartersService';
 
 interface ImpactReportModalProps {
   isOpen: boolean;
@@ -36,6 +44,15 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
   const [loading, setLoading] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [historyStats, setHistoryStats] = useState<RestartersHistoricalStats | null>(() =>
+    getCachedRestartersHistory()
+  );
+
+  useEffect(() => {
+    setHistoryStats(getCachedRestartersHistory());
+    return onRestartersHistoryChange((stats) => setHistoryStats(stats));
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -92,53 +109,73 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
     }
   };
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Centre de Rapport d'Impact"
-      icon={FileSpreadsheet}
-    >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-app-card-border">
-          <div>
-            <p className="text-sm font-bold text-app-primary-ink">{event.name}</p>
-            <p className="text-xs text-app-text-muted">
-              {event.date} • {event.location}
-              {event.partner ? ` • ${event.partner}` : ''}
-            </p>
-          </div>
-          <Button variant="secondary" size="md" onClick={handleCopySummary} disabled={!summary}>
-            {copied ? <Check size={15} className="text-app-primary-ink" /> : <Copy size={15} className="text-app-primary-ink" />}
-            <span>{copied ? 'Résumé copié' : 'Copier le résumé exécutif'}</span>
-          </Button>
-        </div>
+  const supportsRestarters =
+    event.type === 'reparothon' || event.type === 'install_fest_linux';
+  const linkedRestartersId =
+    typeof event.extraData?.restartersEventId === 'number' && event.extraData.restartersEventId > 0
+      ? event.extraData.restartersEventId
+      : null;
+  const equivalences = summary ? computeCo2Equivalences(summary.co2eAvoidedKg) : null;
 
-        {loading || !summary ? (
-          <div className="py-8 text-center text-xs text-app-text-muted">Calcul des indicateurs d'impact…</div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Volet 1 : Écologie */}
-            <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
-              <div className="flex items-center gap-2 text-app-primary-ink font-display font-bold text-sm">
-                <Leaf size={15} />
-                <span>1. Impact écologique</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
-                <div>
-                  <span className="text-app-text-muted block">Appareils sauvés</span>
-                  <strong className="text-base font-display text-app-text">
-                    {summary.savedDevices} / {summary.totalDevices} ({summary.successRatePct}%)
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-app-text-muted block">Poids & CO2e évité</span>
-                  <strong className="text-base font-display text-app-primary-ink">
-                    {summary.weightSavedKg} kg • {summary.co2eAvoidedKg} kg CO2e
-                  </strong>
-                </div>
-              </div>
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Centre de Rapport d'Impact"
+        icon={FileSpreadsheet}
+      >
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-app-card-border">
+            <div>
+              <p className="text-sm font-bold text-app-primary-ink">{event.name}</p>
+              <p className="text-xs text-app-text-muted">
+                {event.date} • {event.location}
+                {event.partner ? ` • ${event.partner}` : ''}
+              </p>
             </div>
+            <Button variant="secondary" size="md" onClick={handleCopySummary} disabled={!summary}>
+              {copied ? <Check size={15} className="text-app-primary-ink" /> : <Copy size={15} className="text-app-primary-ink" />}
+              <span>{copied ? 'Résumé copié' : 'Copier le résumé exécutif'}</span>
+            </Button>
+          </div>
+
+          {loading || !summary ? (
+            <div className="py-8 text-center text-xs text-app-text-muted">Calcul des indicateurs d'impact…</div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Volet 1 : Écologie */}
+                <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-app-primary-ink font-display font-bold text-sm">
+                    <span className="inline-flex items-center gap-2">
+                      <Leaf size={15} />
+                      <span>1. Impact écologique</span>
+                    </span>
+                    <span className="text-micro font-semibold text-app-text-muted">
+                      ACV Restart Project
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                    <div>
+                      <span className="text-app-text-muted block">Appareils sauvés</span>
+                      <strong className="text-base font-display text-app-text">
+                        {summary.savedDevices} / {summary.totalDevices} ({summary.successRatePct}%)
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-app-text-muted block">Poids & CO2e évité</span>
+                      <strong className="text-base font-display text-app-primary-ink">
+                        {summary.weightSavedKg} kg • {summary.co2eAvoidedKg} kg CO2e
+                      </strong>
+                    </div>
+                  </div>
+                  {equivalences && summary.co2eAvoidedKg > 0 && (
+                    <p className="text-micro text-app-text-muted tabular-nums">
+                      ≈ {equivalences.carKm} km en voiture évités ({equivalences.mtlQuebecRoundTrips} A/R Montréal–Québec)
+                    </p>
+                  )}
+                </div>
 
             {/* Volet 2 : Opérations & Boutique */}
             <div className="p-4 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2">
@@ -200,6 +237,20 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
               </div>
             </div>
           </div>
+
+              {historyStats && (
+                <div className="px-3 py-2 rounded-xl bg-app-primary-soft border border-app-primary-soft-border flex flex-wrap items-center justify-between gap-2 text-xs text-app-primary-ink tabular-nums">
+                  <span className="font-bold inline-flex items-center gap-1.5">
+                    <Globe size={14} aria-hidden="true" />
+                    <span>Cumul historique Insertech × Restarters (#{historyStats.groupId})</span>
+                  </span>
+                  <span>
+                    {historyStats.fixedDevices + summary.savedDevices} appareils réparés •{' '}
+                    {historyStats.co2TotalKg + summary.co2eAvoidedKg} kg CO2e évités
+                  </span>
+                </div>
+              )}
+            </div>
         )}
 
         {/* Gros boutons d'export */}
@@ -214,6 +265,44 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             <FileSpreadsheet size={20} />
             <span>Rapport Excel complet (.xlsx — 3 onglets)</span>
           </Button>
+
+          {supportsRestarters && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="md"
+                data-testid="btn-open-restarters-publish"
+                onClick={() => setShowPublishModal(true)}
+                className="flex-1 min-w-48"
+              >
+                <Globe size={15} className="text-app-primary-ink" />
+                <span>Publier sur Restarters.net</span>
+                {linkedRestartersId && (
+                  <Badge tone="success">Lié #{linkedRestartersId}</Badge>
+                )}
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                data-testid="btn-export-ords-csv"
+                onClick={() => handleDownload('ords_csv')}
+                disabled={exportingFormat !== null}
+              >
+                <Download size={14} className="text-app-primary-ink" />
+                <span>ORDS v0.3 (CSV)</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                data-testid="btn-export-ords-json"
+                onClick={() => handleDownload('ords_json')}
+                disabled={exportingFormat !== null}
+              >
+                <Download size={14} className="text-app-primary-ink" />
+                <span>ORDS v0.3 (JSON)</span>
+              </Button>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Button
@@ -267,5 +356,12 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
         </div>
       </div>
     </Modal>
+
+    <RestartersPublishModal
+      isOpen={showPublishModal}
+      onClose={() => setShowPublishModal(false)}
+      event={event}
+    />
+  </>
   );
 }

@@ -24,6 +24,7 @@ import type {
   DiagnosticTrailEntry,
   EventSettings,
   FollowUpType,
+  RepairBarrier,
   RepairTicket,
   Technician,
   TicketStatus,
@@ -31,13 +32,16 @@ import type {
 } from '../../../types';
 import { networkManager } from '../../../network';
 import {
+  DEVICE_AGE_BRACKETS,
   FOLLOW_UP_LABELS,
   REPAIR_ACTIONS_CATALOG,
+  REPAIR_BARRIER_OPTIONS,
   REPLACEMENT_PARTS_OPTIONS,
   bumpRemainingParticipantTicketsToEnd
 } from '../../../utils/repairLexicon';
 import { GUIDES_LOCAUX } from '../../../data/guidesLocaux';
 import { findBiosEntryForTicket } from '../../../data/boiteAOutils';
+import { CO2E_AVOIDED_FACTORS_KG } from '../../../utils/impactReport';
 import Badge from '../../shared/Badge';
 import Button from '../../shared/Button';
 import Card from '../../shared/Card';
@@ -61,6 +65,7 @@ interface ReparateurCockpitProps {
     objectName: string;
     techName: string;
     weightKg: number;
+    co2Kg?: number;
   }) => void;
 }
 
@@ -124,6 +129,8 @@ export default function ReparateurCockpit({
   const [followUpType, setFollowUpType] = useState<FollowUpType>('aucune');
   const [followUpPart, setFollowUpPart] = useState<string>(REPLACEMENT_PARTS_OPTIONS[0]);
   const [followUpDetail, setFollowUpDetail] = useState('');
+  const [reportAgeYears, setReportAgeYears] = useState<number | null>(null);
+  const [reportBarrier, setReportBarrier] = useState<RepairBarrier | null>(null);
   const latestDiagResultRef = useRef<Record<string, DiagnosticSavedResult | null | undefined>>({});
   const latestConsultedGuidesRef = useRef<Record<string, string[]>>({});
 
@@ -145,6 +152,15 @@ export default function ReparateurCockpit({
 
   const activeTicket =
     myActiveTickets.find((t) => t.id === activeTicketId) || myActiveTickets[0] || null;
+
+  useEffect(() => {
+    setReportAgeYears(
+      typeof activeTicket?.extraData?.deviceAgeYears === 'number'
+        ? activeTicket.extraData.deviceAgeYears
+        : null
+    );
+    setReportBarrier(activeTicket?.extraData?.repairBarrier ?? null);
+  }, [activeTicket?.id]);
 
   const selectTicketPane = useCallback(
     (next: CockpitTabId) => {
@@ -274,6 +290,8 @@ export default function ReparateurCockpit({
     setReportActions([]);
     setReportNote('');
     setFollowUpType('aucune');
+    setReportAgeYears(null);
+    setReportBarrier(null);
     await onReload();
   };
 
@@ -488,6 +506,8 @@ export default function ReparateurCockpit({
         followUpType: followUpToSave,
         followUpPart: followUpToSave === 'piece_rechange' ? followUpPart : '',
         followUpDetail: followUpToSave === 'boutique_insertech' ? followUpDetail : '',
+        deviceAgeYears: reportAgeYears,
+        repairBarrier: statusToSave === 'non_reparable' ? reportBarrier : null,
         helpRequest: activeTicket.extraData?.helpRequest
           ? { ...activeTicket.extraData.helpRequest, active: false }
           : null
@@ -511,7 +531,8 @@ export default function ReparateurCockpit({
         visitorName: activeTicket.visitorName,
         objectName: activeTicket.objectName,
         techName: activeTech.name,
-        weightKg: activeTicket.weightKg || 1.5
+        weightKg: activeTicket.weightKg || 1.5,
+        co2Kg: CO2E_AVOIDED_FACTORS_KG[activeTicket.objectCategory] ?? 45
       });
     }
     showToast(toastLabel, 'success');
@@ -1201,6 +1222,58 @@ export default function ReparateurCockpit({
                     ))}
                   </div>
                 )}
+
+                {reportStatus === 'non_reparable' && (
+                  <div className="space-y-2 pt-2 border-t border-app-card-border">
+                    <span className="text-xs font-bold text-app-text block">
+                      Obstacle principal à la réparation (optionnel — Droit à la réparation)
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {REPAIR_BARRIER_OPTIONS.map((opt) => {
+                        const selected = reportBarrier === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setReportBarrier(selected ? null : opt.id)}
+                            className={`min-h-11 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                              selected
+                                ? 'bg-primary text-secondary border-primary'
+                                : 'bg-app-surface-subtle text-app-text border-app-card-border'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2 border-t border-app-card-border">
+                  <span className="text-xs font-bold text-app-text block">
+                    Âge estimé de l’appareil (optionnel)
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {DEVICE_AGE_BRACKETS.map((bracket) => {
+                      const selected = reportAgeYears === bracket.years;
+                      return (
+                        <button
+                          key={bracket.label}
+                          type="button"
+                          onClick={() => setReportAgeYears(bracket.years)}
+                          className={`min-h-11 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                            selected
+                              ? 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
+                              : 'bg-app-surface-subtle text-app-text border-app-card-border'
+                          }`}
+                        >
+                          {bracket.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="flex justify-between gap-3 pt-2">
                   <Button variant="subtle" size="md" onClick={() => setReportSubStep(2)}>

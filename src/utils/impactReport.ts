@@ -2,10 +2,16 @@ import { db } from '../db';
 import type { EventSettings, GenericAttendee, RepairTicket, Technician } from '../types';
 import { CONTACT_EXPORT_HEADER, contactExportCells, readContact } from './contact';
 import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './installFest';
-import { TICKET_STATUS_LABELS } from './repairLexicon';
+import { REPAIR_BARRIER_OPTIONS, TICKET_STATUS_LABELS } from './repairLexicon';
 import { getRaffleDraws } from './raffle';
 import { escapeCsvCell, escapeLatex } from './security';
 import { formatTime } from '../components/shared/Stopwatch';
+import {
+  getRestartersGroupId,
+  mapCategoryToFixometer,
+  mapStatusToRestarters,
+  sanitizeTextForRestarters
+} from '../services/restartersService';
 
 const protectFormula = (val: string | number): string | number => {
   if (typeof val === 'string' && /^[=+\-@]/.test(val)) return `'${val}`;
@@ -23,16 +29,43 @@ const triggerBrowserDownload = (fileName: string, blob: Blob) => {
   URL.revokeObjectURL(url);
 };
 
-export type ImpactExportFormat = 'xlsx' | 'md' | 'tex' | 'csv' | 'json';
+export type ImpactExportFormat = 'xlsx' | 'md' | 'tex' | 'csv' | 'json' | 'ords_csv' | 'ords_json';
 
-// Facteurs ACV (kg CO2e évités par appareil sauvé selon la catégorie)
+// Facteurs ACV officiels Restart Project / Fixometer LCA 2021 (pré-usage × taux de déplacement 0.5)
 export const CO2E_AVOIDED_FACTORS_KG: Record<string, number> = {
-  laptop: 156,
-  pc_tour: 296,
-  tablette: 87,
-  cellulaire: 58,
+  laptop: 133,
+  pc_tour: 308,
+  tablette: 57,
+  cellulaire: 25,
   autre: 45
 };
+
+// Poids moyens par catégorie ORDS / Fixometer LCA 2021 (kg) utilisés si l'appareil n'a pas été pesé
+export const ORDS_DEFAULT_WEIGHT_KG: Record<string, number> = {
+  pc_tour: 7.9,
+  laptop: 1.83,
+  tablette: 0.77,
+  cellulaire: 0.15,
+  autre: 1.5
+};
+
+export interface Co2Equivalences {
+  carKm: number;
+  mtlQuebecRoundTrips: number;
+  phoneCharges: number;
+  streamingHours: number;
+}
+
+export function computeCo2Equivalences(co2Kg: number): Co2Equivalences {
+  const safe = Math.max(0, Number(co2Kg) || 0);
+  const carKm = Math.round(safe / 0.21);
+  return {
+    carKm,
+    mtlQuebecRoundTrips: Number((carKm / 500).toFixed(1)),
+    phoneCharges: Math.round(safe / 0.0082),
+    streamingHours: Math.round(safe / 0.055)
+  };
+}
 
 export interface EventImpactSummary {
   eventId: string;
@@ -103,7 +136,12 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
   const successRatePct = totalDevices > 0 ? Math.round((savedDevices / totalDevices) * 100) : 0;
 
   const weightSavedKg = Number(
-    savedTickets.reduce((sum, t) => sum + (Number(t.weightKg) || 0), 0).toFixed(1)
+    savedTickets
+      .reduce((sum, t) => {
+        const w = Number(t.weightKg);
+        return sum + (w > 0 ? w : ORDS_DEFAULT_WEIGHT_KG[t.objectCategory] ?? 1.5);
+      }, 0)
+      .toFixed(1)
   );
   const co2eAvoidedKg = Math.round(
     savedTickets.reduce((sum, t) => sum + (CO2E_AVOIDED_FACTORS_KG[t.objectCategory] ?? 45), 0)
@@ -391,9 +429,12 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     'Suite proposée',
     'Pièce / Détail boutique',
     'Statut',
+    'Âge estimé (ans)',
+    'Obstacle irréparable (ORDS)',
     'Remarques de résolution',
     'Poids (kg)'
   ];
+  const barrierLabelMap = new Map(REPAIR_BARRIER_OPTIONS.map((b) => [b.id, b.label]));
   const repairRows: Array<Array<string | number>> = sortedTickets.map((t) => [
     ...contactExportCells(readContact(t)),
     t.objectName,
@@ -409,6 +450,8 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     t.extraData?.followUpType || '',
     t.extraData?.followUpPart || t.extraData?.followUpDetail || '',
     TICKET_STATUS_LABELS[t.status] || t.status,
+    typeof t.extraData?.deviceAgeYears === 'number' ? t.extraData.deviceAgeYears : '',
+    t.extraData?.repairBarrier ? barrierLabelMap.get(t.extraData.repairBarrier) || t.extraData.repairBarrier : '',
     t.resultRemarks || '',
     t.weightKg || ''
   ]);
@@ -465,7 +508,39 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
           ? contestRows
           : attendeeRows;
 
-  const fileName = `insertech_impact_${event.type}_${event.date}.${format}`;
+  const fileName =
+    format === 'ords_csv'
+      ? `insertech_ords_v03_${event.date}.csv`
+      : format === 'ords_json'
+        ? `insertech_ords_v03_${event.date}.json`
+        : `insertech_impact_${event.type}_${event.date}.${format}`;
+
+  if (format === 'ords_json') {
+    const records = buildOrdsRecords(event, sortedTickets);
+    const content = JSON.stringify(
+      {
+        schema: 'https://standard.openrepair.org/standard.json',
+        version: '0.3',
+        data_provider: 'Insertech',
+        event_name: event.name,
+        event_date: event.date,
+        records
+      },
+      null,
+      2
+    );
+    triggerBrowserDownload(fileName, new Blob([content], { type: 'application/json' }));
+    return fileName;
+  }
+
+  if (format === 'ords_csv') {
+    const records = buildOrdsRecords(event, sortedTickets);
+    const headers = [...ORDS_CSV_HEADERS];
+    const rows = records.map((rec) => headers.map((h) => escapeCsvCell((rec as any)[h] ?? '')).join(','));
+    const content = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+    triggerBrowserDownload(fileName, new Blob([content], { type: 'text/csv;charset=utf-8;' }));
+    return fileName;
+  }
 
   if (format === 'json') {
     const content = JSON.stringify({ event, tickets: sortedTickets, technicians, participants, attendees }, null, 2);
@@ -617,6 +692,88 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
   for (let i = 0; i < wbout.length; i++) view[i] = wbout.charCodeAt(i) & 0xff;
   triggerBrowserDownload(fileName, new Blob([buf], { type: 'application/octet-stream' }));
   return fileName;
+}
+
+export interface OrdsRecord {
+  id: string;
+  data_provider: string;
+  country: string;
+  partner_product_category: string;
+  product_category: string;
+  product_category_id: number;
+  brand: string;
+  year_of_manufacture: string;
+  product_age: string;
+  repair_status: string;
+  repair_barrier_if_end_of_life: string;
+  group_identifier: string;
+  event_date: string;
+  problem: string;
+  record_date: string;
+}
+
+export const ORDS_CSV_HEADERS = [
+  'id',
+  'data_provider',
+  'country',
+  'partner_product_category',
+  'product_category',
+  'product_category_id',
+  'brand',
+  'year_of_manufacture',
+  'product_age',
+  'repair_status',
+  'repair_barrier_if_end_of_life',
+  'group_identifier',
+  'event_date',
+  'problem',
+  'record_date'
+] as const;
+
+export function buildOrdsRecords(event: EventSettings, tickets: RepairTicket[]): OrdsRecord[] {
+  const groupIdentifier = `insertech_restarters_${event.extraData?.restartersGroupId || getRestartersGroupId()}`;
+  const eventYear = /^\d{4}/.test(event.date) ? parseInt(event.date.slice(0, 4), 10) : new Date().getFullYear();
+
+  return tickets
+    .map((t): OrdsRecord | null => {
+      const status = mapStatusToRestarters(t.status, event.type);
+      if (!status) return null;
+      const cat = mapCategoryToFixometer(t.objectCategory);
+      const age =
+        typeof t.extraData?.deviceAgeYears === 'number' && t.extraData.deviceAgeYears > 0
+          ? t.extraData.deviceAgeYears
+          : null;
+      const rawProblem =
+        t.initialDiagnosis?.trim() ||
+        (Array.isArray(t.extraData?.symptoms) ? t.extraData.symptoms.join(' · ') : '') ||
+        (event.type === 'install_fest_linux'
+          ? 'Migration Linux / prolongation de vie logicielle'
+          : 'Diagnostic atelier');
+      const sanitizedProblem = sanitizeTextForRestarters(rawProblem, t).cleaned || 'Diagnostic atelier';
+      const completedMs =
+        typeof t.extraData?.completedAt === 'number' ? t.extraData.completedAt : t.updatedAt || t.createdAt;
+      const recordDate = new Date(completedMs).toISOString().slice(0, 10);
+
+      return {
+        id: `insertech_${t.id}`,
+        data_provider: 'Insertech',
+        country: 'CAN',
+        partner_product_category: cat.label,
+        product_category: cat.label,
+        product_category_id: cat.id,
+        brand: String(t.extraData?.brand || '').trim(),
+        year_of_manufacture: age !== null ? String(Math.round(eventYear - age)) : '',
+        product_age: age !== null ? String(age) : '',
+        repair_status: status,
+        repair_barrier_if_end_of_life:
+          status === 'End of life' ? String(t.extraData?.repairBarrier || '') : '',
+        group_identifier: groupIdentifier,
+        event_date: event.date,
+        problem: sanitizedProblem,
+        record_date: recordDate
+      };
+    })
+    .filter((r): r is OrdsRecord => r !== null);
 }
 
 export async function exportConsolidatedMultiEventXlsx(eventIds?: string[]): Promise<string> {

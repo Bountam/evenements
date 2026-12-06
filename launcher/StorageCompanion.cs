@@ -38,6 +38,7 @@ namespace InsertechEvenements
         const string ApkAssetName = "InsertechEvenements-Android.apk";
         static readonly HttpClient ImageHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         static readonly HttpClient GithubHttpClient = CreateGithubHttpClient();
+        static readonly HttpClient RestartersHttpClient = CreateRestartersHttpClient();
 
         readonly string dbPath;
         readonly string apkCacheDir;
@@ -62,6 +63,13 @@ namespace InsertechEvenements
         static HttpClient CreateGithubHttpClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("InsertechEvenements-PC");
+            return client;
+        }
+
+        static HttpClient CreateRestartersHttpClient()
+        {
+            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("InsertechEvenements-PC");
             return client;
         }
@@ -248,6 +256,11 @@ namespace InsertechEvenements
                         var (ok, ct, bytes) = await kiwix.GetMediaAsync(QueryParam(query, "zim"), QueryParam(query, "path"));
                         if (ok) await WriteBytes(stream, 200, ct, bytes);
                         else await Write(stream, 404, "{\"ok\":false}");
+                    }
+                    else if (path == "/restarters/proxy" && method == "POST")
+                    {
+                        var (rStatus, rJson) = await ProxyRestartersApi(body);
+                        await Write(stream, rStatus, rJson);
                     }
                     else
                         await Write(stream, 404, "{\"ok\":false}");
@@ -720,6 +733,121 @@ namespace InsertechEvenements
                 return (404, "{\"ok\":false,\"error\":\"Téléchargez ou choisissez un APK d'abord.\"}");
             apkServer.Start(CachedApkPath, meta.Value.version, meta.Value.size);
             return (200, BuildApkStatusJson());
+        }
+
+        // Relais sécurisé vers l'API Restarters.net v2 (évite les blocages CORS en écriture POST/PATCH depuis le navigateur)
+        static async Task<(int, string)> ProxyRestartersApi(byte[] body)
+        {
+            try
+            {
+                if (body == null || body.Length == 0)
+                    return (400, "{\"ok\":false,\"error\":\"Corps JSON requis.\"}");
+
+                using var doc = JsonDocument.Parse(body);
+                var root = doc.RootElement;
+                string method = root.TryGetProperty("method", out var mEl) ? (mEl.GetString() ?? "").Trim().ToUpperInvariant() : "";
+                string apiPath = root.TryGetProperty("path", out var pEl) ? (pEl.GetString() ?? "").Trim() : "";
+                string apiToken = root.TryGetProperty("apiToken", out var tEl) ? (tEl.GetString() ?? "").Trim() : "";
+
+                if (method != "GET" && method != "POST" && method != "PATCH" && method != "DELETE")
+                    return (400, "{\"ok\":false,\"error\":\"Méthode HTTP non autorisée.\"}");
+
+                if (string.IsNullOrEmpty(apiPath) ||
+                    !apiPath.StartsWith("/api/v2/", StringComparison.Ordinal) ||
+                    apiPath.Contains("..") ||
+                    apiPath.Contains("://") ||
+                    apiPath.IndexOfAny(new[] { '?', '#', '\r', '\n' }) >= 0)
+                {
+                    return (400, "{\"ok\":false,\"error\":\"Chemin Restarters.net non autorisé.\"}");
+                }
+
+                foreach (char ch in apiPath)
+                {
+                    if (char.IsControl(ch))
+                        return (400, "{\"ok\":false,\"error\":\"Chemin invalide.\"}");
+                }
+
+                string targetUrl = "https://restarters.net" + apiPath;
+                if (!string.IsNullOrWhiteSpace(apiToken))
+                    targetUrl += "?api_token=" + Uri.EscapeDataString(apiToken);
+
+                using var req = new HttpRequestMessage(new HttpMethod(method), targetUrl);
+                req.Headers.Accept.ParseAdd("application/json");
+
+                if ((method == "POST" || method == "PATCH") &&
+                    root.TryGetProperty("formFields", out var fieldsEl) &&
+                    fieldsEl.ValueKind == JsonValueKind.Object)
+                {
+                    var multipart = new MultipartFormDataContent();
+                    foreach (var prop in fieldsEl.EnumerateObject())
+                    {
+                        string val = prop.Value.ValueKind == JsonValueKind.String
+                            ? (prop.Value.GetString() ?? "")
+                            : prop.Value.ToString();
+                        if (!string.IsNullOrWhiteSpace(val))
+                            multipart.Add(new StringContent(val, Encoding.UTF8), prop.Name);
+                    }
+                    req.Content = multipart;
+                }
+
+                using var resp = await RestartersHttpClient.SendAsync(req);
+                int statusCode = (int)resp.StatusCode;
+                string rawBody = await resp.Content.ReadAsStringAsync();
+
+                using var ms = new MemoryStream();
+                using (var w = new Utf8JsonWriter(ms))
+                {
+                    w.WriteStartObject();
+                    w.WriteBoolean("ok", resp.IsSuccessStatusCode);
+                    w.WriteNumber("status", statusCode);
+                    bool wroteJsonData = false;
+                    if (!string.IsNullOrWhiteSpace(rawBody))
+                    {
+                        try
+                        {
+                            using var remoteDoc = JsonDocument.Parse(rawBody);
+                            w.WritePropertyName("data");
+                            remoteDoc.RootElement.WriteTo(w);
+                            wroteJsonData = true;
+                        }
+                        catch
+                        {
+                            // Réponse distante non JSON
+                        }
+                    }
+                    if (!wroteJsonData)
+                        w.WriteNull("data");
+
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        string errMsg = $"Erreur Restarters.net (HTTP {statusCode})";
+                        if (!string.IsNullOrWhiteSpace(rawBody))
+                        {
+                            try
+                            {
+                                using var errDoc = JsonDocument.Parse(rawBody);
+                                if (errDoc.RootElement.TryGetProperty("message", out var msgEl) &&
+                                    msgEl.ValueKind == JsonValueKind.String &&
+                                    !string.IsNullOrWhiteSpace(msgEl.GetString()))
+                                {
+                                    errMsg = msgEl.GetString();
+                                }
+                            }
+                            catch
+                            {
+                                // Conserver le message générique
+                            }
+                        }
+                        w.WriteString("error", errMsg);
+                    }
+                    w.WriteEndObject();
+                }
+                return (resp.IsSuccessStatusCode ? 200 : statusCode, Encoding.UTF8.GetString(ms.ToArray()));
+            }
+            catch (Exception ex)
+            {
+                return (502, "{\"ok\":false,\"status\":502,\"error\":" + JsonSerializer.Serialize(ex.Message, AppJson.Default.String) + "}");
+            }
         }
 
         public void Dispose()

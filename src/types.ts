@@ -184,6 +184,49 @@ export type FollowUpType = 'aucune' | 'piece_rechange' | 'boutique_insertech' | 
 export type ProgressionLevel = 1 | 2 | 3 | 4;
 export type LearnerCoachStatus = 'a_aider' | 'en_bonne_voie' | 'maitrise';
 
+export type RepairBarrier =
+  | 'Spare parts not available'
+  | 'Spare parts too expensive'
+  | 'No way to open the product'
+  | 'Repair information not available'
+  | 'Lack of equipment';
+
+export interface RestartersHistoricalStats {
+  groupId: number;
+  groupName: string;
+  fetchedAt: number;
+  totalEvents: number;
+  activeEvents: number;
+  fixedDevices: number;
+  repairableDevices: number;
+  deadDevices: number;
+  co2TotalKg: number;
+  wasteTotalKg: number;
+  participants: number;
+  hoursVolunteered: number;
+}
+
+export interface RestartersUpcomingEvent {
+  id: number;
+  title: string;
+  start: string;
+  end: string;
+  location: string;
+  timezone?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export type PublicDisplaySlideId = 'status' | 'equivalences' | 'highlights' | 'history';
+
+export interface PublicDisplayConfig {
+  autoRotate: boolean;
+  pinnedSlide: PublicDisplaySlideId | null;
+  showHistoryBanner: boolean;
+  showChallengeBar: boolean;
+  dailyTargetDevices: number;
+}
+
 export interface HelpRequestState {
   active: boolean;
   reason: string;
@@ -270,6 +313,10 @@ export interface RepairTicketExtraData {
   helpRequest?: HelpRequestState | null;
   tableCallAt?: number | null;
   companionInstalledAt?: number | null;
+  repairBarrier?: RepairBarrier | null;
+  deviceAgeYears?: number | null;
+  restartersDeviceId?: number | null;
+  restartersSyncedAt?: number | null;
   [key: string]: any;
 }
 

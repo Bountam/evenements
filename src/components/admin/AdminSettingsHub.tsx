@@ -33,6 +33,11 @@ import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
 import type { FileBackupState } from '../../utils/backupFile';
 import type { SqliteBackupStatus } from '../../utils/sqliteBackup';
 import TabletPinSettings from '../tablette/TabletPinSettings';
+import RestartersSettingsCard from './RestartersSettingsCard';
+import {
+  PUBLIC_SLIDE_ORDER,
+  resolvePublicDisplayConfig
+} from '../matrices/reparothon/PublicEngagementPanel';
 import PrizeEditorModal from '../shared/PrizeEditorModal';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -533,23 +538,100 @@ export default function AdminSettingsHub({
       }
 
       if (event.type === 'reparothon') {
+        const displayConfig = resolvePublicDisplayConfig(event);
+        const updateDisplayConfig = async (patch: Partial<ReturnType<typeof resolvePublicDisplayConfig>>) => {
+          await onSaveEvent({
+            ...event,
+            extraData: {
+              ...(event.extraData || {}),
+              publicDisplayConfig: { ...displayConfig, ...patch }
+            }
+          });
+        };
         return (
-          <Card padding="md" className="space-y-3">
-            <h3 className="font-display font-bold text-base text-app-text">Guides de réparation hors-ligne</h3>
-            <p className="text-xs text-app-text-muted">
-              Pré-téléchargez les fiches iFixit et gérez les guides distribués sur les tablettes des réparateurs.
-            </p>
-            {onOpenGuidesLibrary ? (
-              <Button variant="primary" size="md" onClick={onOpenGuidesLibrary}>
-                <Library size={15} aria-hidden="true" />
-                <span>Ouvrir la bibliothèque hors-ligne</span>
-              </Button>
-            ) : (
+          <div className="space-y-4">
+            <Card padding="md" className="space-y-3">
+              <h3 className="font-display font-bold text-base text-app-text">Guides de réparation hors-ligne</h3>
               <p className="text-xs text-app-text-muted">
-                La gestion de la bibliothèque complète est disponible sur le PC hôte.
+                Pré-téléchargez les fiches iFixit et gérez les guides distribués sur les tablettes des réparateurs.
               </p>
-            )}
-          </Card>
+              {onOpenGuidesLibrary ? (
+                <Button variant="primary" size="md" onClick={onOpenGuidesLibrary}>
+                  <Library size={15} aria-hidden="true" />
+                  <span>Ouvrir la bibliothèque hors-ligne</span>
+                </Button>
+              ) : (
+                <p className="text-xs text-app-text-muted">
+                  La gestion de la bibliothèque complète est disponible sur le PC hôte.
+                </p>
+              )}
+            </Card>
+
+            <Card padding="md" className="space-y-3">
+              <h3 className="font-display font-bold text-base text-app-text">Écran Public (projecteur)</h3>
+              <p className="text-xs text-app-text-muted">
+                Pilotez la diapositive affichée, la rotation automatique (12 s) et l’objectif du jour sur le projecteur.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant={displayConfig.autoRotate && !displayConfig.pinnedSlide ? 'primary' : 'secondary'}
+                  onClick={() =>
+                    void updateDisplayConfig({ pinnedSlide: null, autoRotate: !displayConfig.autoRotate })
+                  }
+                >
+                  <span>{displayConfig.autoRotate && !displayConfig.pinnedSlide ? 'Rotation auto (12 s)' : 'Rotation en pause'}</span>
+                </Button>
+                {PUBLIC_SLIDE_ORDER.map((slide) => {
+                  const isPinned = displayConfig.pinnedSlide === slide.id;
+                  return (
+                    <Button
+                      key={slide.id}
+                      size="sm"
+                      variant={isPinned ? 'primary' : 'subtle'}
+                      data-testid={`settings-pin-slide-${slide.id}`}
+                      onClick={() =>
+                        void updateDisplayConfig({
+                          pinnedSlide: isPinned ? null : slide.id
+                        })
+                      }
+                    >
+                      <span>{slide.label}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
+                <span className="text-app-text-muted font-semibold tabular-nums">
+                  Objectif du jour : <strong className="text-app-text">{displayConfig.dailyTargetDevices}</strong> appareils
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    onClick={() =>
+                      void updateDisplayConfig({
+                        dailyTargetDevices: Math.max(5, displayConfig.dailyTargetDevices - 5)
+                      })
+                    }
+                  >
+                    -5
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    onClick={() =>
+                      void updateDisplayConfig({
+                        dailyTargetDevices: displayConfig.dailyTargetDevices + 5
+                      })
+                    }
+                  >
+                    +5
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          </div>
         );
       }
 
@@ -653,6 +735,8 @@ export default function AdminSettingsHub({
             )}
           </div>
         </Card>
+
+        {!isMobileDevice && <RestartersSettingsCard />}
 
         <Card padding="md" className="space-y-3 border-danger-border">
           <h3 className="font-display font-bold text-base text-danger">Clôture & Suppression</h3>

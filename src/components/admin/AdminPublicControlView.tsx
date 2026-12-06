@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Megaphone, MonitorUp, Moon, Sun, Trash2 } from 'lucide-react';
-import type { EventSettings } from '../../types';
+import { Megaphone, MonitorUp, Moon, Pause, Play, Trash2, Sun, Target } from 'lucide-react';
+import type { EventSettings, PublicDisplayConfig, PublicDisplaySlideId } from '../../types';
 import { networkManager } from '../../network';
+import {
+  PUBLIC_SLIDE_ORDER,
+  resolvePublicDisplayConfig
+} from '../matrices/reparothon/PublicEngagementPanel';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import ScrollZone from '../shared/ScrollZone';
@@ -50,6 +54,21 @@ export default function AdminPublicControlView({
     showToast('Message flash retiré.', 'info');
   };
 
+  const supportsEngagementControls =
+    event.type === 'reparothon' || event.type === 'install_fest_linux';
+  const displayConfig = resolvePublicDisplayConfig(event);
+
+  const updateDisplayConfig = async (patch: Partial<PublicDisplayConfig>) => {
+    const next: PublicDisplayConfig = { ...displayConfig, ...patch };
+    await networkManager.writeToDatabase('events', 'put', {
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        publicDisplayConfig: next
+      }
+    });
+  };
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       {/* Barre de pilotage Écran Public */}
@@ -89,6 +108,94 @@ export default function AdminPublicControlView({
             </Button>
           )}
         </div>
+
+        {supportsEngagementControls && (
+          <div className="w-full pt-2 border-t border-app-card-border flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant={displayConfig.autoRotate && !displayConfig.pinnedSlide ? 'primary' : 'secondary'}
+                onClick={() =>
+                  void updateDisplayConfig({
+                    pinnedSlide: null,
+                    autoRotate: !displayConfig.autoRotate
+                  })
+                }
+              >
+                {displayConfig.autoRotate && !displayConfig.pinnedSlide ? (
+                  <Pause size={13} aria-hidden="true" />
+                ) : (
+                  <Play size={13} aria-hidden="true" />
+                )}
+                <span>{displayConfig.autoRotate && !displayConfig.pinnedSlide ? 'Pause 12 s' : 'Auto 12 s'}</span>
+              </Button>
+              {PUBLIC_SLIDE_ORDER.map((slide) => {
+                const isPinned = displayConfig.pinnedSlide === slide.id;
+                return (
+                  <Button
+                    key={slide.id}
+                    size="sm"
+                    variant={isPinned ? 'primary' : 'subtle'}
+                    data-testid={`btn-pin-slide-${slide.id}`}
+                    onClick={() =>
+                      void updateDisplayConfig({
+                        pinnedSlide: isPinned ? null : (slide.id as PublicDisplaySlideId),
+                        autoRotate: isPinned ? true : displayConfig.autoRotate
+                      })
+                    }
+                  >
+                    <span>{slide.label}</span>
+                  </Button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-app-text-muted font-semibold tabular-nums">
+                <Target size={13} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Objectif :</span>
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() =>
+                    void updateDisplayConfig({
+                      dailyTargetDevices: Math.max(5, displayConfig.dailyTargetDevices - 5)
+                    })
+                  }
+                  aria-label="Réduire l'objectif du jour"
+                >
+                  -
+                </Button>
+                <strong className="text-app-text px-1">{displayConfig.dailyTargetDevices}</strong>
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() =>
+                    void updateDisplayConfig({
+                      dailyTargetDevices: displayConfig.dailyTargetDevices + 5
+                    })
+                  }
+                  aria-label="Augmenter l'objectif du jour"
+                >
+                  +
+                </Button>
+              </span>
+
+              <Button
+                size="sm"
+                variant={displayConfig.showChallengeBar ? 'secondary' : 'subtle'}
+                onClick={() =>
+                  void updateDisplayConfig({
+                    showChallengeBar: !displayConfig.showChallengeBar,
+                    showHistoryBanner: !displayConfig.showChallengeBar
+                  })
+                }
+              >
+                <span>{displayConfig.showChallengeBar ? 'Masquer défi' : 'Afficher défi'}</span>
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Aperçu direct sur PC/Tablette ou télécommande épurée sur cellulaire */}

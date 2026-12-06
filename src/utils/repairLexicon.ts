@@ -1,4 +1,4 @@
-import type { DeviceCategory, FollowUpType, OperatingSystem, RepairTicket, TicketStatus } from '../types';
+import type { DeviceCategory, FollowUpType, OperatingSystem, RepairBarrier, RepairTicket, TicketStatus } from '../types';
 
 export interface LexiconEntry {
   problemId: string;
@@ -50,6 +50,22 @@ export const FOLLOW_UP_LABELS: Record<FollowUpType, string> = {
   boutique_insertech: 'Passage en boutique / atelier Insertech',
   recyclage: 'Recyclage — repartir avec l’appareil (recyclermeselectroniques.ca)'
 };
+
+export const REPAIR_BARRIER_OPTIONS: readonly { id: RepairBarrier; label: string }[] = [
+  { id: 'Spare parts not available', label: 'Pièces introuvables' },
+  { id: 'Spare parts too expensive', label: 'Pièces trop chères' },
+  { id: 'No way to open the product', label: 'Impossible à ouvrir' },
+  { id: 'Repair information not available', label: 'Documentation absente' },
+  { id: 'Lack of equipment', label: "Manque d'équipement" }
+];
+
+export const DEVICE_AGE_BRACKETS: readonly { label: string; years: number | null }[] = [
+  { label: 'Inconnu', years: null },
+  { label: '< 3 ans', years: 2 },
+  { label: '3–5 ans', years: 4 },
+  { label: '5–8 ans', years: 6.5 },
+  { label: '8+ ans', years: 10 }
+];
 
 // Lorsqu'un participant a un 2e appareil en attente, il retourne en fin de file après sa 1re réparation
 export async function bumpRemainingParticipantTicketsToEnd(

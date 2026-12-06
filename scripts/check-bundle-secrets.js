@@ -15,7 +15,7 @@ const bearer = contenu.match(/Bearer\s+[A-Za-z0-9._~+/-]{20,}/);
 if (bearer) problemes.push(`jeton « Bearer » en clair : ${bearer[0].slice(0, 16)}…`);
 
 // La valeur d'un secret présent dans l'environnement du build
-for (const nom of ['VITE_IFIXIT_API_KEY', 'IFIXIT_API_KEY']) {
+for (const nom of ['VITE_IFIXIT_API_KEY', 'IFIXIT_API_KEY', 'VITE_RESTARTERS_API_TOKEN', 'RESTARTERS_API_TOKEN']) {
   const valeur = (process.env[nom] || '').trim();
   if (valeur.length >= 8 && contenu.includes(valeur)) problemes.push(`valeur de ${nom}`);
 }

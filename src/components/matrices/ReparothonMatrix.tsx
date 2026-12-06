@@ -13,7 +13,11 @@ import {
 } from '../../types';
 import { db, registerSyncListener } from '../../db';
 import { networkManager } from '../../network';
-import { DoughnutChart } from '../shared/LazyCharts';
+import {
+  CO2E_AVOIDED_FACTORS_KG,
+  ORDS_DEFAULT_WEIGHT_KG,
+  computeCo2Equivalences
+} from '../../utils/impactReport';
 import {
   Plus, Users, Wrench, CheckCircle, AlertTriangle, Trash2, Check, Award, Search,
   Laptop, Monitor, Smartphone, Tablet, HardDrive, Cpu, Terminal, ArrowRight, ArrowLeft,
@@ -52,6 +56,7 @@ import ReparateurCockpit from './reparothon/ReparateurCockpit';
 import AssistantCockpit from './reparothon/AssistantCockpit';
 import AdminMapAndGodMode from './reparothon/AdminMapAndGodMode';
 import AccueilQueueView from './reparothon/AccueilQueueView';
+import PublicEngagementPanel, { PublicEngagementBanner } from './reparothon/PublicEngagementPanel';
 import { fileAccept } from '../../native/android';
 import { clampNumber } from '../../utils/security';
 import ScrollZone from '../shared/ScrollZone';
@@ -359,6 +364,7 @@ export default function ReparothonMatrix({
     objectName: string;
     techName: string;
     weightKg: number;
+    co2Kg?: number;
   } | null>(null);
   const [pendingResolution, setPendingResolution] = useState<{
     ticketId: string;
@@ -871,7 +877,8 @@ export default function ReparothonMatrix({
             visitorName: ticket.visitorName,
             objectName: ticket.objectName,
             techName: ticket.assignedTechName || 'un bénévole',
-            weightKg: ticket.weightKg
+            weightKg: ticket.weightKg,
+            co2Kg: CO2E_AVOIDED_FACTORS_KG[ticket.objectCategory] ?? 45
           };
 
           networkManager.sendChronoAction({
@@ -1202,7 +1209,23 @@ export default function ReparothonMatrix({
 
   const totalWeightSaved = tickets
     .filter((t) => t.status === 'repare')
-    .reduce((sum, t) => sum + (t.weightKg || 0), 0);
+    .reduce((sum, t) => {
+      const w = Number(t.weightKg);
+      return sum + (w > 0 ? w : ORDS_DEFAULT_WEIGHT_KG[t.objectCategory] ?? 1.5);
+    }, 0);
+
+  const totalCo2SavedKg = Math.round(
+    tickets
+      .filter((t) => t.status === 'repare')
+      .reduce((sum, t) => sum + (CO2E_AVOIDED_FACTORS_KG[t.objectCategory] ?? 45), 0)
+  );
+
+  const linuxMigrationsCount = tickets.filter(
+    (t) =>
+      t.status === 'repare' &&
+      Array.isArray(t.extraData?.actionsPerformed) &&
+      t.extraData.actionsPerformed.some((act: string) => act.toLowerCase().includes('linux'))
+  ).length;
 
   // ==========================================================================
   // VUE 3 : ÉCRAN PUBLIC DE PROJECTION (ANONYMISÉ LOI 25 + APPELS DE TABLE)
@@ -1282,7 +1305,11 @@ export default function ReparothonMatrix({
                   <span className="font-semibold text-app-text">{activeCelebration.techName}</span> !
                 </p>
                 <div className="inline-block bg-app-primary-soft border border-app-primary-soft-border px-6 py-2.5 rounded-2xl text-app-primary-ink font-mono text-xl font-bold">
-                  +{activeCelebration.weightKg} kg détournés de la pollution numérique
+                  {(() => {
+                    const cCo2 = activeCelebration.co2Kg ?? Math.round((activeCelebration.weightKg || 1.5) * 72);
+                    const cKm = computeCo2Equivalences(cCo2).carKm;
+                    return `+${activeCelebration.weightKg} kg détournés • +${cCo2} kg CO2e évités (≈ ${cKm} km en voiture)`;
+                  })()}
                 </div>
               </motion.div>
             </motion.div>
@@ -1374,12 +1401,26 @@ export default function ReparothonMatrix({
             )}
           </div>
 
-          <div className="lg:col-span-4 bg-app-card border border-app-card-border p-6 rounded-2xl shadow-lg flex flex-col justify-center">
-            <div className="max-h-72 aspect-square mx-auto w-full flex items-center justify-center">
-              <DoughnutChart data={doughnutData} title="Statut des diagnostics" />
-            </div>
+          <div className="lg:col-span-4">
+            <PublicEngagementPanel
+              event={event}
+              tickets={tickets}
+              doughnutData={doughnutData}
+              co2SavedKg={totalCo2SavedKg}
+              weightSavedKg={totalWeightSaved}
+              savedCount={repairedCount}
+              linuxCount={linuxMigrationsCount}
+            />
           </div>
         </div>
+
+        <PublicEngagementBanner
+          event={event}
+          tickets={tickets}
+          co2SavedKg={totalCo2SavedKg}
+          savedCount={repairedCount}
+          linuxCount={linuxMigrationsCount}
+        />
 
         {partnerLogos.length > 0 &&
           (() => {
