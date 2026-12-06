@@ -5,6 +5,7 @@ import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './installFest
 import { REPAIR_BARRIER_OPTIONS, TICKET_STATUS_LABELS } from './repairLexicon';
 import { getRaffleDraws } from './raffle';
 import { escapeCsvCell, escapeLatex } from './security';
+import { buildXlsxBlob } from './excel';
 import { formatTime } from '../components/shared/Stopwatch';
 import {
   getRestartersGroupId,
@@ -350,22 +351,6 @@ export function formatExecutiveSummaryText(s: EventImpactSummary): string {
   return lines.join('\n');
 }
 
-function computeColWidths(rows: Array<Array<string | number>>): Array<{ wch: number }> {
-  if (rows.length === 0) return [];
-  const colCount = Math.max(...rows.map((r) => r.length));
-  const widths: Array<{ wch: number }> = [];
-  for (let c = 0; c < colCount; c++) {
-    let maxLen = 10;
-    for (let r = 0; r < rows.length; r++) {
-      const val = rows[r]?.[c];
-      const len = val !== undefined && val !== null ? String(val).length : 0;
-      if (len > maxLen) maxLen = len;
-    }
-    widths.push({ wch: Math.min(maxLen + 3, 45) });
-  }
-  return widths;
-}
-
 export async function exportEventImpactFile(event: EventSettings, format: ImpactExportFormat): Promise<string> {
   const eventId = event.id;
   const [tickets, technicians, participants, attendees] = await Promise.all([
@@ -600,9 +585,6 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
   }
 
   // Excel (.xlsx) multi-onglets professionnel
-  const XLSX = await import('xlsx');
-  const wb = XLSX.utils.book_new();
-
   // Onglet 1 : Sommaire d'Impact
   const summaryRows: Array<Array<string | number>> = [
     ["RAPPORT D'IMPACT INSERTECH", event.name],
@@ -648,16 +630,8 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     );
   }
 
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows.map((r) => r.map((c) => protectFormula(c))));
-  wsSummary['!cols'] = computeColWidths(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Sommaire d'Impact");
-
   // Onglet 2 : Données Détaillées
   const detailSheetData = [activeHeader, ...activeRows.map((row) => row.map((cell) => protectFormula(cell)))];
-  const wsDetails = XLSX.utils.aoa_to_sheet(detailSheetData);
-  wsDetails['!cols'] = computeColWidths(detailSheetData);
-  if (wsDetails['!ref']) wsDetails['!autofilter'] = { ref: wsDetails['!ref'] };
-  XLSX.utils.book_append_sheet(wb, wsDetails, 'Données Détaillées');
 
   // Onglet 3 : Équipe & Tables
   const teamHeader = ['Technicien / Animateur', 'Table', 'Spécialités', 'Appareils pris en charge', 'Appareils sauvés', 'Heures de service'];
@@ -681,16 +655,13 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     ];
   });
   const teamSheetData = [teamHeader, ...teamRows.map((r) => r.map((c) => protectFormula(c)))];
-  const wsTeam = XLSX.utils.aoa_to_sheet(teamSheetData);
-  wsTeam['!cols'] = computeColWidths(teamSheetData);
-  if (wsTeam['!ref']) wsTeam['!autofilter'] = { ref: wsTeam['!ref'] };
-  XLSX.utils.book_append_sheet(wb, wsTeam, 'Équipe & Tables');
 
-  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-  const buf = new ArrayBuffer(wbout.length);
-  const view = new Uint8Array(buf);
-  for (let i = 0; i < wbout.length; i++) view[i] = wbout.charCodeAt(i) & 0xff;
-  triggerBrowserDownload(fileName, new Blob([buf], { type: 'application/octet-stream' }));
+  const blob = await buildXlsxBlob([
+    { name: "Sommaire d'Impact", rows: summaryRows.map((r) => r.map((c) => protectFormula(c))) },
+    { name: 'Données Détaillées', rows: detailSheetData },
+    { name: 'Équipe & Tables', rows: teamSheetData }
+  ]);
+  triggerBrowserDownload(fileName, blob);
   return fileName;
 }
 
@@ -783,9 +754,6 @@ export async function exportConsolidatedMultiEventXlsx(eventIds?: string[]): Pro
 
   const summaries = await Promise.all(targetEvents.map((e) => computeEventImpactSummary(e)));
 
-  const XLSX = await import('xlsx');
-  const wb = XLSX.utils.book_new();
-
   const totalDevices = summaries.reduce((s, e) => s + e.totalDevices, 0);
   const savedDevices = summaries.reduce((s, e) => s + e.savedDevices, 0);
   const totalWeight = Number(summaries.reduce((s, e) => s + e.weightSavedKg, 0).toFixed(1));
@@ -802,9 +770,6 @@ export async function exportConsolidatedMultiEventXlsx(eventIds?: string[]): Pro
     ['Nouveaux bénévoles recrutés', totalVolunteers],
     ['Inscriptions infolettre (Loi 25)', totalNewsletter]
   ];
-  const wsConsolidated = XLSX.utils.aoa_to_sheet(consolidatedRows);
-  wsConsolidated['!cols'] = computeColWidths(consolidatedRows);
-  XLSX.utils.book_append_sheet(wb, wsConsolidated, 'Bilan Consolidé');
 
   const compHeader = [
     'Activité',
@@ -829,16 +794,12 @@ export async function exportConsolidatedMultiEventXlsx(eventIds?: string[]): Pro
     s.attendeesPresent
   ]);
   const compSheet = [compHeader, ...compRows.map((r) => r.map((c) => protectFormula(c)))];
-  const wsComp = XLSX.utils.aoa_to_sheet(compSheet);
-  wsComp['!cols'] = computeColWidths(compSheet);
-  if (wsComp['!ref']) wsComp['!autofilter'] = { ref: wsComp['!ref'] };
-  XLSX.utils.book_append_sheet(wb, wsComp, 'Comparatif Activités');
 
   const fileName = `insertech_bilan_consolide_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-  const buf = new ArrayBuffer(wbout.length);
-  const view = new Uint8Array(buf);
-  for (let i = 0; i < wbout.length; i++) view[i] = wbout.charCodeAt(i) & 0xff;
-  triggerBrowserDownload(fileName, new Blob([buf], { type: 'application/octet-stream' }));
+  const blob = await buildXlsxBlob([
+    { name: 'Bilan Consolidé', rows: consolidatedRows },
+    { name: 'Comparatif Activités', rows: compSheet }
+  ]);
+  triggerBrowserDownload(fileName, blob);
   return fileName;
 }

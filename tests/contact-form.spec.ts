@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from 'node:fs';
 import { allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = pathToFileURL(path.resolve('dist/index.html')).href;
@@ -222,10 +221,19 @@ test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpag
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^contacts_insertech_\d{4}-\d{2}-\d{2}\.xlsx$/);
 
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.read(readFileSync(await download.path()));
-  expect(workbook.SheetNames).toEqual(['Contacts']);
-  const rows = XLSX.utils.sheet_to_json<Record<string, string>>(workbook.Sheets.Contacts, { defval: '' });
+  const { default: readXlsxFile } = await import('read-excel-file/node');
+  const sheets = await readXlsxFile((await download.path())!);
+  expect(sheets.map((s) => s.sheet)).toEqual(['Contacts']);
+  const [headerRow, ...dataRows] = sheets[0].data;
+  const rows = dataRows.map((row) => {
+    const obj: Record<string, string> = {};
+    headerRow.forEach((h, idx) => {
+      const key = String(h ?? '');
+      const val = row[idx];
+      obj[key] = val === null || val === undefined ? '' : String(val);
+    });
+    return obj;
+  });
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({
     Activité: 'Registre des bénévoles',

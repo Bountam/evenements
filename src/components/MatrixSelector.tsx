@@ -5,6 +5,7 @@ import {
   Terminal, Presentation, MessageSquare, MapPin, Building, Plus, ArrowRight, Upload, Trash2, ChevronDown
 } from 'lucide-react';
 import { showToast } from './shared/Toast';
+import { buildXlsxBlob } from '../utils/excel';
 import { saveFile } from '../utils/saveFile';
 import { fileAccept } from '../native/android';
 import Card from './shared/Card';
@@ -313,20 +314,7 @@ export default function MatrixSelector({ onCreateEvent, onImportEvent }: MatrixS
           ["Luka Leduc", "luka@exemple.com", "Dell Latitude 5490", "laptop", "windows", "Le clavier ne fonctionne pas", "Gabriel Roy", "Table 3", "repare", "Clavier remplacé avec succès", 1.6],
           ["Sophie Côté", "", "Samsung S20", "cellulaire", "aucun", "Écran fissuré", "", "", "en_attente", "", 0.2]
         ];
-        const XLSX = await import('xlsx');
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.aoa_to_sheet(ws_data);
-        XLSX.utils.book_append_sheet(wb, ws, 'Diagnostics');
-        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-
-        const s2ab = (s: string) => {
-          const buf = new ArrayBuffer(s.length);
-          const view = new Uint8Array(buf);
-          for (let i = 0; i < s.length; i++) view[i] = s.charCodeAt(i) & 0xff;
-          return buf;
-        };
-
-        const blob = new Blob([s2ab(wbout)], { type: 'application/octet-stream' });
+        const blob = await buildXlsxBlob([{ name: 'Diagnostics', rows: ws_data }]);
         await saveFile('exemple_import_evenement.xlsx', blob);
         return;
       } catch (err) {

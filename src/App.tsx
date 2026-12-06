@@ -23,6 +23,7 @@ import type { TabBadge } from './components/shared/TabSwitcher';
 import GenericMatrix from './components/matrices/GenericMatrix';
 import InstallFestMatrix from './components/matrices/InstallFestMatrix';
 import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './utils/installFest';
+import { readXlsxFirstSheet } from './utils/excel';
 import { showToast } from './components/shared/Toast';
 import MobileInstallModal from './components/shared/MobileInstallModal';
 import UpdateModal from './components/shared/UpdateModal';
@@ -980,12 +981,7 @@ export default function App() {
       if (fileExtension === 'xlsx' || fileExtension === 'xls') {
         try {
           const arrayBuffer = evt.target?.result as ArrayBuffer;
-          const data = new Uint8Array(arrayBuffer);
-          const XLSX = await import('xlsx');
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          excelRows = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+          excelRows = await readXlsxFirstSheet(arrayBuffer);
         } catch (err) {
           showToast("Erreur lors de la lecture du fichier Excel.", "error");
           return;

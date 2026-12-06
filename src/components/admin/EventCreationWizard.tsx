@@ -27,6 +27,7 @@ import {
   splitUpcomingAndRecentEvents
 } from '../../services/restartersService';
 import { fileAccept } from '../../native/android';
+import { buildXlsxBlob } from '../../utils/excel';
 import { saveFile } from '../../utils/saveFile';
 import { showToast } from '../shared/Toast';
 import Modal from '../shared/Modal';
@@ -104,18 +105,16 @@ async function downloadImportExample(format: 'json' | 'csv' | 'xlsx') {
     await saveFile('exemple_import_evenement.csv', new Blob([content], { type: 'text/csv' }));
     return;
   }
-  const XLSX = await import('xlsx');
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([
-    ["Nom visiteur", "Courriel visiteur", "Nom de l'appareil", "Catégorie", "Système d'exploitation", "Diagnostic", "Technicien", "Table Technicien", "Statut", "Remarques de résolution", "Poids (kg)"],
-    ["Luka Leduc", "luka@exemple.com", "Dell Latitude 5490", "laptop", "windows", "Le clavier ne fonctionne pas", "Gabriel Roy", "Table 3", "repare", "Clavier remplacé", 1.6]
+  const blob = await buildXlsxBlob([
+    {
+      name: 'Diagnostics',
+      rows: [
+        ["Nom visiteur", "Courriel visiteur", "Nom de l'appareil", "Catégorie", "Système d'exploitation", "Diagnostic", "Technicien", "Table Technicien", "Statut", "Remarques de résolution", "Poids (kg)"],
+        ["Luka Leduc", "luka@exemple.com", "Dell Latitude 5490", "laptop", "windows", "Le clavier ne fonctionne pas", "Gabriel Roy", "Table 3", "repare", "Clavier remplacé", 1.6]
+      ]
+    }
   ]);
-  XLSX.utils.book_append_sheet(wb, ws, 'Diagnostics');
-  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-  const buf = new ArrayBuffer(wbout.length);
-  const view = new Uint8Array(buf);
-  for (let i = 0; i < wbout.length; i++) view[i] = wbout.charCodeAt(i) & 0xff;
-  await saveFile('exemple_import_evenement.xlsx', new Blob([buf], { type: 'application/octet-stream' }));
+  await saveFile('exemple_import_evenement.xlsx', blob);
 }
 
 export default function EventCreationWizard({

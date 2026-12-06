@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
@@ -72,11 +71,11 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
     page.getByRole('button', { name: /Rapport Excel Complet \(\.xlsx — 3 onglets\)/i }).click()
   ]);
 
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.read(readFileSync(await download.path()));
-  expect(workbook.SheetNames).toEqual(["Sommaire d'Impact", 'Données Détaillées', 'Équipe & Tables']);
+  const { default: readXlsxFile } = await import('read-excel-file/node');
+  const sheets = await readXlsxFile((await download.path())!);
+  expect(sheets.map((s) => s.sheet)).toEqual(["Sommaire d'Impact", 'Données Détaillées', 'Équipe & Tables']);
 
-  const summaryRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets["Sommaire d'Impact"], { header: 1 });
+  const summaryRows = sheets[0].data;
   const newsletterRow = summaryRows.find((r) => String(r[0] || '').includes('Inscriptions infolettre'));
   expect(newsletterRow?.[1]).toBe(1);
   // Les données démo créées avec l'événement contiennent un appareil « Réparé » de 1.6 kg ;
@@ -84,7 +83,7 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   const weightRow = summaryRows.find((r) => String(r[0] || '').includes('Poids détourné'));
   expect(weightRow?.[1]).toBe(1.6);
 
-  const detailRows = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets['Données Détaillées'], { header: 1 });
+  const detailRows = sheets[1].data;
   const headers = detailRows[0] as string[];
   const deviceCol = headers.indexOf("Nom de l'appareil");
   const lotCol = headers.indexOf('Lot / Appareil');

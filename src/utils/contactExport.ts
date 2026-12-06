@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { buildXlsxBlob } from './excel';
 import { saveFile } from './saveFile';
 import type { ContactSource, EventSettings } from '../types';
 import { CONTACT_EXPORT_HEADER, contactExportCells, protectFormula, readContact } from './contact';
@@ -46,19 +47,14 @@ export async function buildAllContactsRows(): Promise<string[][]> {
   return rows.sort((a, b) => b.at - a.at).map((r) => r.cells.map((c) => protectFormula(c)));
 }
 
-// Onglet unique « Contacts », avec filtre automatique sur toutes les colonnes
+// Onglet unique « Contacts »
 export async function downloadAllContactsXlsx(): Promise<number> {
   const rows = await buildAllContactsRows();
-  const XLSX = await import('xlsx');
-  const ws = XLSX.utils.aoa_to_sheet([ALL_CONTACTS_HEADER, ...rows]);
-  if (ws['!ref']) ws['!autofilter'] = { ref: ws['!ref'] };
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Contacts');
+  const blob = await buildXlsxBlob([{ name: 'Contacts', rows: [ALL_CONTACTS_HEADER, ...rows] }]);
   // Même enregistrement que les exports par activité : téléchargement sur PC, Documents/Insertech sur Android
-  const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const saved = await saveFile(
     `contacts_insertech_${new Date().toISOString().slice(0, 10)}.xlsx`,
-    new Blob([data], { type: 'application/octet-stream' })
+    blob
   );
   // -1 : l'enregistrement a échoué sur Android (le message d'erreur est déjà affiché)
   return saved === 'enregistre' ? rows.length : -1;
