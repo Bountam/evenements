@@ -4,6 +4,16 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.10.3] — 2026-12-06
+
+### Amélioré
+- **Rayons de bordure concentriques (`DESIGN.md` v2.2 §2.1, `GEMINI.md`, `SKILL.md`) :**
+  - Documentation de la théorie géométrique (`Rayon_interne = max(0, Rayon_externe - Padding)`), des tables de correspondance Tailwind CSS v4 (imbrication serrée vs paliers optiques aérés) et de la convention CSS.
+  - Ajout de `@utility rounded-concentric` (`src/index.css`), du helper anti-conflit de cascade `withDefaultRadius` dans les primitives partagées (`Button`, `Card`, `EmptyState`, `Badge`, `TextField`) et de la propagation concentrique sur `MoreMenu`.
+  - Refactorisation des 33 composants à conteneurs arrondis imbriqués (`AdminControlTower`, `MultiEventControlBar`, `PrizeCard`, `ReparateurCockpit`, `ReparothonMatrix`, `TicketDiagnosticPanel`, `AccueilQueueView`, `AssistantCockpit`, `AdminMapAndGodMode`, `DiagnosticDecisionTree`, `IfixitGuidesPanel`, `IfixitGuideViewer`, `RepairToolboxPanel`, `JudgeConcoursCockpit`, `GenericMatrix`, `FormateurEvaluationPanel`, `TeardownMatrix`, `AdminDirectView`, `EventCreationWizard`, `EventIconSwitcher`, `MatrixSelector`, `PanneauMajTablettes`, `PanneauHote`, `Leaderboard`, `MobileInstallModal`, `OfflineGuidesLibraryModal`, `QrScanner`, `RaffleSpinner`, `RestartersPublishModal`, `SessionQrPanel`, `Stopwatch`, `TabletPinSettings`, `WorkRoleBar`).
+
+---
+
 ## [1.10.2] — 2026-12-06
 
 ### Tests
