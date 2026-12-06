@@ -4,6 +4,13 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.10.2] — 2026-12-06
+
+### Tests
+- Calcul dynamique des versions futures simulées à partir de `package.json` dans `tests/update-check.spec.ts` afin d'éviter toute rupture lors des montées de version.
+
+---
+
 ## [1.10.1] — 2026-12-06
 
 ### Sécurité
