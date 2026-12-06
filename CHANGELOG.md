@@ -4,6 +4,28 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.10.0] — 2026-12-06
+
+### Ajouté
+- **Intégration complète Restarters.net API v2 & ORDS v0.3 (`src/services/restartersService.ts`, `src/components/admin/RestartersSettingsCard.tsx`, `src/components/admin/EventCreationWizard.tsx`, `src/components/shared/RestartersPublishModal.tsx`, `launcher/StorageCompanion.cs`) :**
+  - Import en 1 clic d'événements à venir ou récents du calendrier Restarters.net (groupe `#29` par défaut, modifiable dans *Réglages > Rapports*) directement depuis l'assistant de création d'événement.
+  - Synchronisation hors-ligne de l'historique cumulé du groupe `#29` dans un cache local persistant (actualisable avant l'événement, diffusé via `BroadcastChannel`).
+  - Modale de révision éditable et publication idempotente vers Restarters.net (`restartersEventId` / `restartersDeviceId`) pour `reparothon` et `install_fest_linux`, avec mode **Simulation / Aperçu à blanc (`dry_run`)** utilisable sans jeton, anonymisation automatique Loi 25 (`sanitizeTextForRestarters`), option « données structurées uniquement » et relais PC sécurisé `POST /restarters/proxy` dans `StorageCompanion.cs`.
+  - Collecte terrain optionnelle et non-bloquante dans `ReparateurCockpit.tsx` : puces 1-tap pour l'obstacle principal à la réparation (`repairBarrier`, si `non_reparable`) et l'âge estimé de l'appareil (`deviceAgeYears`).
+  - Exports au standard **Open Repair Data Standard (ORDS) v0.3** (`ords_csv` et `ords_json`) dans `ImpactReportModal.tsx` et colonnes âge/obstacle ajoutées à l'export Excel Réparothon.
+
+### Amélioré
+- **Méthodologie ACV & Écran Public haute-engagement (`src/utils/impactReport.ts`, `src/components/matrices/reparothon/PublicEngagementPanel.tsx`, `src/components/matrices/ReparothonMatrix.tsx`, `src/components/admin/AdminPublicControlView.tsx`, `src/components/admin/AdminSettingsHub.tsx`) :**
+  - Alignement des facteurs $\text{CO}_2\text{e}$ évités sur la méthodologie **Restart Project / Fixometer LCA 2021** (taux de déplacement `0,5`, poids moyen par catégorie ORDS en repli) et calcul d'équivalences parlantes (km en voiture, allers-retours Montréal–Québec, charges de cellulaire).
+  - Carrousel passif à rotation douce de 12 s (zéro élément interactif dans `<main>`) : *Statuts* → *Équivalences CO2e* → *Palmarès du jour* → *Insertech × Restarters depuis 2015*, bandeau *Défi du jour* avec progression et records, et écran de célébration *Victoire Écologique* enrichi.
+  - Contrôles de régie (pause/auto 12 s, épinglage de diapositive, objectif du jour) dans `AdminPublicControlView.tsx` et *Réglages > Options de l'activité*.
+
+### Sécurité & Tests
+- Extension du garde-fou `scripts/check-bundle-secrets.js` aux variables `VITE_RESTARTERS_API_TOKEN` et `RESTARTERS_API_TOKEN`.
+- Ajout de la suite E2E `tests/restarters-ords.spec.ts` couvrant l'import Restarters, la collecte ORDS, l'anonymisation Loi 25 dans les exports ORDS v0.3, la simulation de publication et l'Écran Public enrichi.
+
+---
+
 ## [1.9.9] — 2026-12-02
 
 ### Ajouté
