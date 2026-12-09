@@ -548,3 +548,64 @@ export interface ZimArticleDetail {
   }[];
   sections: ZimArticleSection[];
 }
+
+export type PublicMediaSlotId = 'video-1' | 'video-2';
+
+export interface PublicMediaItem {
+  id: PublicMediaSlotId;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  blob: Blob;
+  updatedAt: number;
+}
+
+export interface PublicMediaMeta {
+  id: PublicMediaSlotId;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  updatedAt: number;
+}
+
+export type PublicCapsuleId =
+  | 'capsule_economie_sociale'
+  | 'capsule_economie_circulaire'
+  | 'capsule_insertion'
+  | 'capsule_techno_engage';
+
+export interface PublicCapsuleMetric {
+  value: string;
+  label: string;
+}
+
+export interface PublicCapsuleContent {
+  id: PublicCapsuleId;
+  adminLabel: string;
+  badge: string;
+  highlight: string;
+  title: string;
+  body: string;
+  metrics: [PublicCapsuleMetric, PublicCapsuleMetric, PublicCapsuleMetric];
+  footer: string;
+  tone: 'primary' | 'accent';
+  enabled: boolean;
+}
+
+export type PublicCapsuleOverride = Partial<
+  Pick<PublicCapsuleContent, 'badge' | 'highlight' | 'title' | 'body' | 'metrics' | 'footer' | 'enabled'>
+>;
+
+export type PublicShowcaseSlideId = 'prizes' | PublicMediaSlotId | PublicCapsuleId;
+
+export interface PublicMediaShowcaseConfig {
+  enabled: boolean;
+  slideDurationSec: 8 | 12 | 16;
+  slideOrder?: PublicShowcaseSlideId[];
+  showPrizes?: boolean;
+  capsules?: Partial<Record<PublicCapsuleId, PublicCapsuleOverride>>;
+  /** @deprecated Conservé en lecture seule pour compatibilité rétroactive. */
+  showAwareness?: boolean;
+}

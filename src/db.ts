@@ -9,7 +9,8 @@ import {
   GuideFeedback,
   IfixitCacheEntry,
   OfflineRepairGuide,
-  WorkshopNote
+  WorkshopNote,
+  PublicMediaItem
 } from './types';
 
 // Nom du canal de communication inter-onglets
@@ -86,6 +87,7 @@ class InsertechDatabase extends Dexie {
   repairGuides!: Table<OfflineRepairGuide>; // Bibliothèque locale hors-ligne de guides (Laptop -> tablettes)
   workshopNotes!: Table<WorkshopNote>; // Notes d'atelier partagées en direct entre techniciens
   guideFeedback!: Table<GuideFeedback>; // Retours qualité et votes Utile / À améliorer sur les fiches
+  publicMedia!: Table<PublicMediaItem>; // Vidéos locales hors-ligne pour l'Écran Public (non répliquées)
 
   constructor() {
     super('insertech_events_db');
@@ -136,6 +138,21 @@ class InsertechDatabase extends Dexie {
       workshopNotes: 'id, brand, modelKey, guideId, updatedAt',
       guideFeedback: 'id, guideId, vote, updatedAt'
     });
+
+    // Version 5 : stockage local hors-ligne des vidéos de l'Écran Public (jamais synchronisées P2P)
+    this.version(5).stores({
+      events: 'id, name, type, date',
+      tickets: 'id, eventId, status, visitorName, assignedTechId',
+      technicians: 'id, eventId, name, status',
+      participants: 'id, eventId, name, email, timeMs, registeredAt',
+      attendees: 'id, eventId, name, presenceConfirmed, registeredAt',
+      snapshots: 'id, eventId, timestamp',
+      ifixitCache: 'key, kind, updatedAt',
+      repairGuides: 'id, source, lang, updatedAt',
+      workshopNotes: 'id, brand, modelKey, guideId, updatedAt',
+      guideFeedback: 'id, guideId, vote, updatedAt',
+      publicMedia: 'id, updatedAt'
+    });
   }
 }
 
@@ -156,7 +173,7 @@ db.use({
       ...down,
       table(name) {
         const table = down.table(name);
-        if (name === 'snapshots' || name === 'ifixitCache') return table;
+        if (name === 'snapshots' || name === 'ifixitCache' || name === 'publicMedia') return table;
         return {
           ...table,
           mutate(req) {

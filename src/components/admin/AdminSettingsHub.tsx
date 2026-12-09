@@ -4,22 +4,69 @@ import {
   ArrowLeft,
   BarChart3,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Database,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
+  Film,
   Gift,
+  GraduationCap,
+  GripVertical,
   HardDriveDownload,
+  HeartHandshake,
+  ImagePlus,
   Info,
   Library,
+  MonitorUp,
+  PencilLine,
   Plus,
+  Recycle,
+  RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
   Smartphone,
+  Snowflake,
   Terminal,
   Trash2,
+  Upload,
   Users,
-  Wifi
+  Wifi,
+  Wrench
 } from 'lucide-react';
-import type { EventSettings, EventStatus, Technician } from '../../types';
+import type {
+  EventSettings,
+  EventStatus,
+  PartnerLogo,
+  PublicCapsuleContent,
+  PublicCapsuleId,
+  PublicMediaMeta,
+  PublicMediaShowcaseConfig,
+  PublicMediaSlotId,
+  PublicShowcaseSlideId,
+  Technician
+} from '../../types';
+import {
+  deletePublicMediaVideo,
+  formatMediaFileSize,
+  getAllPublicMediaMeta,
+  normalizePublicSlideOrder,
+  onPublicMediaChange,
+  resolvePublicMediaConfig,
+  savePublicMediaVideo
+} from '../../utils/publicMedia';
+import { resolvePublicCapsules } from '../../data/insertechImpactFacts';
+import PublicCapsuleEditorModal from '../shared/PublicCapsuleEditorModal';
+import {
+  isDecemberNow,
+  readLocalHolidayPreference,
+  useHolidayMode,
+  writeLocalHolidayPreference
+} from '../../utils/holidayTheme';
+import logoInsertechImage from '../../assets/logo-insertech.png';
+import { fileToPartnerLogo } from '../../utils/partnerLogos';
 import { db, registerSyncListener } from '../../db';
 import { networkManager, type SyncIndicatorColor } from '../../network';
 import {
@@ -47,7 +94,7 @@ import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
 
-type SettingsSectionId = 'infos' | 'equipe' | 'options' | 'reseau' | 'exports';
+type SettingsSectionId = 'infos' | 'theme' | 'equipe' | 'options' | 'reseau' | 'exports';
 
 interface AdminSettingsHubProps {
   event: EventSettings;
@@ -68,18 +115,26 @@ interface AdminSettingsHubProps {
   isMobileDevice?: boolean;
 }
 
-const SECTIONS: {
+function getSectionsForEvent(eventType: EventSettings['type']): {
   id: SettingsSectionId;
   label: string;
   description: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
-}[] = [
-  { id: 'infos', label: 'Infos, État & Partenaires', description: 'Nom, date, lieu, statut et partenaire', icon: Info },
-  { id: 'equipe', label: 'Équipe & Tables', description: 'Techniciens, tables et spécialités', icon: Users },
-  { id: 'options', label: "Options de l'activité", description: 'Prix concours, distros Linux, guides', icon: SlidersHorizontal },
-  { id: 'reseau', label: 'Réseau, Appareils & PIN', description: 'Synchronisation LAN, APK et code PIN', icon: Wifi },
-  { id: 'exports', label: 'Rapports, Sauvegardes & Fin', description: 'Impact Excel, secours et suppression', icon: BarChart3 }
-];
+}[] {
+  return [
+    { id: 'infos', label: 'Infos, État & Partenaires', description: 'Nom, date, lieu, statut et logos', icon: Info },
+    { id: 'theme', label: 'Thème', description: 'Temps des Fêtes et apparence', icon: Snowflake },
+    { id: 'equipe', label: 'Équipe & Tables', description: 'Techniciens, tables et spécialités', icon: Users },
+    {
+      id: 'options',
+      label: eventType === 'kiosque_concours' ? "Configuration de l'écran public" : "Options de l'activité",
+      description: eventType === 'kiosque_concours' ? 'Ordre, prix, vidéos et capsules' : 'Prix concours, distros Linux, guides',
+      icon: eventType === 'kiosque_concours' ? MonitorUp : SlidersHorizontal
+    },
+    { id: 'reseau', label: 'Réseau, Appareils & PIN', description: 'Synchronisation LAN, APK et code PIN', icon: Wifi },
+    { id: 'exports', label: 'Rapports, Sauvegardes & Fin', description: 'Impact Excel, secours et suppression', icon: BarChart3 }
+  ];
+}
 
 export default function AdminSettingsHub({
   event,
@@ -114,14 +169,26 @@ export default function AdminSettingsHub({
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  // Formulaire Infos & État
+  const sections = getSectionsForEvent(event.type);
+  const holidayEnabled = useHolidayMode(event);
+  const hasExplicitHolidaySetting =
+    typeof event.extraData?.holidayMode === 'boolean' || readLocalHolidayPreference() !== null;
+
+  // Formulaire Infos, État & Logos
   const [name, setName] = useState(event.name);
   const [date, setDate] = useState(event.date);
   const [location, setLocation] = useState(event.location);
   const [place, setPlace] = useState(event.place || '');
   const [partner, setPartner] = useState(event.partner || '');
   const [status, setStatus] = useState<EventStatus>(() => resolveEventStatus(event));
+  const [brandLogo, setBrandLogo] = useState<PartnerLogo | null>(() => event.extraData?.brandLogo || null);
+  const [partnerLogos, setPartnerLogos] = useState<PartnerLogo[]>(() => event.extraData?.partnerLogos || []);
   const [savingInfos, setSavingInfos] = useState(false);
+
+  const brandLogoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const addPartnerInputRef = React.useRef<HTMLInputElement | null>(null);
+  const replacePartnerInputRef = React.useRef<HTMLInputElement | null>(null);
+  const replacingPartnerIdRef = React.useRef<string | null>(null);
 
   // Équipe & Tables
   const [technicians, setTechnicians] = useState<Technician[]>([]);
@@ -129,9 +196,34 @@ export default function AdminSettingsHub({
   const [newTechTable, setNewTechTable] = useState('');
   const [newTechSpecs, setNewTechSpecs] = useState<string[]>(['laptop']);
 
-  // Options Concours / Install Fest
+  // Options Concours / Install Fest / Médias Écran Public
   const [prizeModalOpen, setPrizeModalOpen] = useState(false);
+  const [editingCapsule, setEditingCapsule] = useState<PublicCapsuleContent | null>(null);
+  const [draggedSlideId, setDraggedSlideId] = useState<PublicShowcaseSlideId | null>(null);
+  const [dragOverSlideId, setDragOverSlideId] = useState<PublicShowcaseSlideId | null>(null);
   const [newDistro, setNewDistro] = useState('');
+  const [videoMeta, setVideoMeta] = useState<Record<PublicMediaSlotId, PublicMediaMeta | null>>({
+    'video-1': null,
+    'video-2': null
+  });
+  const [videoBusySlot, setVideoBusySlot] = useState<PublicMediaSlotId | null>(null);
+  const video1InputRef = React.useRef<HTMLInputElement | null>(null);
+  const video2InputRef = React.useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void getAllPublicMediaMeta().then((meta) => {
+        if (active) setVideoMeta(meta);
+      });
+    };
+    refresh();
+    const unsub = onPublicMediaChange(refresh);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
     setName(event.name);
@@ -140,6 +232,8 @@ export default function AdminSettingsHub({
     setPlace(event.place || '');
     setPartner(event.partner || '');
     setStatus(resolveEventStatus(event));
+    setBrandLogo(event.extraData?.brandLogo || null);
+    setPartnerLogos(event.extraData?.partnerLogos || []);
   }, [event]);
 
   const loadTechs = async () => {
@@ -172,12 +266,139 @@ export default function AdminSettingsHub({
         location: location.trim(),
         place: place.trim() || undefined,
         partner: partner.trim() || undefined,
-        status
+        status,
+        extraData: {
+          ...(event.extraData || {}),
+          brandLogo,
+          partnerLogos
+        }
       });
       showToast('Informations de l’événement enregistrées.', 'success');
     } finally {
       setSavingInfos(false);
     }
+  };
+
+  const saveLogos = async (nextBrand: PartnerLogo | null, nextPartners: PartnerLogo[], message: string) => {
+    setBrandLogo(nextBrand);
+    setPartnerLogos(nextPartners);
+    await onSaveEvent({
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        brandLogo: nextBrand,
+        partnerLogos: nextPartners
+      }
+    });
+    showToast(message, 'success');
+  };
+
+  const handleReplaceBrandLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const converted = await fileToPartnerLogo(file, 'brand-main', 'Logo événement');
+      await saveLogos(converted, partnerLogos, 'Logo principal mis à jour.');
+    } catch {
+      showToast("Impossible de charger ce logo.", 'warning');
+    }
+  };
+
+  const handleResetBrandLogo = async () => {
+    await saveLogos(null, partnerLogos, 'Logo Insertech rétabli.');
+  };
+
+  const handleAddPartnerLogos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const added: PartnerLogo[] = [];
+    let hadError = false;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        added.push(await fileToPartnerLogo(files[i]));
+      } catch {
+        hadError = true;
+      }
+    }
+    e.target.value = '';
+    if (added.length > 0) {
+      await saveLogos(
+        brandLogo,
+        [...partnerLogos, ...added],
+        added.length > 1 ? `${added.length} logos ajoutés.` : 'Logo partenaire ajouté.'
+      );
+    }
+    if (hadError) {
+      showToast("Certaines images n'ont pas pu être importées.", 'warning');
+    }
+  };
+
+  const handleReplacePartnerLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = replacingPartnerIdRef.current;
+    e.target.value = '';
+    replacingPartnerIdRef.current = null;
+    if (!file || !targetId) return;
+    const existing = partnerLogos.find((l) => l.id === targetId);
+    try {
+      const updatedLogo = await fileToPartnerLogo(file, targetId, existing?.name);
+      const next = partnerLogos.map((l) => (l.id === targetId ? updatedLogo : l));
+      await saveLogos(brandLogo, next, 'Logo partenaire modifié.');
+    } catch {
+      showToast("Impossible de remplacer ce logo.", 'warning');
+    }
+  };
+
+  const handleRenamePartnerLogo = (logoId: string, nextName: string) => {
+    setPartnerLogos((prev) => prev.map((l) => (l.id === logoId ? { ...l, name: nextName } : l)));
+  };
+
+  const handleCommitPartnerLogoName = async () => {
+    await onSaveEvent({
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        brandLogo,
+        partnerLogos
+      }
+    });
+  };
+
+  const handleRemovePartnerLogo = async (logoId: string) => {
+    const next = partnerLogos.filter((l) => l.id !== logoId);
+    await saveLogos(brandLogo, next, 'Logo partenaire retiré.');
+  };
+
+  const handleToggleHolidayMode = async (next: boolean) => {
+    writeLocalHolidayPreference(next);
+    await onSaveEvent({
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        holidayMode: next
+      }
+    });
+    showToast(
+      next ? 'Mode Temps des Fêtes activé sur cet événement.' : 'Mode Temps des Fêtes désactivé.',
+      'success'
+    );
+  };
+
+  const handleResetHolidayAuto = async () => {
+    writeLocalHolidayPreference(null);
+    const nextExtra = { ...(event.extraData || {}) };
+    delete nextExtra.holidayMode;
+    await onSaveEvent({
+      ...event,
+      extraData: nextExtra
+    });
+    showToast(
+      isDecemberNow()
+        ? 'Mode automatique rétabli (actif en décembre).'
+        : 'Mode automatique rétabli (actif uniquement en décembre).',
+      'success'
+    );
   };
 
   const handleQuickStatus = async (next: EventStatus) => {
@@ -354,7 +575,225 @@ export default function AdminSettingsHub({
               </Button>
             </div>
           </Card>
+
+          <Card padding="md" className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-display font-bold text-base text-app-text text-balance">
+                Logos de l'événement et des partenaires
+              </h3>
+              <p className="text-xs text-app-text-muted text-balance">
+                Personnalisez le logo affiché en en-tête et ajoutez ou remplacez des logos de partenaires.
+              </p>
+            </div>
+
+            {/* Logo principal */}
+            <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-14 w-32 rounded-lg bg-white border border-app-card-border p-2 flex items-center justify-center shrink-0">
+                  <img
+                    src={brandLogo?.data || logoInsertechImage}
+                    alt={brandLogo?.name || 'Insertech'}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-app-text block">Logo principal</span>
+                  <span className="text-xs text-app-text-muted block">
+                    {brandLogo ? 'Logo personnalisé actif' : 'Logo Insertech par défaut'}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={brandLogoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleReplaceBrandLogo}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => brandLogoInputRef.current?.click()}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Modifier le logo</span>
+                </Button>
+                {brandLogo && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void handleResetBrandLogo()}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>Rétablir Insertech</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Logos partenaires */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className={fieldLabelClass}>Logos des partenaires ({partnerLogos.length})</span>
+                  <p className="text-xs text-app-text-muted">
+                    Affichés sur l'Écran Public et dans l'en-tête avec « Propulsé avec ».
+                  </p>
+                </div>
+                <div>
+                  <input
+                    ref={addPartnerInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleAddPartnerLogos}
+                    className="hidden"
+                  />
+                  <input
+                    ref={replacePartnerInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleReplacePartnerLogo}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => addPartnerInputRef.current?.click()}
+                  >
+                    <ImagePlus size={14} aria-hidden="true" />
+                    <span>Ajouter un logo</span>
+                  </Button>
+                </div>
+              </div>
+
+              {partnerLogos.length > 0 ? (
+                <div className="grid grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-3 gap-3">
+                  {partnerLogos.map((logo) => (
+                    <div
+                      key={logo.id}
+                      className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex flex-col gap-2"
+                    >
+                      <div className="h-20 rounded-lg bg-white border border-app-card-border p-2 flex items-center justify-center">
+                        <img
+                          src={logo.data}
+                          alt={logo.name}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={logo.name}
+                        aria-label={`Nom du partenaire ${logo.name}`}
+                        onChange={(e) => handleRenamePartnerLogo(logo.id, e.target.value)}
+                        onBlur={() => void handleCommitPartnerLogoName()}
+                        placeholder="Nom du partenaire"
+                        className="w-full min-h-9 px-2.5 py-1 rounded-lg bg-app-input border border-app-input-border text-xs font-medium text-app-text"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="subtle"
+                          className="flex-1"
+                          onClick={() => {
+                            replacingPartnerIdRef.current = logo.id;
+                            replacePartnerInputRef.current?.click();
+                          }}
+                        >
+                          <RefreshCw size={13} aria-hidden="true" />
+                          <span>Modifier</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Supprimer le logo ${logo.name}`}
+                          onClick={() => void handleRemovePartnerLogo(logo.id)}
+                          className="text-danger hover:bg-danger-soft"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-dashed border-app-card-border text-xs text-app-text-muted text-center">
+                  Aucun logo partenaire ajouté pour le moment.
+                </div>
+              )}
+            </div>
+          </Card>
         </form>
+      );
+    }
+
+    if (sectionId === 'theme') {
+      return (
+        <div className="space-y-4">
+          <Card padding="md" className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="w-9 h-9 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
+                    <Snowflake size={18} aria-hidden="true" />
+                  </span>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-app-text">
+                    Mode Temps des Fêtes
+                  </h3>
+                  <Badge tone={holidayEnabled ? 'primary' : 'neutral'}>
+                    {holidayEnabled ? 'Activé' : 'Désactivé'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-app-text-muted text-balance">
+                  {hasExplicitHolidaySetting
+                    ? 'Réglage manuel synchronisé entre le poste hôte, les tablettes et l’Écran Public.'
+                    : isDecemberNow()
+                      ? 'Automatique en décembre : actif par défaut pour les marchés de Noël, désactivé dès janvier.'
+                      : 'Automatique : s’activera automatiquement en décembre ou dès activation manuelle.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border text-xs text-app-text-muted space-y-1">
+              <p className="font-semibold text-app-text">Ce que comprend le thème hivernal :</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                <li>Guirlande scintillante discrète sous les en-têtes.</li>
+                <li>Effet de givre cristallin tout autour de l’écran.</li>
+                <li>Flocons animés légers sur tablettes pour garder une parfaite lisibilité, plus visibles sur l’Écran Public.</li>
+                <li>Touches festives sur les cartes de prix et les moments de célébration.</li>
+              </ul>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant={holidayEnabled ? 'secondary' : 'primary'}
+                size="md"
+                onClick={() => void handleToggleHolidayMode(!holidayEnabled)}
+              >
+                <Snowflake size={15} aria-hidden="true" />
+                <span>{holidayEnabled ? 'Désactiver le mode Fêtes' : 'Activer le mode Fêtes'}</span>
+              </Button>
+              {hasExplicitHolidaySetting && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  onClick={() => void handleResetHolidayAuto()}
+                >
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <span>Revenir au mode automatique (décembre)</span>
+                </Button>
+              )}
+            </div>
+          </Card>
+        </div>
       );
     }
 
@@ -456,28 +895,391 @@ export default function AdminSettingsHub({
     if (sectionId === 'options') {
       if (event.type === 'kiosque_concours') {
         const prizes = getContestPrizes(event);
+        const mediaConfig = resolvePublicMediaConfig(event);
+        const resolvedCapsules = resolvePublicCapsules(mediaConfig);
+        const capsuleById = Object.fromEntries(
+          resolvedCapsules.map((c) => [c.id, c])
+        ) as Record<PublicCapsuleId, PublicCapsuleContent>;
+        const orderedSlides = normalizePublicSlideOrder(mediaConfig.slideOrder);
+        const showPrizes = mediaConfig.showPrizes !== false;
+
+        const updateMediaConfig = async (patch: Partial<PublicMediaShowcaseConfig>) => {
+          await onSaveEvent({
+            ...event,
+            extraData: {
+              ...(event.extraData || {}),
+              publicMediaConfig: { ...mediaConfig, ...patch }
+            }
+          });
+        };
+
+        const handleVideoFileSelected = async (
+          slotId: PublicMediaSlotId,
+          e: React.ChangeEvent<HTMLInputElement>
+        ) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setVideoBusySlot(slotId);
+          try {
+            const saved = await savePublicMediaVideo(slotId, file);
+            showToast(`Vidéo enregistrée localement (${formatMediaFileSize(saved.size)}).`, 'success');
+          } catch (err: any) {
+            showToast(err?.message || 'Impossible de charger cette vidéo.', 'error');
+          } finally {
+            setVideoBusySlot(null);
+          }
+        };
+
+        const handleRemoveVideo = async (slotId: PublicMediaSlotId) => {
+          setVideoBusySlot(slotId);
+          try {
+            await deletePublicMediaVideo(slotId);
+            showToast(
+              `${slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2'} retirée de la rotation.`,
+              'info'
+            );
+          } finally {
+            setVideoBusySlot(null);
+          }
+        };
+
+        const handleSaveCapsule = async (updated: PublicCapsuleContent) => {
+          const nextCapsules = {
+            ...(mediaConfig.capsules || {}),
+            [updated.id]: {
+              badge: updated.badge,
+              highlight: updated.highlight,
+              title: updated.title,
+              body: updated.body,
+              metrics: updated.metrics,
+              footer: updated.footer,
+              enabled: updated.enabled
+            }
+          };
+          await updateMediaConfig({ capsules: nextCapsules });
+          showToast(`${updated.adminLabel} mise à jour.`, 'success');
+        };
+
+        const handleToggleCapsule = async (capsule: PublicCapsuleContent) => {
+          const nextEnabled = !capsule.enabled;
+          const nextCapsules = {
+            ...(mediaConfig.capsules || {}),
+            [capsule.id]: {
+              ...(mediaConfig.capsules?.[capsule.id] || {}),
+              enabled: nextEnabled
+            }
+          };
+          await updateMediaConfig({ capsules: nextCapsules });
+          showToast(`${capsule.adminLabel} ${nextEnabled ? 'activée' : 'masquée'}.`, 'info');
+        };
+
+        const handleReorderSlide = async (fromId: PublicShowcaseSlideId, toId: PublicShowcaseSlideId) => {
+          const fromIdx = orderedSlides.indexOf(fromId);
+          const toIdx = orderedSlides.indexOf(toId);
+          if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+          const nextOrder = [...orderedSlides];
+          const [moved] = nextOrder.splice(fromIdx, 1);
+          nextOrder.splice(toIdx, 0, moved);
+          await updateMediaConfig({ slideOrder: nextOrder });
+          showToast('Ordre des diapositives mis à jour.', 'success');
+        };
+
+        const handleMoveSlideByStep = async (slideId: PublicShowcaseSlideId, delta: -1 | 1) => {
+          const idx = orderedSlides.indexOf(slideId);
+          const targetIdx = idx + delta;
+          if (idx === -1 || targetIdx < 0 || targetIdx >= orderedSlides.length) return;
+          await handleReorderSlide(slideId, orderedSlides[targetIdx]);
+        };
+
+        const getSlideIcon = (slideId: PublicShowcaseSlideId) => {
+          switch (slideId) {
+            case 'prizes':
+              return Gift;
+            case 'video-1':
+            case 'video-2':
+              return Film;
+            case 'capsule_economie_sociale':
+              return HeartHandshake;
+            case 'capsule_economie_circulaire':
+              return Recycle;
+            case 'capsule_insertion':
+              return GraduationCap;
+            case 'capsule_techno_engage':
+              return Wrench;
+          }
+        };
+
         return (
           <Card padding="md" className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display font-bold text-base text-app-text">Prix du concours</h3>
-                <p className="text-xs text-app-text-muted">Affichés sur l'Écran Public et dans les résultats.</p>
-              </div>
-              <Button variant="primary" size="md" onClick={() => setPrizeModalOpen(true)}>
-                <Gift size={15} aria-hidden="true" />
-                <span>Modifier les prix</span>
-              </Button>
+            <div>
+              <h3 className="font-display font-bold text-base text-app-text flex items-center gap-2">
+                <MonitorUp size={16} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Configuration de l'écran public</span>
+              </h3>
+              <p className="text-xs text-app-text-muted mt-0.5">
+                Glissez les lignes pour choisir l’ordre d’affichage. Chaque vidéo joue plein cadre sans texte jusqu’à la fin.
+              </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border">
-                <span className="text-micro font-semibold text-app-text-muted">1er prix (Meilleur chrono)</span>
-                <p className="font-display font-bold text-sm text-app-text mt-0.5">{prizes.best.title}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border">
-                <span className="text-micro font-semibold text-app-text-muted">Tirage au sort</span>
-                <p className="font-display font-bold text-sm text-app-text mt-0.5">{prizes.raffle.title}</p>
+
+            {/* Liste légère des 7 diapositives avec glisser-déposer */}
+            <div role="list" aria-label="Ordre des diapositives de l'écran public" className="space-y-3.5 pt-2">
+              {orderedSlides.map((slideId, index) => {
+                const SlideIcon = getSlideIcon(slideId);
+                const isVideo = slideId === 'video-1' || slideId === 'video-2';
+                const isPrizes = slideId === 'prizes';
+                const videoMetaItem = isVideo ? videoMeta[slideId] : null;
+                const videoInputRef = slideId === 'video-1' ? video1InputRef : video2InputRef;
+                const isBusyVideo = isVideo && videoBusySlot === slideId;
+                const capsule = !isPrizes && !isVideo ? capsuleById[slideId] : null;
+
+                const rowTitle = isPrizes
+                  ? 'Prix du concours'
+                  : isVideo
+                  ? slideId === 'video-1'
+                    ? 'Vidéo 1'
+                    : 'Vidéo 2'
+                  : capsule?.adminLabel || '';
+
+                const rowSummary = isPrizes
+                  ? `${prizes.best.shortTitle || prizes.best.title} • ${prizes.raffle.shortTitle || prizes.raffle.title}`
+                  : isVideo
+                  ? videoMetaItem
+                    ? `${videoMetaItem.fileName} (${formatMediaFileSize(videoMetaItem.size)})`
+                    : 'MP4 ou WebM plein cadre, sans texte'
+                  : `${capsule?.highlight || ''} — ${capsule?.title || ''}`;
+
+                const isVisible = isPrizes
+                  ? showPrizes
+                  : isVideo
+                  ? Boolean(videoMetaItem)
+                  : Boolean(capsule?.enabled);
+
+                const statusLabel = isVideo
+                  ? videoMetaItem
+                    ? 'Prête'
+                    : 'Vide'
+                  : isVisible
+                  ? 'Affichée'
+                  : 'Masquée';
+
+                const isDragging = draggedSlideId === slideId;
+                const isDragOver = dragOverSlideId === slideId && draggedSlideId !== slideId;
+
+                return (
+                  <div
+                    key={slideId}
+                    role="listitem"
+                    title={rowSummary}
+                    data-testid={`public-slide-row-${slideId}`}
+                    draggable={true}
+                    onDragStart={(e) => {
+                      setDraggedSlideId(slideId);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', slideId);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverSlideId !== slideId) {
+                        setDragOverSlideId(slideId);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverSlideId === slideId) {
+                        setDragOverSlideId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId =
+                        draggedSlideId || (e.dataTransfer.getData('text/plain') as PublicShowcaseSlideId);
+                      setDraggedSlideId(null);
+                      setDragOverSlideId(null);
+                      if (sourceId && sourceId !== slideId) {
+                        void handleReorderSlide(sourceId, slideId);
+                      }
+                    }}
+                    onDragEnd={() => {
+                      setDraggedSlideId(null);
+                      setDragOverSlideId(null);
+                    }}
+                    className={`relative rounded-xl border px-2.5 pt-3.5 pb-2 sm:px-3 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-colors ${
+                      isDragOver
+                        ? 'border-primary bg-app-primary-soft/60 ring-2 ring-primary/30'
+                        : isDragging
+                        ? 'opacity-55 border-dashed border-app-primary-ink bg-app-surface-subtle'
+                        : 'border-app-card-border bg-app-surface-subtle'
+                    }`}
+                  >
+                    {/* Pastille d'état en haut à droite sans cerne inférieur (conteneur flex + overflow-hidden) */}
+                    <div className="absolute -top-2.5 right-2.5 z-10 flex rounded-lg bg-app-card overflow-hidden shadow-xs">
+                      <Badge tone={isVisible ? 'success' : 'neutral'} className="flex items-center text-micro px-2 py-0.5 leading-none">
+                        <span>{statusLabel}</span>
+                      </Badge>
+                    </div>
+
+                    {/* Gauche : poignée + rang + icône + type de diapositive */}
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                      <GripVertical size={15} className="text-app-text-muted shrink-0" aria-hidden="true" />
+                      <span className="w-6 h-6 rounded-lg bg-app-card border border-app-card-border font-mono font-bold text-xs text-app-text flex items-center justify-center shrink-0">
+                        {index + 1}
+                      </span>
+                      <span className="hidden sm:inline-flex p-1.5 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
+                        <SlideIcon size={14} aria-hidden="true" />
+                      </span>
+                      <span className="font-display font-bold text-xs sm:text-sm text-app-text leading-tight text-balance">
+                        {rowTitle}
+                      </span>
+                    </div>
+
+                    {/* Droite : boutons icônes seuls (Modifier + Œil + Flèches) sur la même ligne */}
+                    <div
+                      data-testid={isVideo ? `public-video-slot-${slideId}` : undefined}
+                      className="flex items-center gap-0.5 sm:gap-1 shrink-0"
+                    >
+                      {isVideo && (
+                        <>
+                          <input
+                            ref={videoInputRef}
+                            type="file"
+                            accept="video/mp4,video/webm,video/quicktime"
+                            className="hidden"
+                            onChange={(e) => void handleVideoFileSelected(slideId, e)}
+                          />
+                          <Button
+                            variant="secondary"
+                            size="icon-sm"
+                            disabled={isBusyVideo}
+                            aria-label={videoMetaItem ? `Remplacer ${rowTitle}` : `Choisir ${rowTitle}`}
+                            title={videoMetaItem ? `Remplacer ${rowTitle}` : `Choisir ${rowTitle}`}
+                            className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                            onClick={() => videoInputRef.current?.click()}
+                          >
+                            <Upload size={14} aria-hidden="true" />
+                          </Button>
+                          {videoMetaItem && (
+                            <Button
+                              variant="subtle"
+                              size="icon-sm"
+                              disabled={isBusyVideo}
+                              aria-label={`Retirer ${rowTitle}`}
+                              title={`Retirer ${rowTitle}`}
+                              className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                              onClick={() => void handleRemoveVideo(slideId)}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </Button>
+                          )}
+                        </>
+                      )}
+
+                      {isPrizes && (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="icon-sm"
+                            aria-label={`Modifier ${rowTitle}`}
+                            title={`Modifier ${rowTitle}`}
+                            className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                            onClick={() => setPrizeModalOpen(true)}
+                          >
+                            <PencilLine size={14} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="subtle"
+                            size="icon-sm"
+                            aria-label={showPrizes ? 'Masquer Prix du concours' : 'Afficher Prix du concours'}
+                            aria-pressed={showPrizes}
+                            title={showPrizes ? 'Masquer' : 'Afficher'}
+                            className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                            onClick={() => void updateMediaConfig({ showPrizes: !showPrizes })}
+                          >
+                            {showPrizes ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                          </Button>
+                        </>
+                      )}
+
+                      {capsule && (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="icon-sm"
+                            aria-label={`Modifier ${capsule.adminLabel}`}
+                            title={`Modifier ${capsule.adminLabel}`}
+                            className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                            onClick={() => setEditingCapsule(capsule)}
+                          >
+                            <PencilLine size={14} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="subtle"
+                            size="icon-sm"
+                            aria-label={capsule.enabled ? `Masquer ${capsule.adminLabel}` : `Afficher ${capsule.adminLabel}`}
+                            aria-pressed={capsule.enabled}
+                            title={capsule.enabled ? 'Masquer' : 'Afficher'}
+                            className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                            onClick={() => void handleToggleCapsule(capsule)}
+                          >
+                            {capsule.enabled ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                          </Button>
+                        </>
+                      )}
+
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={index === 0}
+                        aria-label={`Monter ${rowTitle}`}
+                        title={`Monter ${rowTitle}`}
+                        className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                        onClick={() => void handleMoveSlideByStep(slideId, -1)}
+                      >
+                        <ChevronUp size={14} aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={index === orderedSlides.length - 1}
+                        aria-label={`Descendre ${rowTitle}`}
+                        title={`Descendre ${rowTitle}`}
+                        className="min-w-8 min-h-8 p-1.5 sm:min-w-9 sm:min-h-9 sm:p-2"
+                        onClick={() => void handleMoveSlideByStep(slideId, 1)}
+                      >
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Cadence d'affichage (rotation toujours active) */}
+            <div className="pt-2 border-t border-app-card-border/70 flex items-center justify-end gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-app-text-muted mr-1">Durée</span>
+              <div className="flex items-center gap-1.5">
+                {([8, 12, 16] as const).map((sec) => {
+                  const active = mediaConfig.slideDurationSec === sec;
+                  return (
+                    <Button
+                      key={sec}
+                      variant="subtle"
+                      size="sm"
+                      aria-pressed={active}
+                      onClick={() => void updateMediaConfig({ slideDurationSec: sec })}
+                      className={
+                        active
+                          ? 'bg-app-primary-soft border-app-primary-soft-border text-app-primary-ink'
+                          : ''
+                      }
+                    >
+                      <span>{sec} s</span>
+                    </Button>
+                  );
+                })}
               </div>
             </div>
+
             <PrizeEditorModal
               isOpen={prizeModalOpen}
               prizes={prizes}
@@ -490,6 +1292,12 @@ export default function AdminSettingsHub({
                 setPrizeModalOpen(false);
                 showToast('Prix mis à jour.', 'success');
               }}
+            />
+
+            <PublicCapsuleEditorModal
+              capsule={editingCapsule}
+              onClose={() => setEditingCapsule(null)}
+              onSave={handleSaveCapsule}
             />
           </Card>
         );
@@ -757,15 +1565,15 @@ export default function AdminSettingsHub({
     );
   };
 
-  const activeMobileMeta = SECTIONS.find((s) => s.id === mobileSection);
+  const activeMobileMeta = sections.find((s) => s.id === mobileSection);
 
   if (!isDesktop) {
     return (
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {mobileSection === null ? (
-          <ScrollZone className="flex-1 min-h-0">
+          <ScrollZone className="flex-1 min-h-0 pt-3.5">
             <div className="space-y-2.5 pb-2">
-              {SECTIONS.map((sec) => {
+              {sections.map((sec) => {
                 const Icon = sec.icon;
                 return (
                   <button
@@ -779,10 +1587,10 @@ export default function AdminSettingsHub({
                         <Icon size={18} aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <span className="font-display font-bold text-sm text-app-text block truncate">
+                        <span className="font-display font-bold text-sm text-app-text block leading-snug">
                           {sec.label}
                         </span>
-                        <span className="text-xs text-app-text-muted block truncate">{sec.description}</span>
+                        <span className="text-xs text-app-text-muted block leading-snug">{sec.description}</span>
                       </div>
                     </div>
                     <ChevronRight size={17} className="text-app-text-muted shrink-0" aria-hidden="true" />
@@ -798,11 +1606,11 @@ export default function AdminSettingsHub({
                 <ArrowLeft size={14} aria-hidden="true" />
                 <span>Réglages</span>
               </Button>
-              <h2 className="font-display font-bold text-base text-app-text truncate">
+              <h2 className="font-display font-bold text-base text-app-text text-balance">
                 {activeMobileMeta?.label}
               </h2>
             </div>
-            <ScrollZone className="flex-1 min-h-0">{renderSectionContent(mobileSection)}</ScrollZone>
+            <ScrollZone className="flex-1 min-h-0 pt-3.5">{renderSectionContent(mobileSection)}</ScrollZone>
           </>
         )}
       </div>
@@ -812,7 +1620,7 @@ export default function AdminSettingsHub({
   return (
     <div className="flex-1 min-h-0 grid grid-cols-12 gap-4">
       <ScrollZone className="col-span-4 xl:col-span-3 space-y-1.5 pr-1">
-        {SECTIONS.map((sec) => {
+        {sections.map((sec) => {
           const Icon = sec.icon;
           const active = desktopSection === sec.id;
           return (
@@ -827,12 +1635,12 @@ export default function AdminSettingsHub({
               }`}
             >
               <Icon size={16} className={active ? 'text-secondary' : 'text-app-primary-ink'} aria-hidden="true" />
-              <span className="text-xs sm:text-sm font-display truncate">{sec.label}</span>
+              <span className="text-xs sm:text-sm font-display leading-snug">{sec.label}</span>
             </button>
           );
         })}
       </ScrollZone>
-      <ScrollZone className="col-span-8 xl:col-span-9 min-h-0">
+      <ScrollZone className="col-span-8 xl:col-span-9 min-h-0 pt-3.5">
         {renderSectionContent(desktopSection)}
       </ScrollZone>
     </div>

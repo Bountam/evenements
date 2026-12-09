@@ -5,6 +5,8 @@ import { Trophy, Clock, Medal, Crown, Sparkles } from 'lucide-react';
 import { getRankedParticipants } from '../../utils/ranking';
 import { motion, AnimatePresence } from 'motion/react';
 import ScrollZone from './ScrollZone';
+import { HolidaySnowCap } from './HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 
 interface LeaderboardProps {
   participants: Participant[];
@@ -140,7 +142,7 @@ function PodiumStep({ rank, participant, bestTimeMs, compact }: PodiumStepProps)
               {cfg.label}
             </span>
             {rank === 1 && !compact && (
-              <span className="text-kiosk-caption uppercase font-black tracking-wider mt-0.5">
+              <span className="text-kiosk-caption font-black mt-0.5">
                 Record
               </span>
             )}
@@ -150,7 +152,7 @@ function PodiumStep({ rank, participant, bestTimeMs, compact }: PodiumStepProps)
         <div
           className={`w-full ${compact ? (rank === 1 ? 'h-14' : 'h-10') : (rank === 1 ? 'h-20' : 'h-16')} rounded-t-xl border border-dashed border-app-card-border flex items-center justify-center opacity-50`}
         >
-          <span className="text-xs font-display uppercase text-app-text-muted">{cfg.label}</span>
+          <span className="text-xs font-display text-app-text-muted">{cfg.label}</span>
         </div>
       )}
     </div>
@@ -163,6 +165,7 @@ export default function Leaderboard({
   highlightId = null,
   compact = false
 }: LeaderboardProps) {
+  const holidayEnabled = useHolidayMode();
   const rankedParticipants = getRankedParticipants(participants);
 
   const bestTimeMs = rankedParticipants.length > 0 ? rankedParticipants[0].timeMs! : null;
@@ -174,11 +177,11 @@ export default function Leaderboard({
   const pursuitParticipants = rankedParticipants.slice(3);
 
   return (
-    <div className={`surface-card ${compact ? 'p-3 sm:p-4 rounded-2xl' : 'p-5 sm:p-6 rounded-2xl'} flex flex-col h-full min-h-0`}>
+    <div className={`relative surface-card ${compact ? 'p-3 sm:p-4 rounded-2xl' : 'p-5 sm:p-6 rounded-2xl'} flex flex-col h-full min-h-0`}>
       <div className={`flex items-center justify-between ${compact ? 'mb-2 pb-2' : 'mb-4 pb-3'} border-b border-app-card-border shrink-0`}>
-        <h3 className={`${compact ? 'text-kiosk-body' : 'text-kiosk-title'} font-bold font-display text-app-text uppercase tracking-wider flex items-center gap-2`}>
+        <h3 className={`${compact ? 'text-kiosk-body' : 'text-kiosk-title'} font-bold font-display text-app-text flex items-center gap-2`}>
           <Trophy className="text-app-primary-ink shrink-0" size={compact ? 16 : 20} aria-hidden="true" />
-          <span>Tableau des Champions</span>
+          <span>Tableau des champions</span>
         </h3>
         <span className="text-kiosk-caption font-semibold text-app-text-muted font-sans tabular-nums">
           {rankedParticipants.length} {rankedParticipants.length > 1 ? 'temps enregistrés' : 'temps enregistré'}
@@ -278,6 +281,7 @@ export default function Leaderboard({
           </ScrollZone>
         </div>
       )}
+      {holidayEnabled && <HolidaySnowCap variant="wide" />}
     </div>
   );
 }

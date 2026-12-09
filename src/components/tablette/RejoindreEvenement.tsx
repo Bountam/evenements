@@ -93,15 +93,16 @@ export default function RejoindreEvenement({ codePropose = '', onJoined }: Rejoi
           <span>Scanner le QR du PC</span>
         </Button>
       )}
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="md"
         aria-expanded={saisie}
         aria-controls="rejoindre-saisie"
         onClick={() => setSaisie((v) => !v)}
-        className="w-full min-h-11 rounded-xl bg-app-input border border-app-card-border text-xs font-bold uppercase text-app-text cursor-pointer"
+        className="w-full min-h-11"
       >
         {saisie ? 'Scanner le QR plutôt' : 'Ou saisir le code et la clé'}
-      </button>
+      </Button>
       {saisie && (
         <form id="rejoindre-saisie" onSubmit={soumettre} className="space-y-3 court:space-y-2" noValidate aria-label="Saisir le code et la clé">
           <div className="grid grid-cols-1 court:grid-cols-3 gap-3 court:gap-2">

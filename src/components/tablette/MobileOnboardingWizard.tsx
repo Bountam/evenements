@@ -25,8 +25,11 @@ import {
 } from '../../utils/modeLock';
 import ScrollZone from '../shared/ScrollZone';
 import BrandLogo from '../shared/BrandLogo';
+import { HolidayGarlandBar, HolidaySnowLayer } from '../shared/HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 import Button from '../shared/Button';
 import Badge from '../shared/Badge';
+import RoleTileButton from '../shared/RoleTileButton';
 import { getEventTypeLabel } from '../../utils/eventLabels';
 import PinDialog from './PinDialog';
 import { showToast } from '../shared/Toast';
@@ -80,6 +83,11 @@ function getRolesForEvent(eventType: EventSettings['type']): RoleOptionDef[] {
   ];
 }
 
+function getVolunteerSubmitLabel(role: WorkRole): string {
+  if (role === 'juge') return "M'enregistrer comme animateur juge du défi techno";
+  return `M'enregistrer comme ${WORK_ROLE_LABELS[role].toLowerCase()}`;
+}
+
 export default function MobileOnboardingWizard({
   activeEvents,
   selectedEvent,
@@ -89,6 +97,7 @@ export default function MobileOnboardingWizard({
   onLeaveSession
 }: MobileOnboardingWizardProps) {
   const hasMultipleEvents = activeEvents.length > 1;
+  const holidayEnabled = useHolidayMode(selectedEvent);
   const [step, setStep] = useState<'event' | 'role' | 'volunteer'>(() => {
     if (initialStep) return initialStep;
     return hasMultipleEvents ? 'event' : 'role';
@@ -146,17 +155,18 @@ export default function MobileOnboardingWizard({
 
   const handleQuickVolunteerSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = volunteerDisplayName.trim().replace(/\s+/g, ' ');
-    if (!cleaned) {
-      setNameError('Indiquez votre nom, prénom ou surnom.');
+    if (volunteerDisplayName.length === 0) {
+      setNameError('Indiquez votre nom ou surnom.');
       document.getElementById('mob-vol-displayName')?.focus();
       return;
     }
-    saveMobileVolunteerName(cleaned);
+    const cleaned = volunteerDisplayName.trim().replace(/\s+/g, ' ');
+    const finalName = cleaned || WORK_ROLE_LABELS[pendingRole];
+    saveMobileVolunteerName(finalName);
     onComplete({
       event: selectedEvent,
       role: pendingRole,
-      volunteerName: cleaned
+      volunteerName: finalName
     });
   };
 
@@ -195,8 +205,10 @@ export default function MobileOnboardingWizard({
   };
 
   return (
-    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
-      <header className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] clavier:pb-1 clavier:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs">
+    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden relative">
+      {holidayEnabled && <HolidaySnowLayer density="subtle" />}
+      <header className="relative shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] clavier:pb-1 clavier:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs z-30">
+        {holidayEnabled && <HolidayGarlandBar variant="compact" />}
         <button
           type="button"
           onClick={onLeaveSession}
@@ -204,7 +216,10 @@ export default function MobileOnboardingWizard({
           aria-label="Menu principal"
           className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150"
         >
-          <BrandLogo />
+          <BrandLogo
+            src={selectedEvent?.extraData?.brandLogo?.data}
+            alt={selectedEvent?.extraData?.brandLogo?.name || 'Insertech'}
+          />
           <div className="min-w-0">
             <p className="text-micro font-semibold text-app-primary-ink">
               <span className="sm:hidden">
@@ -236,7 +251,7 @@ export default function MobileOnboardingWizard({
         )}
       </header>
 
-      <ScrollZone as="main" kind="page" className="flex-1 w-full max-w-4xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2">
+      <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-4xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
         {/* ÉTAPE 1 : ÉVÉNEMENT EN COURS (affichée uniquement si > 1 événement actif) */}
         {step === 'event' && (
           <section className="space-y-4">
@@ -283,35 +298,29 @@ export default function MobileOnboardingWizard({
 
         {/* ÉTAPE 2 : CHOIX DU RÔLE */}
         {step === 'role' && (
-          <section className="space-y-3 court:space-y-2">
+          <section className="space-y-4 court:space-y-2.5">
             <div className="text-center space-y-1">
-              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base">
-                Quel est votre rôle aujourd'hui ?
+              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base text-balance">
+                Quel est votre rôle aujourd'hui{'\u00A0'}?
               </h2>
               <p className="text-xs sm:text-sm text-app-text-muted max-sm:hidden court:hidden">
                 L'interface et les boutons de l'en-tête s'adapteront automatiquement à votre tâche.
               </p>
             </div>
-            {/* Cellulaire : 2 colonnes compactes (description masquée) ; paysage : 3 à 4 colonnes */}
-            <div className="grid grid-cols-2 court:grid-cols-4 gap-2.5 sm:gap-4 court:gap-2">
+            {/* Tuiles carrées 1:1 avec icône agrandie et titre centré en casse phrase */}
+            <div
+              className={`grid grid-cols-2 gap-3 sm:gap-4 max-w-sm sm:max-w-lg lg:max-w-4xl mx-auto w-full ${
+                roleOptions.length > 4 ? 'lg:grid-cols-5 court:grid-cols-5' : 'lg:grid-cols-4 court:grid-cols-4'
+              } court:max-w-2xl court:gap-2.5`}
+            >
               {roleOptions.map(({ role, description, icon: Icon }) => (
-                <button
+                <RoleTileButton
                   key={role}
-                  type="button"
+                  label={WORK_ROLE_LABELS[role]}
+                  description={description}
+                  icon={Icon}
                   onClick={() => handleChooseRole(role)}
-                  title={description}
-                  className="min-h-20 sm:min-h-28 court:min-h-16 p-3 sm:p-5 court:p-2 rounded-2xl surface-card hover:border-app-primary-soft-border focus-visible:border-app-primary-ink text-left flex max-sm:flex-col court:flex-col items-start gap-2 sm:gap-4 court:gap-1 transition-colors duration-150 cursor-pointer"
-                >
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 court:w-8 court:h-8 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
-                    <Icon size={20} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <span className="font-display font-bold text-sm sm:text-base court:text-xs block text-app-text leading-tight">
-                      {WORK_ROLE_LABELS[role]}
-                    </span>
-                    <span className="text-xs text-app-text-muted block leading-snug max-sm:hidden court:hidden">{description}</span>
-                  </div>
-                </button>
+                />
               ))}
             </div>
           </section>
@@ -443,19 +452,16 @@ export default function MobileOnboardingWizard({
           </section>
         )}
 
-        {/* ÉTAPE 3B : IDENTIFICATION RAPIDE BÉNÉVOLE (1 seul champ Nom/surnom, même si introuvable en BD) */}
+        {/* ÉTAPE 3B : IDENTIFICATION RAPIDE BÉNÉVOLE (1 seul champ Nom, Surnom) */}
         {step === 'volunteer' && pendingRole !== 'reparateur' && (
           <section className="max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 clavier:p-3 rounded-2xl space-y-4 court:space-y-2 clavier:space-y-2">
             <div>
               <span className="text-xs font-semibold text-app-primary-ink block court:hidden clavier:hidden">
                 Identification rapide • {WORK_ROLE_LABELS[pendingRole]}
               </span>
-              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base clavier:text-base text-app-text">
-                Comment doit-on vous appeler aujourd'hui ?
+              <h2 className="font-display font-bold text-lg sm:text-xl court:text-base clavier:text-base text-app-text text-balance">
+                On vous appelle comment{'\u00A0'}?
               </h2>
-              <p className="text-xs text-app-text-muted mt-1 court:hidden clavier:hidden">
-                Entrez simplement votre nom, prénom ou surnom — aucune fiche complète requise.
-              </p>
             </div>
 
             {/* Clavier ouvert en paysage ou portrait réduit : garder le champ et le bouton visibles ensemble */}
@@ -469,7 +475,7 @@ export default function MobileOnboardingWizard({
                   htmlFor="mob-vol-displayName"
                   className="text-xs font-semibold text-app-text block mb-1"
                 >
-                  Nom, prénom ou surnom *
+                  Nom, Surnom *
                 </label>
                 <input
                   id="mob-vol-displayName"
@@ -497,11 +503,15 @@ export default function MobileOnboardingWizard({
                 variant="primary"
                 size="lg"
                 data-primary-action
-                aria-label={`Confirmer et ouvrir mon espace (${WORK_ROLE_LABELS[pendingRole]})`}
-                className="w-full court:w-auto court:shrink-0 min-h-12 court:min-h-10 clavier:min-h-10"
+                aria-label={getVolunteerSubmitLabel(pendingRole)}
+                className="w-full court:w-auto court:shrink-0 min-h-12 court:min-h-10 clavier:min-h-10 text-center leading-snug"
               >
-                <span className="court:hidden clavier:hidden" aria-hidden="true">Confirmer et ouvrir mon espace ({WORK_ROLE_LABELS[pendingRole]})</span>
-                <span className="hidden court:inline clavier:inline" aria-hidden="true">Confirmer</span>
+                <span className="court:hidden clavier:hidden text-balance leading-snug" aria-hidden="true">
+                  {getVolunteerSubmitLabel(pendingRole)}
+                </span>
+                <span className="hidden court:inline clavier:inline" aria-hidden="true">
+                  Confirmer
+                </span>
               </Button>
             </form>
           </section>

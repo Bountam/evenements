@@ -96,7 +96,7 @@ test('Animateur Juge : pénalités ±10 s en direct et après arrêt, modificati
   await page.reload();
   await page.getByRole('button', { name: /Animateur Juge/i }).click();
   await page.locator('#mob-vol-displayName').fill('Marc Juge');
-  await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+  await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
 
   // Onglets attendus côté Juge : Mes pistes + Participants (aucun Tirage ni Écran Public)
   await expect(page.getByRole('tab', { name: /Mes pistes/i })).toBeVisible();

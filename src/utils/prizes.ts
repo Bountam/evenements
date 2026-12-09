@@ -25,9 +25,9 @@ export const DEFAULT_CONTEST_PRIZES: ContestPrizes = {
     image: prizeSsdImage
   },
   raffle: {
-    title: 'TOSHIBA Dynabook Portégé X40-G',
+    title: 'Toshiba Dynabook Portégé X40-G',
     shortTitle: 'Portégé X40-G',
-    description: 'Intel Core i5 (10e gen) reconditionné par Insertech. Tiré parmi TOUS les participants !',
+    description: 'Intel Core i5 (10e gen) reconditionné par Insertech. Tiré parmi tous les participants !',
     value: '500$',
     image: prizeLaptopImage
   }

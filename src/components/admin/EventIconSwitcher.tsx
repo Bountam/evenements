@@ -57,7 +57,7 @@ export default function EventIconSwitcher({
         onClick={() => setOpen(true)}
         aria-label={`Changer d'événement (${activeEvent.name})${otherAlertsCount > 0 ? `, ${otherAlertsCount} alerte(s) sur d'autres activités` : ''}`}
         title={`${activeEvent.name} — Basculer d'événement ou ouvrir la Tour de contrôle`}
-        className="relative inline-flex items-center gap-2 min-h-11 px-2 sm:px-2.5 py-1 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-app-text cursor-pointer transition-colors duration-150 min-w-0 max-w-[190px] sm:max-w-[260px] md:max-w-[320px]"
+        className="relative inline-flex items-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-1.5 sm:px-2.5 py-1 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-app-text cursor-pointer transition-colors duration-150 min-w-0 max-w-[160px] sm:max-w-[260px] md:max-w-[320px]"
       >
         <span className="relative w-8 h-8 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
           <ActiveIcon size={17} aria-hidden="true" />

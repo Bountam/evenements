@@ -147,7 +147,7 @@ export const ECRANS: Ecran[] = [
       await concoursSurTablette(page);
       await page.getByRole('button', { name: /Animateur Juge/i }).click();
       await page.locator('#mob-vol-displayName').fill('Marc Juge');
-      await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+      await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
       await expect(page.getByRole('button', { name: /Inscrire mon 1er joueur/i })).toBeVisible();
     }
   },
@@ -159,7 +159,7 @@ export const ECRANS: Ecran[] = [
       await concoursSurTablette(page);
       await page.getByRole('button', { name: /Animateur Juge/i }).click();
       await page.locator('#mob-vol-displayName').fill('Marc Juge');
-      await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+      await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
       await page.getByRole('tab', { name: /Participants/i }).click();
       await expect(page.locator('#juge-search-participants')).toBeVisible();
     }

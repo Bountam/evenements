@@ -28,7 +28,8 @@ import { hasValidTime, getRankedParticipants, compareByRank, buildRankMap } from
 import { useTrackElapsed } from '../../hooks/useTrackElapsed';
 import Badge from '../shared/Badge';
 import Button from '../shared/Button';
-import PrizeCard from '../shared/PrizeCard';
+import PublicEngagementShowcase from '../shared/PublicEngagementShowcase';
+import { resolvePublicMediaConfig } from '../../utils/publicMedia';
 import RankBadge from '../shared/RankBadge';
 import StatTile from '../shared/StatTile';
 import RecordChip from '../shared/RecordChip';
@@ -72,9 +73,12 @@ import {
   Zap,
   Pause,
   Settings2,
+  Snowflake,
   Medal,
   Ellipsis
 } from 'lucide-react';
+import { useHolidayMode } from '../../utils/holidayTheme';
+import { HolidaySnowCap } from '../shared/HolidayDecorations';
 import ScrollZone from '../shared/ScrollZone';
 
 interface TeardownMatrixProps {
@@ -122,6 +126,7 @@ export default function TeardownMatrix({
   onTabBadgesChange
 }: TeardownMatrixProps) {
   // 1. États principaux
+  const holidayEnabled = useHolidayMode(event);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [lastSavedParticipantId, setLastSavedParticipantId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -151,6 +156,7 @@ export default function TeardownMatrix({
   }, [rawTracks, participants, event.id]);
 
   const prizes = getContestPrizes(event);
+  const publicMediaConfig = useMemo(() => resolvePublicMediaConfig(event), [event]);
   const [isPrizeEditorOpen, setIsPrizeEditorOpen] = useState(false);
 
   const [raffle, setRaffle] = useState<RaffleState>(() => readStoredRaffle(event.id));
@@ -1130,26 +1136,35 @@ export default function TeardownMatrix({
               </div>
 
               {/* Colonne Droite (35% largeur) : Appel au Défi & Vitrine des 2 Prix */}
-              <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[380px] lg:h-full flex flex-col justify-between gap-3 min-h-0">
+              <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[380px] lg:h-full flex flex-col gap-2.5 2xl:gap-3 min-h-0">
                 {/* Carte Appel au Défi avec compteur d'inscriptions intégré */}
-                <div className="bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-4 sm:p-5 rounded-2xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
-                  <div className="w-12 h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-2 shadow-md shadow-primary/20">
-                    <Timer size={24} className="animate-pulse" />
+                <div className="relative holiday-frosted-card bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-3 sm:p-3.5 2xl:p-4 rounded-2xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
+                  {holidayEnabled && (
+                    <span
+                      aria-hidden="true"
+                      className="holiday-sway absolute top-2.5 right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-app-card/85 border border-app-card-border shadow-xs pointer-events-none"
+                      style={{ color: 'var(--holiday-ice)' }}
+                    >
+                      <Snowflake size={13} />
+                    </span>
+                  )}
+                  <div className="w-9 h-9 2xl:w-12 2xl:h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-1 2xl:mb-2 shadow-md shadow-primary/20">
+                    <Timer size={20} className="animate-pulse 2xl:scale-125" />
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-display font-black text-app-text uppercase tracking-tight">
-                    Prêt pour le prochain départ ?
+                  <h3 className="text-lg sm:text-xl 2xl:text-2xl font-display font-black text-app-text tracking-tight text-balance">
+                    Prêt pour le prochain départ{'\u00A0'}?
                   </h3>
-                  <p className="text-kiosk-body text-app-text-muted font-sans mt-0.5 max-w-md leading-relaxed">
+                  <p className="text-xs 2xl:text-kiosk-body text-app-text-muted font-sans mt-0.5 max-w-md leading-snug 2xl:leading-relaxed">
                     Présentez-vous à la table d'assemblage pour tenter d'établir le meilleur chrono !
                   </p>
 
                   {/* Badge Record du moment */}
                   {bestParticipant && (
-                    <RecordChip label="Record" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} className="mt-2.5 w-full justify-center" />
+                    <RecordChip label="Record" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} className="mt-1.5 2xl:mt-2.5 w-full justify-center" />
                   )}
 
                   {/* Compteur intégré : Inscriptions du jour */}
-                  <div className="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-kiosk-caption shadow-sm">
+                  <div className="mt-1.5 2xl:mt-2.5 w-full py-1 2xl:py-1.5 px-3 rounded-xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-xs 2xl:text-kiosk-caption shadow-sm">
                     <span className="flex items-center gap-1.5 font-bold text-app-text">
                       <Users size={14} className="text-app-primary-ink" />
                       <span>Inscriptions du jour</span>
@@ -1158,13 +1173,15 @@ export default function TeardownMatrix({
                       {participants.length}
                     </span>
                   </div>
+                  {holidayEnabled && <HolidaySnowCap variant="medium" borderWidth={2} />}
                 </div>
 
-                {/* Vitrine officielle des 2 Prix en jeu avec photos agrandies */}
-                <div className="grid grid-cols-1 gap-2.5 flex-1 min-h-0">
-                  <PrizeCard kind="best" prize={prizes.best} size="lg" />
-                  <PrizeCard kind="raffle" prize={prizes.raffle} size="lg" />
-                </div>
+                {/* Vitrine dynamique : Prix, 2 vidéos locales et capsules de sensibilisation */}
+                <PublicEngagementShowcase
+                  prizes={prizes}
+                  config={publicMediaConfig}
+                  holidayMode={holidayEnabled}
+                />
               </div>
             </div>
           ) : (
@@ -1181,7 +1198,7 @@ export default function TeardownMatrix({
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-danger opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-3 w-3 bg-danger"></span>
                     </span>
-                    <span className="font-display font-black text-kiosk-caption uppercase tracking-wider text-danger flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-display font-black text-kiosk-caption text-danger flex items-center gap-1.5 whitespace-nowrap">
                       <span>Course en direct</span>
                       <span className="px-2 py-0.5 rounded-full bg-danger/15 border border-danger/30 text-kiosk-caption font-mono font-bold text-danger">
                         {activeTracks.length} piste{activeTracks.length > 1 ? 's' : ''} active{activeTracks.length > 1 ? 's' : ''}
@@ -1192,7 +1209,7 @@ export default function TeardownMatrix({
                   {bestParticipant ? (
                     <RecordChip label="Temps à battre" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} />
                   ) : (
-                    <div className="flex items-center gap-1.5 shrink-0 bg-app-primary-soft border border-app-primary-soft-border px-2.5 py-1 rounded-xl text-app-primary-ink text-kiosk-caption font-black uppercase">
+                    <div className="flex items-center gap-1.5 shrink-0 bg-app-primary-soft border border-app-primary-soft-border px-2.5 py-1 rounded-xl text-app-primary-ink text-kiosk-caption font-black">
                       <Sparkles size={13} />
                       <span>Établissez le 1er record !</span>
                     </div>
@@ -1232,10 +1249,10 @@ export default function TeardownMatrix({
                           <div className="w-11 h-11 rounded-2xl bg-app-primary-soft text-app-primary-ink border border-primary/40 flex items-center justify-center mb-1.5 shadow-sm">
                             <Zap size={22} className="animate-bounce text-app-primary-ink" />
                           </div>
-                          <span className="text-kiosk-caption uppercase font-black tracking-wide text-app-primary-ink font-display">
-                            Prochain Départ
+                          <span className="text-kiosk-caption font-black text-app-primary-ink font-display">
+                            Prochain départ
                           </span>
-                          <h4 className="font-display font-black text-kiosk-title text-app-text uppercase mt-0.5">
+                          <h4 className="font-display font-black text-kiosk-title text-app-text mt-0.5 text-balance">
                             {freeTrackIds.length > 1
                               ? `Pistes ${freeTrackIds.join(' & ')} disponibles !`
                               : `Piste ${freeTrackIds[0]} disponible !`}
@@ -1276,7 +1293,7 @@ export default function TeardownMatrix({
                 {/* 3. Bandeau File d'attente / Prochains Départs */}
                 {waitingForLiveRace.length > 0 ? (
                   <div className="bg-app-card border border-app-card-border px-3.5 py-1.5 rounded-2xl shadow-sm flex items-center gap-2.5 shrink-0 overflow-hidden">
-                    <div className="flex items-center gap-1.5 text-app-primary-ink shrink-0 font-display font-black text-kiosk-caption uppercase tracking-wide">
+                    <div className="flex items-center gap-1.5 text-app-primary-ink shrink-0 font-display font-black text-kiosk-caption tracking-wide">
                       <Clock size={13} className="shrink-0 animate-pulse" />
                       <span>Prochains au départ :</span>
                     </div>
@@ -1299,7 +1316,7 @@ export default function TeardownMatrix({
                   </div>
                 ) : (
                   <div className="bg-app-card border border-app-card-border px-3.5 py-1.5 rounded-2xl shadow-sm flex items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 text-app-primary-ink font-display font-black text-kiosk-caption uppercase">
+                    <div className="flex items-center gap-1.5 text-app-primary-ink font-display font-black text-kiosk-caption">
                       <Zap size={13} className="animate-bounce" />
                       <span>Pistes disponibles pour la prochaine vague !</span>
                     </div>
@@ -1317,18 +1334,24 @@ export default function TeardownMatrix({
                   <Leaderboard participants={participants} highlightId={lastSavedParticipantId} compact={true} />
                 </div>
 
-                {/* Vitrine officielle permanente des 2 Prix (côte à côte en 2 colonnes sans superposition) */}
-                <div className="grid grid-cols-2 gap-2.5 shrink-0">
-                  <PrizeCard kind="best" prize={prizes.best} size="sm" />
-                  <PrizeCard kind="raffle" prize={prizes.raffle} size="sm" />
-                </div>
+                {/* Vitrine dynamique : Prix, vidéos et capsules d'impact */}
+                <PublicEngagementShowcase
+                  prizes={prizes}
+                  config={publicMediaConfig}
+                  holidayMode={holidayEnabled}
+                  compact={true}
+                />
               </div>
             </div>
           )}
         </div>
 
-        {/* Ruban Défilant Continu (Ticker de tous les participants et leurs scores) */}
-        <PublicParticipantsTicker participants={participants} eventName={event.name} prizes={prizes} />
+        {/* Ruban Défilant Continu (Participants du jour et prix du concours) */}
+        <PublicParticipantsTicker
+          participants={participants}
+          eventName={event.name}
+          prizes={prizes}
+        />
       </div>
     );
   }
@@ -1350,14 +1373,16 @@ export default function TeardownMatrix({
             }}
             errors={contactErrors}
             renderSubmitActions={() => (
-              <button
+              <Button
                 type="submit"
-                className="min-h-12 flex items-center justify-center gap-1.5 py-2.5 px-5 rounded-xl bg-primary text-secondary font-black font-display uppercase tracking-wider text-sm transition cursor-pointer shadow-sm"
+                variant="primary"
+                size="md"
                 aria-label="Inscrire le participant"
+                className="min-h-12"
               >
-                <UserPlus size={16} />
+                <UserPlus size={16} aria-hidden="true" />
                 <span>M'inscrire</span>
-              </button>
+              </Button>
             )}
           />
         </form>
@@ -2472,7 +2497,7 @@ function PublicTrackBlock({ track, isSingle = false, podiumTimes }: PublicTrackB
         {/* Jauge de rythme dynamique et épaisse (10px) */}
         {showPaceGauge && (
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-kiosk-caption font-black uppercase tracking-wider">
+            <div className="flex items-center justify-between text-kiosk-caption font-black tracking-wide">
               <span className="text-app-text truncate mr-2 flex items-center gap-1.5 min-w-0">
                 <PaceIcon size={14} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{paceLabel}</span>
@@ -2511,7 +2536,7 @@ interface PublicParticipantsTickerProps {
   prizes: ContestPrizes;
 }
 
-function PublicParticipantsTicker({ participants, eventName, prizes }: PublicParticipantsTickerProps) {
+function PublicParticipantsTicker({ participants, prizes }: PublicParticipantsTickerProps) {
   // Trier les participants : ceux avec un temps valide d'abord (du meilleur au moins bon), puis inscrits récents
   const sorted = [...participants].sort(compareByRank);
   const rankMap = buildRankMap(participants);
@@ -2532,7 +2557,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
     <div className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-card/95 border border-app-card-border shadow-md backdrop-blur-md flex items-center overflow-hidden">
       {/* Badge fixe gauche avec conteneur opaque et ombre portée masquante */}
       <div className="shrink-0 h-full flex items-center bg-app-card pl-2.5 sm:pl-3.5 pr-3 z-20 shadow-[15px_0_15px_-4px_rgba(0,0,0,0.35)] border-r border-app-card-border/60">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-kiosk-caption uppercase tracking-wider shadow-sm">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-kiosk-caption shadow-sm">
           <Users size={13} className="shrink-0" />
           <span className="hidden sm:inline">Tous les participants</span>
           <span className="font-mono px-1 rounded bg-primary/25">({sorted.length})</span>
@@ -2562,12 +2587,12 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
                 {isEventDivider && (
                   <div
                     aria-hidden={isLoopCopy || undefined}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-kiosk-caption font-black uppercase text-app-primary-ink tracking-wide shadow-sm"
+                    className="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-kiosk-caption font-black text-app-primary-ink shadow-sm"
                   >
                     {idx % 8 === 0 ? (
                       <>
                         <Trophy size={12} className="text-warning shrink-0" />
-                        <span>1er Prix : {prizes.best.shortTitle || prizes.best.title}</span>
+                        <span>1er prix : {prizes.best.shortTitle || prizes.best.title}</span>
                       </>
                     ) : (
                       <>
@@ -2590,7 +2615,7 @@ function PublicParticipantsTicker({ participants, eventName, prizes }: PublicPar
                     </span>
                   )}
 
-                  <span className="font-bold text-app-text truncate max-w-[16rem]">{p.name}</span>
+                  <span className="font-bold text-app-text">{p.name}</span>
 
                   {hasTime ? (
                     <span className="font-mono font-black text-app-primary-ink tabular-nums">

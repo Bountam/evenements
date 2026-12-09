@@ -65,8 +65,8 @@ const consentRowClass =
 
 const STEP_META: Record<ContactFormMicroStep, { title: string; falc: string }> = {
   identity: {
-    title: 'Identité & pronoms',
-    falc: 'Votre prénom ou un surnom suffit. Les pronoms sont facultatifs.'
+    title: 'Identité',
+    falc: 'On vous appelle comment\u00A0?'
   },
   contact: {
     title: 'Comment vous joindre',
@@ -288,7 +288,7 @@ export default function ContactForm({
         <div className="space-y-3.5 court:space-y-2 clavier:space-y-2">
           <TextField
             id={id('displayName')}
-            label="Nom, prénom ou surnom *"
+            label="Nom, Surnom *"
             autoComplete="name"
             placeholder="Ex. Sophie Côté ou Alex"
             value={displayNameValue}
@@ -310,7 +310,7 @@ export default function ContactForm({
           />
 
           <fieldset className="space-y-1.5 court:space-y-1 clavier:hidden">
-            <legend className={fieldLabelClass}>Pronoms (optionnel)</legend>
+            <legend className={fieldLabelClass}>Souhaitez-vous partager vos pronoms{'\u00A0'}?</legend>
             <div className="flex flex-wrap gap-1.5">
               {PRONOUN_OPTIONS.map((option) => {
                 const selected = value.pronouns === option;
@@ -707,14 +707,14 @@ export default function ContactForm({
             {extraSummaryRows.map((row) => (
               <div key={row.label} className="flex items-start justify-between gap-2 pb-2 border-b border-app-card-border/70">
                 <div className="min-w-0">
-                  <span className="text-micro font-bold uppercase text-app-text-muted block">{row.label}</span>
+                  <span className="text-micro font-semibold text-app-text-muted block">{row.label}</span>
                   <span className="text-xs sm:text-sm font-bold text-app-text break-words">{row.value}</span>
                 </div>
                 {row.onEdit && (
                   <button
                     type="button"
                     onClick={row.onEdit}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-xs font-semibold text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -727,7 +727,7 @@ export default function ContactForm({
               <>
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-app-card-border/70">
                   <div className="min-w-0">
-                    <span className="text-micro font-bold uppercase text-app-text-muted block">Identité</span>
+                    <span className="text-micro font-semibold text-app-text-muted block">Identité</span>
                     <span className="text-xs sm:text-sm font-bold text-app-text break-words">
                       {displayNameValue || 'Non renseigné'}
                       {pronounsLabel ? ` (${pronounsLabel})` : ''}
@@ -736,7 +736,7 @@ export default function ContactForm({
                   <button
                     type="button"
                     onClick={() => setActiveStep('identity')}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-xs font-semibold text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -745,7 +745,7 @@ export default function ContactForm({
 
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-app-card-border/70">
                   <div className="min-w-0">
-                    <span className="text-micro font-bold uppercase text-app-text-muted block">Contact</span>
+                    <span className="text-micro font-semibold text-app-text-muted block">Contact</span>
                     <span className="text-xs sm:text-sm font-bold text-app-text break-words">
                       {[value.phone, value.email, value.postalCode].filter(Boolean).join(' · ') || 'Non renseigné'}
                     </span>
@@ -753,7 +753,7 @@ export default function ContactForm({
                   <button
                     type="button"
                     onClick={() => setActiveStep('contact')}
-                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-xs font-semibold text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <Pencil size={11} aria-hidden="true" />
                     <span>Modifier</span>
@@ -765,7 +765,7 @@ export default function ContactForm({
             {(section === 'volunteer' || (section === 'all' && volunteering)) && (
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-micro font-bold uppercase text-app-text-muted block">Bénévolat</span>
+                  <span className="text-micro font-semibold text-app-text-muted block">Bénévolat</span>
                   <span className="text-xs sm:text-sm font-bold text-app-text break-words">
                     {roleLabels.length > 0 ? roleLabels.join(', ') : 'Aucun rôle'}
                     {skillLabels.length > 0 ? ` · Compétences : ${skillLabels.join(', ')}` : ''}
@@ -776,7 +776,7 @@ export default function ContactForm({
                 <button
                   type="button"
                   onClick={() => setActiveStep('vol_roles')}
-                  className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-micro font-display font-bold uppercase text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
+                  className="min-h-8 px-2.5 py-1 rounded-lg bg-app-card border border-app-card-border text-xs font-semibold text-app-primary-ink hover:border-primary cursor-pointer shrink-0 inline-flex items-center gap-1"
                 >
                   <Pencil size={11} aria-hidden="true" />
                   <span>Modifier</span>

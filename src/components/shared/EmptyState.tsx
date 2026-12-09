@@ -1,5 +1,7 @@
 import React from 'react';
 import Button, { withDefaultRadius } from './Button';
+import { HolidaySnowCap } from './HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 
 interface EmptyStateProps {
   icon: React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' }>;
@@ -19,9 +21,11 @@ export default function EmptyState({
   onAction,
   className = ''
 }: EmptyStateProps) {
+  const holidayEnabled = useHolidayMode();
+
   return (
     <div
-      className={`surface-card ${withDefaultRadius('rounded-2xl', className)} p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
+      className={`relative surface-card ${withDefaultRadius('rounded-2xl', className)} p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
     >
       <div
         className="w-11 h-11 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0"
@@ -38,6 +42,7 @@ export default function EmptyState({
           {actionLabel}
         </Button>
       )}
+      {holidayEnabled && <HolidaySnowCap variant="medium" />}
     </div>
   );
 }

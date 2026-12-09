@@ -45,7 +45,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.reload();
   await page.getByRole('button', { name: /Animateur Juge/i }).click();
   await page.locator('#mob-vol-displayName').fill('Marc Juge');
-  await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+  await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
 
   // En rôle Juge : pas d'Écran Public, pas de Tirage, pas de Rapport d'Impact ; Changer de rôle est dans Plus
   await expect(page.getByRole('tab', { name: /Tirage/i })).toHaveCount(0);
@@ -75,7 +75,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
   // Max 2 joueurs devant le juge : le bouton + Inscrire disparaît
-  await expect(page.getByText('Mes joueurs devant moi (2/2)')).toBeVisible();
+  await expect(page.getByText('Les joueurs de Marc Juge')).toBeVisible();
   await expect(page.getByRole('button', { name: /\+ Inscrire un joueur devant moi/i })).toHaveCount(0);
 
   // Démarrer les 2 joueurs ensemble, puis 2 arrêts séparés
@@ -93,7 +93,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await expect(page.getByText(/Place #1/i)).toBeVisible();
   await expect(page.getByText(/Rappel des prix à gagner/i)).toBeVisible();
   await page.getByRole('button', { name: /Nouvelle compétition/i }).click();
-  await expect(page.getByText('Mes joueurs devant moi (0/2)')).toBeVisible();
+  await expect(page.getByText('Aucun joueur en attente.')).toBeVisible();
 
   expect(errors).toEqual([]);
 });

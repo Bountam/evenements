@@ -14,6 +14,7 @@ import { db } from '../../db';
 import { getAvailableRolesForEvent, WORK_ROLE_LABELS } from '../../utils/modeLock';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
+import RoleTileButton from '../shared/RoleTileButton';
 import ScrollZone from '../shared/ScrollZone';
 
 interface AdminRoleSwitcherViewProps {
@@ -131,30 +132,18 @@ export default function AdminRoleSwitcherView({ event, onSwitchRole }: AdminRole
             </div>
           </Card>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 court:grid-cols-4 gap-3 pb-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 court:grid-cols-4 gap-3 sm:gap-4 court:gap-2.5 max-w-sm sm:max-w-2xl lg:max-w-3xl court:max-w-2xl pb-2">
             {roles.map((role) => {
               const meta = ROLE_META[role as Exclude<WorkRole, 'admin' | 'ecran_public'>];
               if (!meta) return null;
-              const Icon = meta.icon;
               return (
-                <button
+                <RoleTileButton
                   key={role}
-                  type="button"
+                  label={WORK_ROLE_LABELS[role]}
+                  description={meta.description}
+                  icon={meta.icon}
                   onClick={() => handleRoleClick(role)}
-                  className="min-h-24 sm:min-h-28 court:min-h-20 p-3.5 sm:p-5 rounded-2xl surface-card hover:border-app-primary-soft-border text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors duration-150"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
-                    <Icon size={20} aria-hidden="true" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <span className="font-display font-bold text-sm sm:text-base text-app-text block leading-tight">
-                      {WORK_ROLE_LABELS[role]}
-                    </span>
-                    <span className="text-xs text-app-text-muted block leading-snug max-sm:hidden court:hidden">
-                      {meta.description}
-                    </span>
-                  </div>
-                </button>
+                />
               );
             })}
           </div>

@@ -55,7 +55,11 @@ for (const target of TARGETS) {
       await page.getByRole('button', { name: 'Menu administrateur' }).click();
       await page.getByRole('button', { name: 'Thème clair' }).click();
       await expect(page.locator('html')).toHaveClass(/\blight\b/);
-      await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+      if (viewport.width >= 640) {
+        await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+      } else {
+        await expect(page.getByRole('tab', { name: /En cours/i })).toBeVisible();
+      }
       await expect(page.getByRole('button', { name: /Synchronisation réseau/i })).toBeVisible();
       await expect(page.getByRole('button', { name: /Nouvel événement/i })).toBeVisible();
       await expectIntactUi(page);

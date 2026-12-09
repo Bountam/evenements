@@ -140,7 +140,7 @@ test('Tablette : code 0000 actif par défaut et aucun verrouillage pour le rôle
   // Passer en Animateur d'Accueil via l'onboarding (étape 2 -> étape 3 identification rapide 1 champ)
   await page.getByRole('button', { name: /Animateur d'Accueil/ }).click();
   await page.locator('#mob-vol-displayName').fill('Sam Dufour');
-  await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+  await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
 
   // Aucun bouton de verrouillage en mode Accueil, ni Écran Public, ni Tirage
   await expect(page.getByRole('button', { name: /Verrouiller/i })).toHaveCount(0);

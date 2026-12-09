@@ -11,7 +11,7 @@ export function withDefaultRadius(fallbackRadius: string, className = ''): strin
 }
 
 const BASE =
-  'inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 font-semibold text-balance text-center transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-secondary font-bold shadow-xs hover:brightness-95',

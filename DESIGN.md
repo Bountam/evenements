@@ -59,7 +59,9 @@ radii:
 ## 2. Typographie, géométrie & mouvement
 
 - **Polices embarquées hors-ligne** : `Roboto` (corps, formulaires, boutons, tableaux) et `Oswald` (titres majeurs `h1`/`h2`, chiffres d'impact, Écran Public).
-- **Casse phrase par défaut** : proscrire le `uppercase` et le `tracking-widest` systématiques sur les boutons, labels de champs et cartes. Réserver la majuscule aux titres compacts d'Écran Public et aux repères ponctuels justifiés.
+- **Casse phrase par défaut** : proscrire le `uppercase` et le `tracking-widest` systématiques sur les boutons, labels de champs, cartes, badges et titres (y compris sur l'Écran Public). Réserver la majuscule uniquement aux repères acronymes ou sigles justifiés.
+- **Zéro troncature avec « ... »** : ne jamais couper un texte d'interface (titre, en-tête, bouton, onglet, libellé) avec des points de suspension (`...` / `truncate`). Tout texte pertinent doit s'afficher en entier ; s'il n'a pas sa place ou n'apporte pas de valeur sur un format donné, le raccourcir proprement ou le supprimer plutôt que le tronquer.
+- **Équilibrage des lignes (`text-balance`)** : lorsqu'un titre ou un bouton s'étend sur 2 lignes ou plus, équilibrer systématiquement la longueur des lignes avec `text-balance` (`text-wrap: balance`) afin d'éviter une deuxième ligne nettement plus courte que la première ou un mot/signe orphelin.
 - **Rayons concentriques** : voir la règle mathématique détaillée en section 2.1 (`Rayon_interne = max(0, Rayon_externe - Padding)`).
 - **Mouvement GPU sobre** : zéro `transition-all` et zéro `scale()` au survol global. Utiliser uniquement `transition-colors`, `transition-opacity` ou `transition-transform` (150–220 ms) avec prise en charge de `prefers-reduced-motion: reduce`.
 
@@ -103,6 +105,7 @@ $$
 
 Toujours importer et réutiliser les composants socles depuis `src/components/shared/` avant de créer un nouveau motif :
 - **Actions** : `Button` (`primary` unique par écran/étape, `secondary`, `subtle`, `ghost`, `danger`), cibles tactiles ≥ 44 px (`md`, `lg`, `icon`).
+- **Tuiles de choix de rôle (`RoleTileButton`, format 1:1)** : partout où l'utilisateur choisit un poste terrain (accueil tablette et bascule de rôles Admin), utiliser exclusivement `<RoleTileButton>` (`src/components/shared/RoleTileButton.tsx`) : format carré `1:1` (`aspect-square`), contenu centré, pastille d'icône agrandie (`w-14 h-14 sm:w-16 sm:h-16 court:w-11 court:h-11`, icône `32–36 px`, `rounded-xl` concentrique dans `rounded-2xl`) et libellé centré en casse phrase avec `font-display font-bold text-balance` (description réservée à `title`, jamais de paragraphe dans la tuile).
 - **Conteneurs & états** : `Card`, `Badge`, `EmptyState` (invitation directe à l'action), `SectionHeader`, `StatTile`, `ScrollZone` (seule zone défilable dans `h-dvh`).
 - **Modales & alertes** : `Modal`, `ConfirmDialog`, `Toast` (`showToast`). **Interdiction absolue** d'`alert()` / `confirm()` natifs et d'emojis Unicode natifs (utiliser `lucide-react`).
 - **Écriture UX (voix active)** : libellés orientés action utilisateur (« Créer l'activité », « Ouvrir », « Enregistrer »), pas de noms techniques (`evt.type` toujours formaté via `getEventTypeLabel`), et moments **Peak-End** valorisants en fin d'inscription, de réparation ou de manche.
@@ -110,8 +113,9 @@ Toujours importer et réutiliser les composants socles depuis `src/components/sh
 ## 4. Architecture Mobile-First & Orientation (`Portrait → Paysage court: → Tablette → PC`)
 
 - **Une seule page focale à la fois** : tout écran vit dans `h-dvh overflow-hidden`. La page globale ne défile jamais ; seule une zone `<ScrollZone>` dédiée défile.
-- **En-tête minimaliste (≤ 3 emplacements)** :
-  - Gauche : logo / menu principal / sélecteur d'événement.
+- **En-tête minimaliste (≤ 3 emplacements) & Logo principal permanent** :
+  - **Logo principal permanent (`BrandLogo`)** : toujours conserver le logo principal dans l'en-tête sur tous les formats (cellulaire, tablette, PC, TV) et sur tous les écrans, sans jamais le masquer sur petit écran ni le remplacer par une icône générique.
+  - Gauche : logo principal / menu principal + sélecteur d'événement si applicable.
   - Droite : icône Synchro Wi-Fi + 1 commande contextuelle ou menu `Plus` (`MoreMenu`, qui regroupe `Changer de rôle`, `Devenir bénévole`, Accessibilité, Thème).
   - Exceptions critiques visibles autorisées uniquement : pilule `Retour Admin` (session Administrateur dans un rôle terrain) ou cadenas `ModeControls` (mode `kiosque_formulaire`).
 - **Navigation adaptative par orientation** :

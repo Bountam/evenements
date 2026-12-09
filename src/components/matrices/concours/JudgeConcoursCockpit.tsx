@@ -560,7 +560,7 @@ export default function JudgeConcoursCockpit({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher un participant…"
+                placeholder="Rechercher"
                 className={`${fieldInputClass} pl-9`}
               />
             </div>
@@ -641,16 +641,11 @@ export default function JudgeConcoursCockpit({
         <Card padding="sm" className="court:p-3 flex flex-col gap-2.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-micro font-bold text-app-primary-ink block court:hidden">
-                Animateur Juge • {judgeName}
-              </span>
-              <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text">
-                Mes joueurs devant moi ({myTracks.length}/2)
+              <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text text-balance">
+                Les joueurs de {judgeName}
               </h2>
-              <p className="text-xs text-app-text-muted" data-testid="pistes-du-juge">
-                {ownedTracks.length > 0
-                  ? `Vos pistes : ${ownedTracks.map((t) => t.trackId).join(' et ')}`
-                  : 'Réservation de vos pistes…'}
+              <p className="text-xs text-app-text-muted text-balance" data-testid="pistes-du-juge">
+                Vous pouvez enregistrer jusqu&apos;à 2 joueurs à la fois.
               </p>
             </div>
           </div>
@@ -708,8 +703,8 @@ export default function JudgeConcoursCockpit({
         {myTracks.length === 0 && results.length === 0 && (
           <EmptyState
             icon={Timer}
-            title="Aucun joueur devant vous pour l'instant"
-            description="Inscrivez 1 ou 2 joueurs assis devant vous pour démarrer le défi et les arrêter séparément."
+            title="Aucun joueur en attente."
+            description="Inscrivez jusqu'à deux joueurs pour débuter le défi techno chronométré"
             actionLabel="Inscrire mon 1er joueur"
             onAction={() => setShowRegisterModal(true)}
           />

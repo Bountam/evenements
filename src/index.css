@@ -71,9 +71,30 @@ body.light {
   --app-rank-2: #475569;
   --app-rank-3: #9a3412;
 
+  /* Mode Temps des Fêtes (palette hivernale sobre) */
+  --holiday-red: #dc2626;
+  --holiday-gold: #d97706;
+  --holiday-pine: #15803d;
+  --holiday-ice: #0284c7;
+  --holiday-flake: #64748b;
+  --holiday-wire: #64748b;
+  --holiday-frost-noise: #4b82b0;
+  --holiday-frost-glow: rgba(108, 166, 212, 0.56);
+  --holiday-frost-edge: rgba(64, 126, 178, 0.56);
+  --holiday-frost-crystal: rgba(42, 96, 146, 0.78);
+  --holiday-frost-highlight: rgba(255, 255, 255, 0.95);
+  --holiday-frost-speck: rgba(52, 108, 158, 0.72);
+  --holiday-frost-speck-bright: rgba(255, 255, 255, 0.95);
+  --holiday-snow-top: #ffffff;
+  --holiday-snow-mid: #e6f0fa;
+  --holiday-snow-shadow: #bdd4ea;
+  --holiday-snow-stroke: rgba(98, 138, 174, 0.72);
+  --holiday-snow-drop: rgba(71, 106, 140, 0.24);
+
   /* Ombres mates multicouches */
   --app-shadow-card: 0 1px 2px rgba(23, 26, 20, 0.05), 0 6px 16px -4px rgba(23, 26, 20, 0.06);
   --app-shadow-elevated: 0 4px 12px rgba(23, 26, 20, 0.08), 0 14px 28px -8px rgba(23, 26, 20, 0.10);
+  --app-card-holiday-frost: rgba(255, 255, 255, 0.74);
 
   /* Marges sûres unifiées : env() navigateur + repli --safe-area-inset-* injecté par Capacitor SystemBars */
   --app-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
@@ -129,8 +150,29 @@ body.dark {
   --app-rank-2: #cbd5e1;
   --app-rank-3: #d97706;
 
+  /* Mode Temps des Fêtes (mode sombre) */
+  --holiday-red: #f87171;
+  --holiday-gold: #fde047;
+  --holiday-pine: #4ade80;
+  --holiday-ice: #7dd3fc;
+  --holiday-flake: #e2e8f0;
+  --holiday-wire: #94a3b8;
+  --holiday-frost-noise: #e0f2fe;
+  --holiday-frost-glow: rgba(210, 234, 252, 0.24);
+  --holiday-frost-edge: rgba(226, 242, 255, 0.38);
+  --holiday-frost-crystal: rgba(226, 243, 255, 0.78);
+  --holiday-frost-highlight: rgba(255, 255, 255, 0.95);
+  --holiday-frost-speck: rgba(235, 247, 255, 0.70);
+  --holiday-frost-speck-bright: rgba(255, 255, 255, 0.95);
+  --holiday-snow-top: #f8fbff;
+  --holiday-snow-mid: #dbeafe;
+  --holiday-snow-shadow: #93c5fd;
+  --holiday-snow-stroke: rgba(224, 242, 254, 0.72);
+  --holiday-snow-drop: rgba(0, 0, 0, 0.38);
+
   --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 20px -6px rgba(0, 0, 0, 0.32);
   --app-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --app-card-holiday-frost: rgba(35, 20, 59, 0.74);
 }
 
 /* Cellulaire en paysage uniquement (hauteur sous 480 px et largeur >= 560 px, évitant la confusion clavier portrait 360x352) */
@@ -459,12 +501,108 @@ button:disabled {
 .animate-ticker {
   display: inline-flex;
   white-space: nowrap;
-  animation: tickerScroll 38s linear infinite;
+  animation: tickerScroll 48s linear infinite;
   will-change: transform;
 }
 
 .animate-ticker:hover {
   animation-play-state: paused;
+}
+
+/* --- VITRINE ÉCRAN PUBLIC (Reflet GPU subtil) --- */
+@keyframes public-shimmer {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+
+.public-shimmer-bar {
+  animation: public-shimmer 4.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* --- MODE TEMPS DES FÊTES (Animations GPU sobres) --- */
+@keyframes holiday-snowfall {
+  0% {
+    transform: translate3d(0, -8%, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--flake-drift, 14px), 50dvh, 0) rotate(140deg);
+  }
+  100% {
+    transform: translate3d(0, 104dvh, 0) rotate(280deg);
+  }
+}
+
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes holiday-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+.holiday-flake {
+  animation-name: holiday-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.holiday-bulb {
+  animation: holiday-twinkle 2.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.holiday-sway {
+  animation: holiday-sway 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.holiday-frost-vignette {
+  box-shadow:
+    inset 0 0 18px 2px var(--holiday-frost-glow),
+    inset 0 0 6px 1px var(--holiday-frost-edge);
+}
+
+.holiday-frost-vignette-festive {
+  box-shadow:
+    inset 0 0 28px 3px var(--holiday-frost-glow),
+    inset 0 0 8px 1px var(--holiday-frost-edge);
+}
+
+.holiday-frost-light {
+  display: block;
+}
+.holiday-frost-dark {
+  display: none;
+}
+.dark .holiday-frost-light {
+  display: none;
+}
+.dark .holiday-frost-dark {
+  display: block;
+}
+
+.holiday-glass-surface .surface-card,
+.holiday-glass-surface .holiday-frosted-card {
+  background: var(--app-card-holiday-frost);
+  backdrop-filter: blur(8px) saturate(1.12);
 }
 
 /* --- ZONES DE DÉFILEMENT (ScrollZone) : natif fluide --- */

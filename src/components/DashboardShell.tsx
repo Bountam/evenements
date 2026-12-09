@@ -49,6 +49,8 @@ import TabSwitcher, { type TabBadge, type TabItem } from './shared/TabSwitcher';
 import { MultiEventHeaderSelector } from './shared/MultiEventControlBar';
 import EventIconSwitcher from './admin/EventIconSwitcher';
 import BrandLogo from './shared/BrandLogo';
+import { HolidayGarlandBar, HolidaySnowLayer } from './shared/HolidayDecorations';
+import { useHolidayMode } from '../utils/holidayTheme';
 import ScrollZone from './shared/ScrollZone';
 import Button from './shared/Button';
 
@@ -248,8 +250,10 @@ export default function DashboardShell({
     }
   };
 
-  // Logos des partenaires enregistrés dans extraData
+  // Logos principal et des partenaires enregistrés dans extraData
+  const customBrandLogo: PartnerLogo | null = event.extraData?.brandLogo || null;
   const partnerLogos: PartnerLogo[] = event.extraData?.partnerLogos || [];
+  const holidayEnabled = useHolidayMode(event);
 
   // Les onglets de régie du kiosque partagent un seul module : il reste monté (saisie, chronos, tirage)
   const panelKey = event.type === 'kiosque_concours' && !isPublicView && !isUnifiedAdmin ? 'regie' : currentTab;
@@ -545,14 +549,13 @@ export default function DashboardShell({
   if (isKioskFormView) {
     return (
       <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10">
-        <header className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md safe-pt">
+        {holidayEnabled && <HolidaySnowLayer density="subtle" />}
+        <header className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md safe-pt">
+          {holidayEnabled && <HolidayGarlandBar variant="compact" />}
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {hideNavigation ? (
-            <div className="flex items-center gap-2">
-              <BrandLogo size="md" alt="Insertech" />
-              <h1 className="text-app-text font-bold font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
-                {event.name}
-              </h1>
+            <div className="flex items-center">
+              <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech'} src={customBrandLogo?.data} />
             </div>
           ) : (
             <button
@@ -560,12 +563,9 @@ export default function DashboardShell({
               onClick={onLeaveEvent}
               title="Menu principal"
               aria-label="Menu principal"
-              className="flex items-center gap-2 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 rounded-xl"
+              className="flex items-center text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 rounded-xl"
             >
-              <BrandLogo size="md" alt="Insertech" />
-              <h1 className="text-app-text font-bold font-display truncate text-sm sm:text-base max-w-[160px] sm:max-w-[280px] max-sm:hidden" title={event.name}>
-                {event.name}
-              </h1>
+              <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech'} src={customBrandLogo?.data} />
             </button>
           )}
           <div className="flex items-center gap-1.5 shrink-0">
@@ -585,7 +585,7 @@ export default function DashboardShell({
           </div>
           </div>
         </header>
-        <ScrollZone as="main" kind="page" className="flex-1 w-full px-3 sm:px-6 py-3 sm:py-6 court:py-2">
+        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full px-3 sm:px-6 py-3 sm:py-6 court:py-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
           {children}
         </ScrollZone>
         <VolunteerSurveyModal
@@ -601,28 +601,26 @@ export default function DashboardShell({
     <div className={`h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10 ${
       isPublicView && isPointerIdle ? 'cursor-none' : ''
     }`}>
+      {holidayEnabled && <HolidaySnowLayer density={isPublicView ? 'festive' : 'subtle'} />}
       {/* ==================================================================== */}
       {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque adaptatif clair / sombre, lisible à distance) */}
       {/* ==================================================================== */}
       {isPublicView ? (
-        <header className="shrink-0 bg-app-header border-b-2 border-primary/60 px-4 sm:px-6 pb-2.5 pt-[calc(0.625rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-md z-40">
-          {/* Logo Insertech officiel & Titre adaptatif */}
-          <div className="flex items-center gap-3.5 min-w-0 flex-1">
-            <BrandLogo size="lg" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-app-primary-soft text-app-primary-ink border border-app-primary-soft-border text-kiosk-caption font-bold font-display shrink-0">
-                  {matrixInfo.title}
-                </span>
-                <h1
-                  className="text-app-text font-black tracking-tight uppercase font-display line-clamp-1 sm:line-clamp-2"
-                  style={{ fontSize: 'clamp(1.1rem, 1.8vw, 1.55rem)', lineHeight: 1.15 }}
-                  title={event.name}
-                >
-                  {event.name}
-                </h1>
-              </div>
-              <EventMetaBadges date={event.date} location={event.location} partner={event.partner} className="mt-0.5" />
+        <header className="relative shrink-0 bg-app-header border-b-2 border-primary/60 px-3 sm:px-5 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-md z-40">
+          {holidayEnabled && <HolidayGarlandBar variant="public" />}
+          {/* Logo Insertech officiel + Titre & méta sur 1 ligne */}
+          <div className="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+            <BrandLogo size="lg" alt={customBrandLogo?.name || 'Insertech'} src={customBrandLogo?.data} />
+            <div className="min-w-0 flex-1 flex items-center gap-3 flex-nowrap">
+              <h1
+                className="text-app-text font-black tracking-tight font-display leading-none whitespace-nowrap"
+                style={{ fontSize: 'clamp(1.1rem, 1.8vw, 1.55rem)', lineHeight: 1.15 }}
+                title={event.name}
+              >
+                {event.name}
+              </h1>
+              <span className="h-4 w-px bg-app-card-border hidden md:inline-block shrink-0" aria-hidden="true" />
+              <EventMetaBadges date={event.date} location={event.location} partner={event.partner} className="hidden md:flex shrink-0" />
             </div>
           </div>
 
@@ -721,26 +719,44 @@ export default function DashboardShell({
         /* ==================================================================== */
         <header
           ref={adminHeaderRef}
-          className="z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
+          className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
         >
+          {holidayEnabled && <HolidayGarlandBar variant="compact" />}
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
-          {/* Gauche : Icône Événement cliquable (Admin) ou Logo Insertech (Rôle terrain) */}
-          <div className="flex items-center gap-2 min-w-0 shrink">
+          {/* Gauche : Logo principal permanent + Icône Événement cliquable (Admin) ou Sélecteur */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
             {isUnifiedAdmin && onSelectEvent ? (
-              <EventIconSwitcher
-                activeEvent={event}
-                allEvents={allEvents.length > 0 ? allEvents : [event]}
-                summaries={eventSummaries}
-                otherAlertsCount={otherEventsAlertCount}
-                onSelectEvent={onSelectEvent}
-                onLeaveToControlTower={onLeaveEvent}
-                onCreateNewEvent={onCreateNewEvent}
-              />
+              <>
+                {hideNavigation ? (
+                  <div className="shrink-0">
+                    <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech'} src={customBrandLogo?.data} />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onLeaveEvent}
+                    title="Tour de contrôle"
+                    aria-label="Menu principal"
+                    className="shrink-0 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-xl"
+                  >
+                    <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech'} src={customBrandLogo?.data} />
+                  </button>
+                )}
+                <EventIconSwitcher
+                  activeEvent={event}
+                  allEvents={allEvents.length > 0 ? allEvents : [event]}
+                  summaries={eventSummaries}
+                  otherAlertsCount={otherEventsAlertCount}
+                  onSelectEvent={onSelectEvent}
+                  onLeaveToControlTower={onLeaveEvent}
+                  onCreateNewEvent={onCreateNewEvent}
+                />
+              </>
             ) : (
               <>
                 {hideNavigation ? (
                   <div className="shrink-0">
-                    <BrandLogo size="md" alt="Insertech Événements" />
+                    <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech Événements'} src={customBrandLogo?.data} />
                   </div>
                 ) : (
                   <button
@@ -750,20 +766,24 @@ export default function DashboardShell({
                     aria-label="Menu principal"
                     className="shrink-0 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-xl"
                   >
-                    <BrandLogo size="md" alt="Insertech Événements" />
+                    <BrandLogo size="md" alt={customBrandLogo?.name || 'Insertech Événements'} src={customBrandLogo?.data} />
                   </button>
                 )}
 
-                <Icon size={15} className="text-app-primary-ink shrink-0 hidden sm:block" aria-hidden="true" />
-                {!isMobileDevice && !isPublicWindow && !isAdminSession && onSelectEvent ? (
-                  <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
-                ) : (
-                  <h1
-                    className="text-sm sm:text-base font-bold text-app-text truncate font-display max-sm:hidden sm:max-w-[240px] md:max-w-[300px]"
-                    title={event.name}
-                  >
-                    {event.name}
-                  </h1>
+                {!isKioskFormView && (
+                  <>
+                    <Icon size={15} className="text-app-primary-ink shrink-0 hidden sm:block" aria-hidden="true" />
+                    {!isMobileDevice && !isPublicWindow && !isAdminSession && onSelectEvent ? (
+                      <MultiEventHeaderSelector activeEvent={event} onSelectEvent={onSelectEvent} />
+                    ) : (
+                      <h1
+                        className="text-sm sm:text-base font-bold text-app-text truncate font-display max-sm:hidden sm:max-w-[240px] md:max-w-[300px]"
+                        title={event.name}
+                      >
+                        {event.name}
+                      </h1>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -881,16 +901,16 @@ export default function DashboardShell({
           </AnimatePresence>
         );
         return (
-          <div className="flex-1 min-h-0 flex flex-col court:flex-row">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col court:flex-row">
             {hasInternalScroll ? (
-              <main className={`flex-1 min-h-0 overflow-hidden w-full ${mainSpacing}`}>
+              <main className={`flex-1 min-h-0 overflow-hidden w-full ${mainSpacing} ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
                 {innerContent}
               </main>
             ) : (
               <ScrollZone
                 as="main"
                 kind="page"
-                className={`flex-1 w-full ${mainSpacing}`}
+                className={`flex-1 w-full ${mainSpacing} ${holidayEnabled ? 'holiday-glass-surface' : ''}`}
               >
                 {innerContent}
               </ScrollZone>

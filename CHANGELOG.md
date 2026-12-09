@@ -4,6 +4,25 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.10.4] — 2026-12-08
+
+### Ajouté
+- **Mode « Temps des Fêtes » (`src/utils/holidayTheme.ts`, `src/components/shared/HolidayDecorations.tsx`, `src/assets/holiday-frost-corner-*.webp`) :**
+  - Ambiance hivernale synchronisée entre le PC hôte, les tablettes et l'Écran Public : guirlande lumineuse, flocons animés GPU (`dvh`), givre cristallin photographique dans les 4 coins sans masquer le texte, transparence givrée clair et sombre (`.holiday-glass-surface`), accumulation de neige alignée sur les cartes (`HolidaySnowCap`) et pastilles festives.
+  - Activé automatiquement en décembre avec bascule manuelle 1 clic dans *Réglages > Thème* (`AdminSettingsHub.tsx`).
+- **Écran Public Kiosque enrichi & Configuration par glisser-déposer (`src/db.ts` v5 `publicMedia`, `src/utils/publicMedia.ts`, `src/data/insertechImpactFacts.ts`, `src/components/shared/PublicEngagementShowcase.tsx`, `src/components/shared/PublicCapsuleEditorModal.tsx`, `src/components/admin/AdminSettingsHub.tsx`) :**
+  - Ajout de 2 emplacements vidéo 100 % hors-ligne (`Vidéo 1`, `Vidéo 2` en MP4/WebM conservés localement dans IndexedDB sans réplication P2P), joués plein cadre (`object-contain`) sans aucun texte jusqu'à leur événement de fin (`onEnded`).
+  - Ajout de 4 capsules uniformes et personnalisables appuyées sur les chiffres vérifiés du Rapport Annuel Insertech 2025-2026 (*Capsule économie sociale*, *Capsule économie circulaire*, *Capsule insertion*, *Capsule techno engagé*).
+  - Nouvelle section **Configuration de l'écran public** unifiant *Prix du concours*, les 2 vidéos et les 4 capsules dans une liste verticale épurée avec réordonnancement intuitif par **glisser-déposer** (et flèches accessibles), icône œil pour masquer/afficher et durée configurable (`8 s` / `12 s` / `16 s`).
+  - Transitions fluides modernes sous `motion/react` (*Ease-Out Expo* + chevauchement sans saut de mise en page + chorégraphie en cascade GPU et respect de `prefers-reduced-motion`).
+- **Personnalisation du logo principal et des logos partenaires (`src/utils/partnerLogos.ts`, `src/components/shared/BrandLogo.tsx`, `src/components/admin/AdminSettingsHub.tsx`).**
+- **Tuile canonique de choix de rôle 1:1 (`src/components/shared/RoleTileButton.tsx`)** unifiée entre l'accueil tablette et la vue Rôles Admin.
+
+### Amélioré
+- **Revue visuelle Kiosque-concours & `DESIGN.md` :** logo principal permanent dans tous les en-têtes sur tous les formats, suppression complète de la troncature `...`, équilibrage `text-balance` des titres multi-lignes, casse phrase uniforme sans `uppercase`, en-tête Écran Public sur 1 ligne sans badge de type superflu, cartes Prix agrandies sur TV 1080p, et micro-copie clarifiée pour l'onboarding tablette, le formulaire kiosque et le cockpit Animateur Juge.
+
+---
+
 ## [1.10.3] — 2026-12-06
 
 ### Amélioré

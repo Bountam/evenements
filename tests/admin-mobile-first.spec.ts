@@ -244,7 +244,7 @@ test('Android Mobile Admin : déverrouillage PIN (0000), création événement, 
   await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
 
   // Tour de contrôle accessible directement sur cellulaire Android !
-  await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /En cours/i })).toBeVisible();
   await creerEvenement(page, /^Réparothon/, 'Réparothon Mobile Admin', 'Laval');
 
   // Modifier les infos & état dans Réglages (1 sous-écran à la fois sur mobile)

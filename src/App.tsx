@@ -41,6 +41,8 @@ import Badge from './components/shared/Badge';
 import SectionHeader from './components/shared/SectionHeader';
 import BrandLogo from './components/shared/BrandLogo';
 import { getEventTypeLabel } from './utils/eventLabels';
+import { HolidayGarlandBar, HolidaySnowLayer } from './components/shared/HolidayDecorations';
+import { useHolidayMode } from './utils/holidayTheme';
 import { downloadAllContactsXlsx } from './utils/contactExport';
 import { saveFile } from './utils/saveFile';
 import {
@@ -115,6 +117,7 @@ export default function App() {
   const [showMobileInstallModal, setShowMobileInstallModal] = useState<boolean>(false);
   const [showGuidesLibraryModal, setShowGuidesLibraryModal] = useState<boolean>(false);
   const [showHomeVolunteerModal, setShowHomeVolunteerModal] = useState<boolean>(false);
+  const holidayHomeEnabled = useHolidayMode(activeEvent);
   const jsonImportRef = useRef<HTMLInputElement>(null);
 
   // Tablette / Mobile : onboarding 4 étapes, rôle actif et session Admin PIN
@@ -2034,18 +2037,19 @@ export default function App() {
       ) : null;
 
     return (
-      <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
-        <ScrollZone as="main" kind="page" className="flex-1 w-full max-w-xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2">
-          <div className="flex items-center justify-between gap-3.5">
-            <div className="flex items-center gap-3">
-              <BrandLogo size="md" alt="" />
-              <h1 className="text-app-text font-bold text-xl tracking-tight font-display leading-none">
-                Insertech <span className="text-app-primary-ink font-bold">Événements</span>
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
+      <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt relative">
+        {holidayHomeEnabled && <HolidaySnowLayer density="subtle" />}
+        {holidayHomeEnabled && (
+          <div className="relative shrink-0 h-0 z-30">
+            <HolidayGarlandBar variant="compact" />
+          </div>
+        )}
+        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayHomeEnabled ? 'holiday-glass-surface' : ''}`}>
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 min-w-0">
+            <BrandLogo size="md" alt="Insertech" />
+            <div className="flex items-center gap-2 shrink-0">
               <ThemeToggle isLightTheme={isLightTheme} onToggle={() => setIsLightTheme(!isLightTheme)} />
-              <VolunteerSurveyButton />
+              <VolunteerSurveyButton iconOnly />
             </div>
           </div>
           <Card as="section" aria-labelledby="join-title" padding="lg" className="space-y-3 court:space-y-2 text-center">

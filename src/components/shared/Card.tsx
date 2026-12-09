@@ -1,5 +1,7 @@
 import React from 'react';
 import { withDefaultRadius } from './Button';
+import { HolidaySnowCap } from './HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 
 export type CardVariant = 'default' | 'subtle' | 'highlight';
 export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
@@ -21,6 +23,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLElement> {
   as?: 'div' | 'section' | 'article';
   variant?: CardVariant;
   padding?: CardPadding;
+  snowCap?: boolean;
 }
 
 /** Conteneur de surface unifié « Atelier lumineux » avec rayons concentriques (rounded-2xl). */
@@ -28,16 +31,21 @@ export default function Card({
   as: Tag = 'div',
   variant = 'default',
   padding = 'md',
+  snowCap,
   className = '',
   children,
   ...rest
 }: CardProps) {
+  const holidayEnabled = useHolidayMode();
+  const showSnow = snowCap ?? (padding === 'md' || padding === 'lg');
+
   return (
     <Tag
-      className={`${withDefaultRadius('rounded-2xl', className)} text-app-text ${VARIANTS[variant]} ${PADDINGS[padding]} ${className}`}
+      className={`relative ${withDefaultRadius('rounded-2xl', className)} text-app-text ${VARIANTS[variant]} ${PADDINGS[padding]} ${className}`}
       {...rest}
     >
       {children}
+      {holidayEnabled && showSnow && <HolidaySnowCap variant={padding === 'lg' ? 'wide' : 'medium'} />}
     </Tag>
   );
 }

@@ -39,6 +39,8 @@ import {
 import { getEventTypeLabel } from '../../utils/eventLabels';
 import { MATRICES_LIST } from '../MatrixSelector';
 import BrandLogo from '../shared/BrandLogo';
+import { HolidayGarlandBar, HolidaySnowLayer } from '../shared/HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import Badge from '../shared/Badge';
@@ -299,24 +301,22 @@ export default function AdminControlTower({
     [events, summaries]
   );
 
+  const holidayEnabled = useHolidayMode();
+
   return (
-    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt">
+    <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt relative">
+      {holidayEnabled && <HolidaySnowLayer density="subtle" />}
       {/* En-tête Tour de contrôle sobre (1 ligne compacte) */}
-      <header className="shrink-0 z-30 bg-app-header border-b border-app-card-border backdrop-blur-md">
+      <header className="relative shrink-0 z-30 bg-app-header border-b border-app-card-border backdrop-blur-md">
+        {holidayEnabled && <HolidayGarlandBar variant="compact" />}
         <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-5 flex items-center justify-between gap-2 max-w-7xl mx-auto">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="hidden sm:block shrink-0">
+            <div className="shrink-0">
               <BrandLogo size="md" alt="Insertech Événements" />
             </div>
-            <span
-              className="sm:hidden w-8 h-8 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <LayoutGrid size={16} />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold font-display text-app-text truncate leading-tight flex items-center gap-1.5">
-                <span className="truncate">Tour de contrôle</span>
+            <div className="min-w-0 flex items-center gap-1.5 sm:block">
+              <h1 className="text-sm sm:text-base font-bold font-display text-app-text leading-tight flex items-center gap-1.5">
+                <span className="max-sm:hidden">Tour de contrôle</span>
                 {totalLiveAlerts > 0 && (
                   <span
                     className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-danger-soft border border-danger-border text-danger text-micro font-bold tabular-nums shrink-0"
@@ -326,7 +326,7 @@ export default function AdminControlTower({
                   </span>
                 )}
               </h1>
-              <p className="text-micro text-app-text-muted truncate max-sm:hidden court:hidden">
+              <p className="text-micro text-app-text-muted max-sm:hidden court:hidden">
                 Vue d'ensemble et pilotage multi-événements
               </p>
             </div>
@@ -478,7 +478,7 @@ export default function AdminControlTower({
       </header>
 
       {/* Filtres d'état (En cours / À venir / Terminés / Archivés) sur 1 ligne sans débordement */}
-      <div className="shrink-0 bg-app-surface-subtle/60 border-b border-app-card-border">
+      <div className="relative z-10 shrink-0 bg-app-surface-subtle/60 border-b border-app-card-border">
         <div
           role="tablist"
           aria-label="Filtrer les événements par état"
@@ -515,7 +515,7 @@ export default function AdminControlTower({
       </div>
 
       {/* Liste des événements pour le statut sélectionné */}
-      <main className="flex-1 min-h-0 flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 court:py-2">
+      <main className={`relative z-10 flex-1 min-h-0 flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 court:py-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
         <ScrollZone className="flex-1 min-h-0">
           {filteredEvents.length === 0 ? (
             <EmptyState

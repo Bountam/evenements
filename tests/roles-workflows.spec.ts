@@ -72,7 +72,7 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.getByRole('button', { name: /Changer de rôle/i }).click();
   await page.getByRole('button', { name: /Animateur Assistant/i }).click();
   await page.locator('#mob-vol-displayName').fill('Julie');
-  await page.getByRole('button', { name: /Confirmer et ouvrir mon espace/i }).click();
+  await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
 
   await expect(page.getByText(/Action 1 sur/i)).toBeVisible();
   await page.getByRole('button', { name: /Voir toute la file/i }).click();
