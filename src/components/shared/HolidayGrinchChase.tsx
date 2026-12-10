@@ -345,7 +345,7 @@ function drawSantaLegs(
   mode: LegMode
 ): void {
   const hipY = -charH * 0.295;
-  const thighLen = charH * 0.125;
+  const thighLen = charH * 0.145;
   const thighH = charH * 0.195;
   const thighW = (sprites.santaThigh.width / sprites.santaThigh.height) * thighH;
   const bootH = charH * 0.228;
@@ -354,27 +354,27 @@ function drawSantaLegs(
 
   const renderSingleLeg = (isFront: boolean) => {
     const ph = isFront ? legPhase : legPhase + Math.PI;
-    let hipX = isFront ? -charH * 0.025 : charH * 0.025;
+    let hipX = isFront ? charH * 0.03 : -charH * 0.045;
     let thighAngle = 0;
     let bootAngle = 0;
 
     if (mode === 'run') {
       const swing = Math.sin(ph);
       const lift = Math.max(0, Math.cos(ph));
-      thighAngle = swing * 0.68 - 0.08;
-      bootAngle = thighAngle - 0.26 - lift * 0.52;
+      thighAngle = swing * 0.78 - 0.04;
+      bootAngle = thighAngle - 0.24 - lift * 0.5;
     } else if (mode === 'brake') {
-      hipX = isFront ? 0 : -charH * 0.04;
-      thighAngle = isFront ? 0.5 : -0.45;
-      bootAngle = isFront ? 0.2 : -0.22;
+      hipX = isFront ? charH * 0.045 : -charH * 0.06;
+      thighAngle = isFront ? 0.58 : -0.52;
+      bootAngle = isFront ? 0.26 : -0.24;
     } else if (mode === 'pickup') {
-      hipX = isFront ? -charH * 0.03 : charH * 0.04;
-      thighAngle = isFront ? 0.34 : -0.32;
-      bootAngle = isFront ? -0.14 : -0.12;
+      hipX = isFront ? charH * 0.055 : -charH * 0.07;
+      thighAngle = isFront ? 0.44 : -0.46;
+      bootAngle = isFront ? -0.08 : -0.22;
     } else {
-      hipX = isFront ? -charH * 0.025 : charH * 0.03;
-      thighAngle = isFront ? 0.24 : -0.26;
-      bootAngle = 0;
+      hipX = isFront ? charH * 0.055 : -charH * 0.075;
+      thighAngle = isFront ? 0.34 : -0.4;
+      bootAngle = isFront ? 0.04 : -0.1;
     }
 
     const rawKneeX = hipX + Math.sin(thighAngle) * thighLen;
@@ -422,7 +422,7 @@ function drawGrinchLegs(
   legPhase: number
 ): void {
   const hipY = -charH * 0.295;
-  const thighLen = charH * 0.128;
+  const thighLen = charH * 0.14;
   const thighH = charH * 0.195;
   const thighW = (sprites.grinchThigh.width / sprites.grinchThigh.height) * thighH;
   const footH = charH * 0.228;
@@ -436,7 +436,7 @@ function drawGrinchLegs(
     const thighAngle = swing * 0.76 - 0.06;
     const footAngle = thighAngle - 0.28 - lift * 0.56;
 
-    const hipX = isFront ? -charH * 0.025 : charH * 0.025;
+    const hipX = isFront ? charH * 0.035 : -charH * 0.045;
     const rawKneeX = hipX + Math.sin(thighAngle) * thighLen;
     const rawKneeY = hipY + Math.cos(thighAngle) * thighLen;
     const maxKneeY = -soleFromKnee * Math.max(0.65, Math.cos(footAngle));
