@@ -39,7 +39,7 @@ import {
 import { getEventTypeLabel } from '../../utils/eventLabels';
 import { MATRICES_LIST } from '../MatrixSelector';
 import BrandLogo from '../shared/BrandLogo';
-import { HolidayGarlandBar, HolidaySnowLayer } from '../shared/HolidayDecorations';
+import { HolidayGarlandBar, HolidaySnowCap, HolidaySnowLayer } from '../shared/HolidayDecorations';
 import { useHolidayMode } from '../../utils/holidayTheme';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -307,7 +307,7 @@ export default function AdminControlTower({
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden safe-pt relative">
       {holidayEnabled && <HolidaySnowLayer density="subtle" />}
       {/* En-tête Tour de contrôle sobre (1 ligne compacte) */}
-      <header className="relative shrink-0 z-30 bg-app-header border-b border-app-card-border backdrop-blur-md">
+      <header className="relative shrink-0 z-30 bg-app-header border-b border-app-card-border backdrop-blur-xs">
         {holidayEnabled && <HolidayGarlandBar variant="compact" />}
         <div className="h-14 min-h-14 court:h-11 court:min-h-11 px-2.5 sm:px-5 flex items-center justify-between gap-2 max-w-7xl mx-auto">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -478,11 +478,11 @@ export default function AdminControlTower({
       </header>
 
       {/* Filtres d'état (En cours / À venir / Terminés / Archivés) sur 1 ligne sans débordement */}
-      <div className="relative z-10 shrink-0 bg-app-surface-subtle/60 border-b border-app-card-border">
+      <div className="relative z-10 shrink-0 border-b border-app-card-border/50">
         <div
           role="tablist"
           aria-label="Filtrer les événements par état"
-          className="grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-1.5 px-2 sm:px-5 py-1.5 sm:py-2 court:py-1 max-w-7xl mx-auto"
+          className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-2 px-2 sm:px-5 pt-6 sm:pt-7 pb-2 sm:pb-2.5 court:pt-4 court:pb-1 max-w-7xl mx-auto"
         >
           {EVENT_STATUSES.map((status) => {
             const active = statusFilter === status;
@@ -494,12 +494,13 @@ export default function AdminControlTower({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setStatusFilter(status)}
-                className={`inline-flex items-center justify-center gap-1 min-h-9 px-1 sm:px-3 py-1 rounded-xl border text-micro sm:text-xs font-semibold cursor-pointer transition-colors duration-150 min-w-0 ${
+                className={`relative inline-flex items-center justify-center gap-1 min-h-9 px-1.5 sm:px-3 py-1 rounded-xl border text-micro sm:text-xs font-semibold cursor-pointer transition-colors duration-150 min-w-0 ${
                   active
                     ? 'bg-primary text-secondary border-primary font-bold shadow-xs'
                     : 'bg-app-card text-app-text-muted border-app-card-border hover:text-app-text'
                 }`}
               >
+                {holidayEnabled && <HolidaySnowCap variant="compact" />}
                 <span className="truncate">{EVENT_STATUS_LABELS[status]}</span>
                 <span
                   className={`px-1 py-0.5 rounded-md text-micro tabular-nums font-bold shrink-0 ${
@@ -515,8 +516,8 @@ export default function AdminControlTower({
       </div>
 
       {/* Liste des événements pour le statut sélectionné */}
-      <main className={`relative z-10 flex-1 min-h-0 flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 court:py-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
-        <ScrollZone className="flex-1 min-h-0">
+      <main className={`relative z-10 flex-1 min-h-0 flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-5 pb-3 pt-2 court:py-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
+        <ScrollZone className="flex-1 min-h-0 pt-3.5">
           {filteredEvents.length === 0 ? (
             <EmptyState
               icon={events.length === 0 ? ShieldCheck : Layers}

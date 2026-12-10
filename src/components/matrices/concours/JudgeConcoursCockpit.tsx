@@ -567,7 +567,7 @@ export default function JudgeConcoursCockpit({
           </Card>
         </div>
 
-        <ScrollZone className="flex-1 min-h-0 space-y-2 pr-1">
+        <ScrollZone className="flex-1 min-h-0 pt-3 space-y-3 pr-1">
           {filteredParticipants.length === 0 ? (
             <EmptyState
               icon={Users}
@@ -684,7 +684,7 @@ export default function JudgeConcoursCockpit({
       </div>
 
       {/* Colonne principale : pistes actives, départ commun ou résultats */}
-      <ScrollZone className="flex-1 min-h-0 space-y-3 pr-1">
+      <ScrollZone className="flex-1 min-h-0 pt-3.5 space-y-3.5 pr-1">
         {myTracks.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {myTracks.map((track, idx) => (

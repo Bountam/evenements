@@ -29,6 +29,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Snowflake,
+  Sparkles,
   Terminal,
   Trash2,
   Upload,
@@ -85,11 +86,13 @@ import {
   PUBLIC_SLIDE_ORDER,
   resolvePublicDisplayConfig
 } from '../matrices/reparothon/PublicEngagementPanel';
+import { isHolidayChaseEnabled, triggerHolidayChase } from '../../utils/holidayChase';
 import PrizeEditorModal from '../shared/PrizeEditorModal';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import Badge from '../shared/Badge';
 import ScrollZone from '../shared/ScrollZone';
+import { HolidaySnowCap } from '../shared/HolidayDecorations';
 import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
@@ -171,6 +174,7 @@ export default function AdminSettingsHub({
 
   const sections = getSectionsForEvent(event.type);
   const holidayEnabled = useHolidayMode(event);
+  const holidayChaseEnabled = isHolidayChaseEnabled(event);
   const hasExplicitHolidaySetting =
     typeof event.extraData?.holidayMode === 'boolean' || readLocalHolidayPreference() !== null;
 
@@ -397,6 +401,22 @@ export default function AdminSettingsHub({
       isDecemberNow()
         ? 'Mode automatique rétabli (actif en décembre).'
         : 'Mode automatique rétabli (actif uniquement en décembre).',
+      'success'
+    );
+  };
+
+  const handleToggleHolidayChase = async (next: boolean) => {
+    await onSaveEvent({
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        holidayChaseEnabled: next
+      }
+    });
+    showToast(
+      next
+        ? 'Poursuite du Grinch et du Père Noël activée sur l’Écran Public.'
+        : 'Poursuite de Noël désactivée sur l’Écran Public.',
       'success'
     );
   };
@@ -767,8 +787,53 @@ export default function AdminSettingsHub({
                 <li>Effet de givre cristallin tout autour de l’écran.</li>
                 <li>Flocons animés légers sur tablettes pour garder une parfaite lisibilité, plus visibles sur l’Écran Public.</li>
                 <li>Touches festives sur les cartes de prix et les moments de célébration.</li>
+                <li>Poursuite surprise sur l’Écran Public (Grinch et Père Noël toutes les 4 à 6 min).</li>
               </ul>
             </div>
+
+            {holidayEnabled && (
+              <div className="p-3.5 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-display font-bold text-sm text-app-text">
+                        Poursuite surprise sur l’Écran Public
+                      </span>
+                      <Badge tone={holidayChaseEnabled ? 'primary' : 'neutral'}>
+                        {holidayChaseEnabled ? 'Activée' : 'Désactivée'}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-app-text-muted">
+                      Passage furtif du Grinch poursuivi par le Père Noël toutes les 4 à 6 min au bas de l’Écran Public.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant={holidayChaseEnabled ? 'secondary' : 'primary'}
+                    size="sm"
+                    onClick={() => void handleToggleHolidayChase(!holidayChaseEnabled)}
+                  >
+                    <span>{holidayChaseEnabled ? 'Désactiver la poursuite' : 'Activer la poursuite'}</span>
+                  </Button>
+                  {holidayChaseEnabled && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        triggerHolidayChase(event.id);
+                        showToast('Poursuite de Noël lancée sur l’Écran Public.', 'success');
+                      }}
+                    >
+                      <Sparkles size={14} aria-hidden="true" />
+                      <span>Tester l’animation de Noël</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -1572,7 +1637,7 @@ export default function AdminSettingsHub({
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {mobileSection === null ? (
           <ScrollZone className="flex-1 min-h-0 pt-3.5">
-            <div className="space-y-2.5 pb-2">
+            <div className="space-y-4 pb-2">
               {sections.map((sec) => {
                 const Icon = sec.icon;
                 return (
@@ -1580,8 +1645,9 @@ export default function AdminSettingsHub({
                     key={sec.id}
                     type="button"
                     onClick={() => setMobileSection(sec.id)}
-                    className="w-full min-h-16 p-3.5 rounded-2xl surface-card hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
+                    className="relative w-full min-h-16 p-3.5 rounded-2xl surface-card hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
                   >
+                    {holidayEnabled && <HolidaySnowCap variant="medium" />}
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-10 h-10 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink flex items-center justify-center shrink-0">
                         <Icon size={18} aria-hidden="true" />

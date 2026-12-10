@@ -37,7 +37,7 @@ export default function Card({
   ...rest
 }: CardProps) {
   const holidayEnabled = useHolidayMode();
-  const showSnow = snowCap ?? (padding === 'md' || padding === 'lg');
+  const showSnow = snowCap ?? padding !== 'none';
 
   return (
     <Tag
@@ -45,7 +45,9 @@ export default function Card({
       {...rest}
     >
       {children}
-      {holidayEnabled && showSnow && <HolidaySnowCap variant={padding === 'lg' ? 'wide' : 'medium'} />}
+      {holidayEnabled && showSnow && (
+        <HolidaySnowCap variant={padding === 'lg' ? 'wide' : padding === 'md' ? 'medium' : 'compact'} />
+      )}
     </Tag>
   );
 }

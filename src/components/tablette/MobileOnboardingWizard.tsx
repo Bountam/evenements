@@ -25,7 +25,7 @@ import {
 } from '../../utils/modeLock';
 import ScrollZone from '../shared/ScrollZone';
 import BrandLogo from '../shared/BrandLogo';
-import { HolidayGarlandBar, HolidaySnowLayer } from '../shared/HolidayDecorations';
+import { HolidayGarlandBar, HolidaySnowCap, HolidaySnowLayer } from '../shared/HolidayDecorations';
 import { useHolidayMode } from '../../utils/holidayTheme';
 import Button from '../shared/Button';
 import Badge from '../shared/Badge';
@@ -207,7 +207,7 @@ export default function MobileOnboardingWizard({
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden relative">
       {holidayEnabled && <HolidaySnowLayer density="subtle" />}
-      <header className="relative shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] clavier:pb-1 clavier:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header shadow-xs z-30">
+      <header className="relative shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] court:pb-1 court:pt-[calc(0.25rem+var(--app-safe-top))] clavier:pb-1 clavier:pt-[calc(0.25rem+var(--app-safe-top))] border-b border-app-card-border bg-app-header backdrop-blur-xs shadow-xs z-30">
         {holidayEnabled && <HolidayGarlandBar variant="compact" />}
         <button
           type="button"
@@ -251,7 +251,7 @@ export default function MobileOnboardingWizard({
         )}
       </header>
 
-      <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-4xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
+      <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-8 pt-6 sm:pt-8 pb-3 sm:pb-8 court:pt-4 court:pb-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
         {/* ÉTAPE 1 : ÉVÉNEMENT EN COURS (affichée uniquement si > 1 événement actif) */}
         {step === 'event' && (
           <section className="space-y-4">
@@ -309,9 +309,9 @@ export default function MobileOnboardingWizard({
             </div>
             {/* Tuiles carrées 1:1 avec icône agrandie et titre centré en casse phrase */}
             <div
-              className={`grid grid-cols-2 gap-3 sm:gap-4 max-w-sm sm:max-w-lg lg:max-w-4xl mx-auto w-full ${
+              className={`grid grid-cols-2 gap-3.5 sm:gap-4 max-w-sm sm:max-w-lg lg:max-w-4xl mx-auto w-full ${
                 roleOptions.length > 4 ? 'lg:grid-cols-5 court:grid-cols-5' : 'lg:grid-cols-4 court:grid-cols-4'
-              } court:max-w-2xl court:gap-2.5`}
+              } court:max-w-2xl court:gap-3`}
             >
               {roleOptions.map(({ role, description, icon: Icon }) => (
                 <RoleTileButton
@@ -328,7 +328,8 @@ export default function MobileOnboardingWizard({
 
         {/* ÉTAPE 3A : FICHE RÉPARATEUR (Nom/surnom + Table + Capacités techniques) */}
         {step === 'volunteer' && pendingRole === 'reparateur' && (
-          <section className="surface-card p-5 sm:p-6 rounded-2xl space-y-5">
+          <section className="relative surface-card p-5 sm:p-6 rounded-2xl space-y-5">
+            {holidayEnabled && <HolidaySnowCap variant="medium" />}
             <div>
               <span className="text-xs font-semibold text-app-primary-ink block">
                 Profil Animateur Réparateur
@@ -454,7 +455,8 @@ export default function MobileOnboardingWizard({
 
         {/* ÉTAPE 3B : IDENTIFICATION RAPIDE BÉNÉVOLE (1 seul champ Nom, Surnom) */}
         {step === 'volunteer' && pendingRole !== 'reparateur' && (
-          <section className="max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 clavier:p-3 rounded-2xl space-y-4 court:space-y-2 clavier:space-y-2">
+          <section className="relative max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 clavier:p-3 rounded-2xl space-y-4 court:space-y-2 clavier:space-y-2">
+            {holidayEnabled && <HolidaySnowCap variant="medium" />}
             <div>
               <span className="text-xs font-semibold text-app-primary-ink block court:hidden clavier:hidden">
                 Identification rapide • {WORK_ROLE_LABELS[pendingRole]}

@@ -36,7 +36,7 @@ const TILES: Array<{ mode: ModeUsage; icon: React.ComponentType<{ size?: number;
 export default function ModePicker({ event, onPick, onLeaveEvent, landscapeLocked, onLandscapeChange }: ModePickerProps) {
   return (
     <div className="h-dvh bg-app-bg text-app-text flex flex-col overflow-hidden">
-      <header className="shrink-0 flex items-center justify-between gap-4 px-4 sm:px-6 pb-3 pt-[calc(0.75rem+var(--app-safe-top))] border-b-4 border-primary bg-app-header">
+      <header className="shrink-0 flex items-center justify-between gap-4 px-4 sm:px-6 pb-3 pt-[calc(0.75rem+var(--app-safe-top))] border-b-4 border-primary bg-app-header backdrop-blur-xs">
         <div className="flex items-center gap-3 min-w-0">
           <BrandLogo />
           <div className="min-w-0">

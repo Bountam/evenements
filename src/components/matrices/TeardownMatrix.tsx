@@ -1122,7 +1122,7 @@ export default function TeardownMatrix({
     }
 
     return (
-      <div className="min-h-full h-full flex flex-col justify-between overflow-visible lg:overflow-hidden gap-2.5 sm:gap-3.5 kiosk-auto-scroll">
+      <div className="min-h-full h-full flex flex-col justify-between overflow-visible gap-2.5 sm:gap-3.5 kiosk-auto-scroll">
         {/* Corps central adaptatif occupant tout l'écran */}
         <div className="flex-1 min-h-0">
           {activeTracks.length === 0 ? (
@@ -1192,7 +1192,8 @@ export default function TeardownMatrix({
               {/* Colonne Gauche (65%) : Bannière Live + Grille Dynamique + Prochains Départs */}
               <div className="col-span-12 lg:col-span-7 xl:col-span-8 min-h-[360px] lg:h-full flex flex-col justify-between gap-2.5 min-h-0">
                 {/* 1. Bannière d'en-tête Live */}
-                <div className="bg-app-card border border-app-card-border px-3.5 py-2 rounded-2xl shadow-sm flex items-center justify-between gap-3 shrink-0">
+                <div className="relative bg-app-card border border-app-card-border px-3.5 py-2 rounded-2xl shadow-sm flex items-center justify-between gap-3 shrink-0">
+                  {holidayEnabled && <HolidaySnowCap variant="wide" />}
                   <div className="flex items-center gap-2.5 shrink-0">
                     <span className="relative flex h-3 w-3 shrink-0">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-danger opacity-75"></span>
@@ -2543,7 +2544,7 @@ function PublicParticipantsTicker({ participants, prizes }: PublicParticipantsTi
 
   if (sorted.length === 0) {
     return (
-      <div className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-card/80 border border-app-card-border shadow-sm flex items-center justify-center px-4 text-kiosk-caption font-semibold text-app-text-muted">
+      <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header backdrop-blur-xs border border-app-card-border shadow-sm flex items-center justify-center px-4 text-kiosk-caption font-semibold text-app-text-muted">
         <Sparkles size={14} className="text-app-primary-ink mr-2 animate-pulse" />
         <span>Soyez le premier participant à relever le défi et inscrire votre nom au classement !</span>
       </div>
@@ -2554,9 +2555,9 @@ function PublicParticipantsTicker({ participants, prizes }: PublicParticipantsTi
   const displayItems = sorted.length < 8 ? [...sorted, ...sorted, ...sorted, ...sorted] : [...sorted, ...sorted];
 
   return (
-    <div className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-card/95 border border-app-card-border shadow-md backdrop-blur-md flex items-center overflow-hidden">
-      {/* Badge fixe gauche avec conteneur opaque et ombre portée masquante */}
-      <div className="shrink-0 h-full flex items-center bg-app-card pl-2.5 sm:pl-3.5 pr-3 z-20 shadow-[15px_0_15px_-4px_rgba(0,0,0,0.35)] border-r border-app-card-border/60">
+    <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header border border-app-card-border shadow-md backdrop-blur-xs flex items-center overflow-hidden">
+      {/* Badge fixe gauche sans fond opaque pour laisser transparaître le givre */}
+      <div className="shrink-0 h-full flex items-center pl-2.5 sm:pl-3.5 pr-3 z-20 border-r border-app-card-border/50">
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-kiosk-caption shadow-sm">
           <Users size={13} className="shrink-0" />
           <span className="hidden sm:inline">Tous les participants</span>

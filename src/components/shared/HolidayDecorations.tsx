@@ -203,41 +203,49 @@ interface FlakeSpec {
 }
 
 const SUBTLE_FLAKES: FlakeSpec[] = [
-  { leftPct: 6, size: 12, durationSec: 15, delaySec: -2, opacity: 0.28, driftPx: 14 },
-  { leftPct: 14, size: 10, durationSec: 18, delaySec: -9, opacity: 0.24, driftPx: -10 },
-  { leftPct: 23, size: 14, durationSec: 14, delaySec: -5, opacity: 0.34, driftPx: 12 },
-  { leftPct: 32, size: 11, durationSec: 19, delaySec: -12, opacity: 0.22, driftPx: -14 },
-  { leftPct: 41, size: 13, durationSec: 16, delaySec: -4, opacity: 0.30, driftPx: 10 },
-  { leftPct: 50, size: 15, durationSec: 13, delaySec: -10, opacity: 0.36, driftPx: -12 },
-  { leftPct: 59, size: 11, durationSec: 17, delaySec: -6, opacity: 0.26, driftPx: 16 },
-  { leftPct: 68, size: 13, durationSec: 15, delaySec: -13, opacity: 0.32, driftPx: -10 },
-  { leftPct: 77, size: 10, durationSec: 18, delaySec: -3, opacity: 0.24, driftPx: 12 },
-  { leftPct: 84, size: 14, durationSec: 12, delaySec: -8, opacity: 0.35, driftPx: -15 },
-  { leftPct: 91, size: 12, durationSec: 16, delaySec: -11, opacity: 0.28, driftPx: 10 },
-  { leftPct: 96, size: 11, durationSec: 19, delaySec: -7, opacity: 0.23, driftPx: -8 }
+  { leftPct: 3, size: 12, durationSec: 16, delaySec: -1, opacity: 0.38, driftPx: 12 },
+  { leftPct: 7, size: 13, durationSec: 14, delaySec: -2, opacity: 0.44, driftPx: 14 },
+  { leftPct: 12, size: 11, durationSec: 18, delaySec: -9, opacity: 0.36, driftPx: -10 },
+  { leftPct: 18, size: 14, durationSec: 15, delaySec: -13, opacity: 0.48, driftPx: 15 },
+  { leftPct: 23, size: 15, durationSec: 13, delaySec: -5, opacity: 0.50, driftPx: 12 },
+  { leftPct: 29, size: 11, durationSec: 19, delaySec: -12, opacity: 0.34, driftPx: -14 },
+  { leftPct: 35, size: 13, durationSec: 15, delaySec: -7, opacity: 0.42, driftPx: 11 },
+  { leftPct: 41, size: 14, durationSec: 16, delaySec: -4, opacity: 0.46, driftPx: 10 },
+  { leftPct: 47, size: 12, durationSec: 17, delaySec: -14, opacity: 0.38, driftPx: -13 },
+  { leftPct: 52, size: 15, durationSec: 13, delaySec: -10, opacity: 0.52, driftPx: -12 },
+  { leftPct: 58, size: 11, durationSec: 17, delaySec: -6, opacity: 0.38, driftPx: 16 },
+  { leftPct: 64, size: 14, durationSec: 14, delaySec: -15, opacity: 0.46, driftPx: -11 },
+  { leftPct: 69, size: 13, durationSec: 15, delaySec: -13, opacity: 0.44, driftPx: -10 },
+  { leftPct: 76, size: 11, durationSec: 18, delaySec: -3, opacity: 0.36, driftPx: 12 },
+  { leftPct: 82, size: 15, durationSec: 12, delaySec: -8, opacity: 0.50, driftPx: -15 },
+  { leftPct: 88, size: 12, durationSec: 16, delaySec: -11, opacity: 0.40, driftPx: 10 },
+  { leftPct: 93, size: 13, durationSec: 15, delaySec: -5, opacity: 0.44, driftPx: -12 },
+  { leftPct: 97, size: 11, durationSec: 19, delaySec: -7, opacity: 0.35, driftPx: -8 }
 ];
 
 const FESTIVE_FLAKES: FlakeSpec[] = [
   ...SUBTLE_FLAKES.map((f) => ({
     ...f,
-    size: Math.round(f.size * 1.35),
-    opacity: Math.min(0.55, Number((f.opacity * 1.45).toFixed(2))),
+    size: Math.round(f.size * 1.32),
+    opacity: Math.min(0.72, Number((f.opacity * 1.35).toFixed(2))),
     durationSec: Math.max(9, f.durationSec - 2)
   })),
-  { leftPct: 3, size: 18, durationSec: 11, delaySec: -6, opacity: 0.44, driftPx: 18 },
-  { leftPct: 10, size: 15, durationSec: 14, delaySec: -1, opacity: 0.38, driftPx: -16 },
-  { leftPct: 19, size: 22, durationSec: 10, delaySec: -8, opacity: 0.50, driftPx: 20 },
-  { leftPct: 28, size: 16, durationSec: 13, delaySec: -3, opacity: 0.40, driftPx: -14 },
-  { leftPct: 37, size: 20, durationSec: 12, delaySec: -10, opacity: 0.46, driftPx: 16 },
-  { leftPct: 45, size: 14, durationSec: 16, delaySec: -5, opacity: 0.35, driftPx: -18 },
-  { leftPct: 54, size: 24, durationSec: 9, delaySec: -2, opacity: 0.54, driftPx: 22 },
-  { leftPct: 63, size: 17, durationSec: 13, delaySec: -9, opacity: 0.42, driftPx: -15 },
-  { leftPct: 72, size: 19, durationSec: 11, delaySec: -4, opacity: 0.48, driftPx: 16 },
-  { leftPct: 80, size: 14, durationSec: 15, delaySec: -11, opacity: 0.36, driftPx: -12 },
-  { leftPct: 88, size: 21, durationSec: 10, delaySec: -7, opacity: 0.52, driftPx: 18 },
-  { leftPct: 94, size: 16, durationSec: 14, delaySec: -12, opacity: 0.40, driftPx: -16 },
-  { leftPct: 48, size: 13, durationSec: 17, delaySec: -14, opacity: 0.34, driftPx: 14 },
-  { leftPct: 26, size: 19, durationSec: 12, delaySec: -13, opacity: 0.45, driftPx: -20 }
+  { leftPct: 5, size: 18, durationSec: 11, delaySec: -6, opacity: 0.58, driftPx: 18 },
+  { leftPct: 10, size: 15, durationSec: 14, delaySec: -1, opacity: 0.50, driftPx: -16 },
+  { leftPct: 16, size: 21, durationSec: 10, delaySec: -8, opacity: 0.64, driftPx: 20 },
+  { leftPct: 26, size: 19, durationSec: 12, delaySec: -13, opacity: 0.58, driftPx: -20 },
+  { leftPct: 31, size: 16, durationSec: 13, delaySec: -3, opacity: 0.52, driftPx: -14 },
+  { leftPct: 38, size: 20, durationSec: 12, delaySec: -10, opacity: 0.60, driftPx: 16 },
+  { leftPct: 44, size: 15, durationSec: 15, delaySec: -5, opacity: 0.48, driftPx: -18 },
+  { leftPct: 49, size: 14, durationSec: 17, delaySec: -14, opacity: 0.46, driftPx: 14 },
+  { leftPct: 55, size: 24, durationSec: 9, delaySec: -2, opacity: 0.68, driftPx: 22 },
+  { leftPct: 61, size: 17, durationSec: 13, delaySec: -9, opacity: 0.54, driftPx: -15 },
+  { leftPct: 67, size: 20, durationSec: 11, delaySec: -6, opacity: 0.62, driftPx: 17 },
+  { leftPct: 73, size: 19, durationSec: 11, delaySec: -4, opacity: 0.60, driftPx: 16 },
+  { leftPct: 79, size: 15, durationSec: 15, delaySec: -11, opacity: 0.48, driftPx: -12 },
+  { leftPct: 85, size: 22, durationSec: 10, delaySec: -7, opacity: 0.66, driftPx: 18 },
+  { leftPct: 91, size: 16, durationSec: 14, delaySec: -12, opacity: 0.52, driftPx: -16 },
+  { leftPct: 96, size: 18, durationSec: 12, delaySec: -3, opacity: 0.56, driftPx: 14 }
 ];
 
 /** Couche légère de flocons SVG + givre cristallin tout autour de l'écran (zéro interaction souris). */
@@ -259,7 +267,7 @@ export function HolidaySnowLayer({ density = 'subtle' }: HolidaySnowLayerProps) 
             viewBox="0 0 24 24"
             fill="none"
             stroke="var(--holiday-flake)"
-            strokeWidth="1.9"
+            strokeWidth="2.1"
             strokeLinecap="round"
             strokeLinejoin="round"
             className="holiday-flake absolute top-0"

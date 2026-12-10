@@ -50,7 +50,9 @@ import { MultiEventHeaderSelector } from './shared/MultiEventControlBar';
 import EventIconSwitcher from './admin/EventIconSwitcher';
 import BrandLogo from './shared/BrandLogo';
 import { HolidayGarlandBar, HolidaySnowLayer } from './shared/HolidayDecorations';
+import HolidayGrinchChase from './shared/HolidayGrinchChase';
 import { useHolidayMode } from '../utils/holidayTheme';
+import { isHolidayChaseEnabled } from '../utils/holidayChase';
 import ScrollZone from './shared/ScrollZone';
 import Button from './shared/Button';
 
@@ -550,7 +552,7 @@ export default function DashboardShell({
     return (
       <div className="h-dvh flex flex-col overflow-hidden bg-app-bg text-app-text transition-colors duration-200 relative z-10">
         {holidayEnabled && <HolidaySnowLayer density="subtle" />}
-        <header className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md safe-pt">
+        <header className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-xs safe-pt">
           {holidayEnabled && <HolidayGarlandBar variant="compact" />}
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
           {hideNavigation ? (
@@ -585,7 +587,7 @@ export default function DashboardShell({
           </div>
           </div>
         </header>
-        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full px-3 sm:px-6 py-3 sm:py-6 court:py-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
+        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full px-3 sm:px-6 pt-6 sm:pt-7 pb-3 sm:pb-6 court:pt-4 court:pb-2 ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
           {children}
         </ScrollZone>
         <VolunteerSurveyModal
@@ -602,11 +604,14 @@ export default function DashboardShell({
       isPublicView && isPointerIdle ? 'cursor-none' : ''
     }`}>
       {holidayEnabled && <HolidaySnowLayer density={isPublicView ? 'festive' : 'subtle'} />}
+      {isPublicView && holidayEnabled && isHolidayChaseEnabled(event) && (
+        <HolidayGrinchChase eventId={event.id} />
+      )}
       {/* ==================================================================== */}
       {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque adaptatif clair / sombre, lisible à distance) */}
       {/* ==================================================================== */}
       {isPublicView ? (
-        <header className="relative shrink-0 bg-app-header border-b-2 border-primary/60 px-3 sm:px-5 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-md z-40">
+        <header className="relative shrink-0 bg-app-header border-b-2 border-primary/60 px-3 sm:px-5 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-xs z-40">
           {holidayEnabled && <HolidayGarlandBar variant="public" />}
           {/* Logo Insertech officiel + Titre & méta sur 1 ligne */}
           <div className="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
@@ -719,7 +724,7 @@ export default function DashboardShell({
         /* ==================================================================== */
         <header
           ref={adminHeaderRef}
-          className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-md transition-colors duration-200 safe-pt"
+          className="relative z-40 shrink-0 bg-app-header border-b border-app-card-border shadow-xs backdrop-blur-xs transition-colors duration-200 safe-pt"
         >
           {holidayEnabled && <HolidayGarlandBar variant="compact" />}
           <div className="h-14 min-h-14 court:h-11 court:min-h-11 clavier:h-11 clavier:min-h-11 px-2.5 sm:px-4 flex items-center justify-between gap-2">
@@ -877,12 +882,12 @@ export default function DashboardShell({
           activeViewRole === 'formateur' ||
           activeViewRole === 'accueil';
         const mainSpacing = isPublicView
-          ? 'p-2 sm:p-4 flex flex-col'
+          ? 'px-2 sm:px-4 pt-7 sm:pt-9 pb-2 sm:pb-4 flex flex-col'
           : event.type === 'kiosque_concours'
-            ? 'px-3 sm:px-6 py-2.5 sm:py-3.5 court:py-2 flex flex-col'
+            ? 'px-3 sm:px-6 pt-6 sm:pt-7 pb-2.5 sm:pb-3.5 court:pt-4 court:pb-2 flex flex-col'
             : hasInternalScroll
-              ? 'px-3 md:px-6 py-3 md:py-5 court:py-2 flex flex-col'
-              : 'px-3 md:px-6 py-3 md:py-5 court:py-2';
+              ? 'px-3 md:px-6 pt-6 md:pt-7 pb-3 md:pb-5 court:pt-3.5 court:pb-2 flex flex-col'
+              : 'px-3 md:px-6 pt-6 md:pt-7 pb-3 md:pb-5 court:pt-3.5 court:pb-2';
         const innerContent = (
           <AnimatePresence mode="wait">
             <motion.div

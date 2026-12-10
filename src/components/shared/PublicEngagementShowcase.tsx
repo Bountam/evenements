@@ -382,12 +382,12 @@ export default function PublicEngagementShowcase({
         <motion.div
           key={currentSlide}
           {...slideMotionProps}
-          className={`absolute inset-0 flex flex-col ${holidayMode && !compact ? 'pt-1' : ''}`}
+          className={`absolute inset-0 flex flex-col ${holidayMode && !compact ? 'pt-3.5' : ''}`}
         >
           {currentSlide === 'prizes' && (
             <div
               className={`flex-1 min-h-0 ${
-                compact ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1 gap-2.5'
+                compact ? 'grid grid-cols-2 gap-2.5' : `grid grid-cols-1 ${holidayMode ? 'gap-3.5' : 'gap-2.5'}`
               }`}
             >
               <motion.div {...staggerProps(0, 10)} className="h-full min-h-0 flex flex-col">

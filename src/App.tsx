@@ -2044,7 +2044,7 @@ export default function App() {
             <HolidayGarlandBar variant="compact" />
           </div>
         )}
-        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-xl mx-auto p-3 sm:p-8 court:py-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayHomeEnabled ? 'holiday-glass-surface' : ''}`}>
+        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-xl mx-auto px-3 sm:px-8 pt-6 sm:pt-8 pb-3 sm:pb-8 court:pt-4 court:pb-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayHomeEnabled ? 'holiday-glass-surface' : ''}`}>
           <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 min-w-0">
             <BrandLogo size="md" alt="Insertech" />
             <div className="flex items-center gap-2 shrink-0">

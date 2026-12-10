@@ -1,4 +1,6 @@
 import React from 'react';
+import { HolidaySnowCap } from './HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 
 export type KpiFilterTone = 'neutral' | 'primary' | 'info' | 'warning' | 'danger' | 'success';
 
@@ -38,6 +40,7 @@ const ACTIVE_TONES: Record<KpiFilterTone, string> = {
 
 // Barre de KPIs cliquables servant de filtres directs (DESIGN.md §5).
 export default function KpiFilterBar({ items, ariaLabel, className = '' }: KpiFilterBarProps) {
+  const holidayEnabled = useHolidayMode();
   const colsClass =
     items.length <= 2
       ? 'grid-cols-2'
@@ -64,10 +67,11 @@ export default function KpiFilterBar({ items, ariaLabel, className = '' }: KpiFi
             disabled={!interactive}
             aria-pressed={interactive ? Boolean(item.active) : undefined}
             onClick={item.onClick}
-            className={`min-h-11 px-3 py-2 rounded-xl border text-left transition-colors duration-150 flex items-center justify-between gap-2 ${
+            className={`relative min-h-11 px-3 py-2 rounded-xl border text-left transition-colors duration-150 flex items-center justify-between gap-2 ${
               interactive ? 'cursor-pointer' : 'cursor-default'
             } ${item.active ? ACTIVE_TONES[tone] : IDLE_TONES[tone]}`}
           >
+            {holidayEnabled && <HolidaySnowCap variant="compact" />}
             <div className="min-w-0">
               <span
                 className={`block text-micro font-medium leading-tight truncate ${

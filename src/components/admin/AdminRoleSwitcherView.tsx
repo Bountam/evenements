@@ -88,7 +88,7 @@ export default function AdminRoleSwitcherView({ event, onSwitchRole }: AdminRole
         </div>
       </div>
 
-      <ScrollZone className="flex-1 min-h-0">
+      <ScrollZone className="flex-1 min-h-0 pt-3.5">
         {pickingTech ? (
           <Card padding="md" className="space-y-4 max-w-2xl">
             <div className="flex items-center justify-between gap-2">
@@ -132,7 +132,7 @@ export default function AdminRoleSwitcherView({ event, onSwitchRole }: AdminRole
             </div>
           </Card>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 court:grid-cols-4 gap-3 sm:gap-4 court:gap-2.5 max-w-sm sm:max-w-2xl lg:max-w-3xl court:max-w-2xl pb-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 court:grid-cols-4 gap-3.5 sm:gap-4 court:gap-3 max-w-sm sm:max-w-2xl lg:max-w-3xl court:max-w-2xl pb-2">
             {roles.map((role) => {
               const meta = ROLE_META[role as Exclude<WorkRole, 'admin' | 'ecran_public'>];
               if (!meta) return null;

@@ -63,6 +63,8 @@ import EmptyState from '../shared/EmptyState';
 import ParticipantTimeModal from '../shared/ParticipantTimeModal';
 import RaffleSpinner from '../shared/RaffleSpinner';
 import ScrollZone from '../shared/ScrollZone';
+import { HolidaySnowCap } from '../shared/HolidayDecorations';
+import { useHolidayMode } from '../../utils/holidayTheme';
 import { showToast } from '../shared/Toast';
 
 interface AdminDirectViewProps {
@@ -218,6 +220,7 @@ export default function AdminDirectView({
   onSwitchRole,
   onUpdateEvent
 }: AdminDirectViewProps) {
+  const holidayEnabled = useHolidayMode(event);
   const [tickets, setTickets] = useState<RepairTicket[]>([]);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -669,7 +672,7 @@ export default function AdminDirectView({
     <div
       role="tablist"
       aria-label="Filtrer la vue en direct"
-      className="shrink-0 grid gap-1.5 sm:gap-2"
+      className="shrink-0 grid gap-1.5 sm:gap-2 pt-2.5"
       style={{ gridTemplateColumns: `repeat(${filterTabs.length}, minmax(0, 1fr))` }}
     >
       {filterTabs.map((item) => {
@@ -681,10 +684,11 @@ export default function AdminDirectView({
             role="tab"
             aria-selected={selected}
             onClick={() => setActiveFilter(item.id)}
-            className={`min-h-12 px-2 py-1.5 rounded-xl text-center cursor-pointer transition-colors duration-150 ${
+            className={`relative min-h-12 px-2 py-1.5 rounded-xl text-center cursor-pointer transition-colors duration-150 ${
               selected ? KPI_ACTIVE_RING[item.tone] : KPI_IDLE[item.tone]
             }`}
           >
+            {holidayEnabled && <HolidaySnowCap variant="compact" />}
             <div className="font-display font-bold text-lg sm:text-xl leading-none tabular-nums">
               {item.value}
             </div>
@@ -932,7 +936,7 @@ export default function AdminDirectView({
         {renderKpiBar()}
 
         {/* Mobile (< md) : 1 seule zone active à la fois */}
-        <ScrollZone className="flex-1 min-h-0 md:hidden">
+        <ScrollZone className="flex-1 min-h-0 md:hidden pt-3">
           {activeFilter === 'alerts' && renderAlertsPanel()}
           {activeFilter === 'tables' && renderTablesPanel()}
           {activeFilter === 'queue' && renderQueuePanel()}
@@ -945,7 +949,7 @@ export default function AdminDirectView({
             <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
               {activeFilter === 'done' ? 'Appareils clôturés' : 'Carte des tables en direct'}
             </h2>
-            <ScrollZone className="flex-1 min-h-0">
+            <ScrollZone className="flex-1 min-h-0 pt-3">
               {activeFilter === 'done' ? renderDonePanel() : renderTablesPanel()}
             </ScrollZone>
           </div>
@@ -953,7 +957,7 @@ export default function AdminDirectView({
             <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
               {helpTickets.length > 0 ? 'Alertes & File d’attente' : 'File d’attente'}
             </h2>
-            <ScrollZone className="flex-1 min-h-0">
+            <ScrollZone className="flex-1 min-h-0 pt-3">
               {helpTickets.length > 0 && <div className="mb-3">{renderAlertsPanel()}</div>}
               {renderQueuePanel()}
             </ScrollZone>
@@ -1036,7 +1040,7 @@ export default function AdminDirectView({
     const eligible = getEligibleParticipants(participants, draws);
 
     const renderTracksPanel = () => (
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {visibleTracks.map((tr) => (
           <TrackLiveCard
             key={tr.trackId}
@@ -1052,7 +1056,7 @@ export default function AdminDirectView({
     );
 
     const renderWaitingPanel = () => (
-      <div className="space-y-2">
+      <div className="space-y-3">
         {waitingParticipants.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -1101,7 +1105,7 @@ export default function AdminDirectView({
     );
 
     const renderRankedPanel = () => (
-      <div className="space-y-2">
+      <div className="space-y-3">
         {rankedParticipants.length === 0 ? (
           <EmptyState
             icon={Trophy}
@@ -1227,7 +1231,7 @@ export default function AdminDirectView({
         {renderKpiBar()}
 
         {!isMdUp ? (
-          <ScrollZone className="flex-1 min-h-0">
+          <ScrollZone className="flex-1 min-h-0 pt-3">
             {activeFilter === 'tracks' && renderTracksPanel()}
             {activeFilter === 'queue' && renderWaitingPanel()}
             {activeFilter === 'ranked' && renderRankedPanel()}
@@ -1237,13 +1241,13 @@ export default function AdminDirectView({
           <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
             <div className="col-span-7 flex flex-col min-h-0 gap-2">
               <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Pistes en direct</h2>
-              <ScrollZone className="flex-1 min-h-0">{renderTracksPanel()}</ScrollZone>
+              <ScrollZone className="flex-1 min-h-0 pt-3">{renderTracksPanel()}</ScrollZone>
             </div>
             <div className="col-span-5 flex flex-col min-h-0 gap-2">
               <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
                 {activeFilter === 'tirage' ? 'Tirage au sort' : activeFilter === 'ranked' ? 'Classement' : 'File & Classement'}
               </h2>
-              <ScrollZone className="flex-1 min-h-0">
+              <ScrollZone className="flex-1 min-h-0 pt-3">
                 {activeFilter === 'tirage' ? (
                   renderRafflePanel()
                 ) : activeFilter === 'ranked' ? (
@@ -1399,7 +1403,7 @@ export default function AdminDirectView({
     return (
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {renderKpiBar()}
-        <ScrollZone className="flex-1 min-h-0 md:hidden">
+        <ScrollZone className="flex-1 min-h-0 md:hidden pt-3">
           {activeFilter === 'active' && renderActiveInstall()}
           {activeFilter === 'queue' && renderQueueInstall()}
           {activeFilter === 'techs' && renderTechsInstall()}
@@ -1408,11 +1412,11 @@ export default function AdminDirectView({
         <div className="hidden md:grid md:grid-cols-12 gap-4 flex-1 min-h-0">
           <div className="md:col-span-7 flex flex-col min-h-0 gap-2">
             <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Installations en cours</h2>
-            <ScrollZone className="flex-1 min-h-0">{renderActiveInstall()}</ScrollZone>
+            <ScrollZone className="flex-1 min-h-0 pt-3">{renderActiveInstall()}</ScrollZone>
           </div>
           <div className="md:col-span-5 flex flex-col min-h-0 gap-2">
             <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">File & Bénévoles</h2>
-            <ScrollZone className="flex-1 min-h-0">
+            <ScrollZone className="flex-1 min-h-0 pt-3">
               <div className="space-y-4">
                 {renderQueueInstall()}
                 {technicians.length > 0 && renderTechsInstall()}
@@ -1439,7 +1443,7 @@ export default function AdminDirectView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       {renderKpiBar()}
-      <ScrollZone className="flex-1 min-h-0">
+      <ScrollZone className="flex-1 min-h-0 pt-3">
         {filteredAttendees.length === 0 ? (
           <EmptyState
             icon={GraduationCap}
