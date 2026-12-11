@@ -43,48 +43,54 @@ export default function PrizeCard({ kind, prize, size, holidayMode = false }: Pr
 
   return (
     <div
-      className={`holiday-frosted-card bg-gradient-to-br ${style.gradient} via-app-card to-app-card border-2 ${style.border} shadow-md relative group [--radius-outer:1rem] ${
-        isLarge
-          ? 'p-2 sm:p-2.5 2xl:p-3 [--radius-pad:0.5rem] sm:[--radius-pad:0.625rem] 2xl:[--radius-pad:0.75rem] rounded-2xl flex items-center gap-2.5 sm:gap-3 2xl:gap-4 h-full'
-          : 'p-2.5 [--radius-pad:0.625rem] rounded-2xl flex flex-col justify-between'
-      }`}
+      className={`holiday-frosted-card bg-gradient-to-br ${style.gradient} via-app-card to-app-card border-2 ${style.border} shadow-md relative group h-full min-h-0 flex flex-col rounded-2xl [--radius-outer:1rem] [--radius-pad:0.125rem]`}
     >
-      <div className={isLarge ? 'contents' : 'flex items-center gap-2 mb-1'}>
-        <div
-          className={`rounded-concentric bg-white border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm overflow-hidden ${
-            isLarge ? 'w-24 h-24 xl:w-28 xl:h-28 2xl:w-52 2xl:h-52 p-1 2xl:p-1.5' : 'w-14 h-14 xl:w-16 xl:h-16 p-1'
-          }`}
-        >
-          <PrizeImage
-            src={prize.image}
-            alt={prize.title}
-            kind={kind}
-            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-          />
-        </div>
-        <div className={`min-w-0 flex-1 ${isLarge ? '2xl:space-y-1.5' : ''}`}>
-          <div className="flex items-center gap-1.5 2xl:gap-2 flex-wrap">
-            <span className={`px-2 ${isLarge ? '2xl:px-3 2xl:py-1 text-xs 2xl:text-base' : 'text-kiosk-caption'} py-0.5 rounded-md ${style.badgeClass} font-black font-display leading-tight`}>
-              {isLarge ? style.badge : style.shortBadge}
-            </span>
-            {isLarge && style.subtitle && (
-              <span className="text-xs 2xl:text-base font-bold text-app-text-muted">{style.subtitle}</span>
-            )}
-            {prize.value && (
-              <span className={`px-1.5 ${isLarge ? '2xl:px-2.5 2xl:py-1 text-xs 2xl:text-base' : 'text-kiosk-caption'} py-0.5 rounded ${style.valueClass} font-black font-mono leading-tight`}>
-                {isLarge ? `Valeur ${prize.value}` : prize.value}
+      <div
+        className={`relative flex-1 min-h-0 h-full overflow-hidden rounded-concentric showcase-prize-inner ${
+          isLarge ? 'flex items-center' : 'flex flex-col justify-center'
+        }`}
+      >
+        <div className={isLarge ? 'contents' : 'flex items-center gap-2 min-w-0'}>
+          <div
+            className={`rounded-xl bg-white border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm overflow-hidden ${
+              isLarge ? 'showcase-prize-img-lg' : 'showcase-prize-img-sm'
+            }`}
+          >
+            <PrizeImage
+              src={prize.image}
+              alt={prize.title}
+              kind={kind}
+              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+            />
+          </div>
+          <div className={`min-w-0 flex-1 min-h-0 ${isLarge ? 'flex flex-col justify-center' : ''}`}>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className={`showcase-prize-badge rounded-md ${style.badgeClass} font-black font-display leading-tight`}>
+                {isLarge ? style.badge : style.shortBadge}
               </span>
+              {isLarge && style.subtitle && (
+                <span className="showcase-prize-badge px-0 font-bold text-app-text-muted">{style.subtitle}</span>
+              )}
+              {prize.value && (
+                <span className={`showcase-prize-badge rounded ${style.valueClass} font-black font-mono leading-tight`}>
+                  {isLarge ? `Valeur ${prize.value}` : prize.value}
+                </span>
+              )}
+            </div>
+            <h4
+              className={`${isLarge ? 'showcase-prize-title-lg mt-0.5' : 'showcase-prize-title-sm mt-0.5'} font-black text-app-text font-display tracking-tight text-balance`}
+            >
+              {title}
+            </h4>
+            {isLarge && (
+              <p className="showcase-prize-desc-lg text-app-text-muted mt-0.5">{prize.description}</p>
             )}
           </div>
-          <h4
-            className={`${isLarge ? 'text-base xl:text-lg 2xl:text-3xl mt-0.5 2xl:mt-1.5' : 'text-kiosk-body mt-0.5'} font-black text-app-text font-display tracking-tight leading-tight text-balance`}
-          >
-            {title}
-          </h4>
-          {isLarge && <p className="text-xs xl:text-sm 2xl:text-xl text-app-text-muted mt-0.5 2xl:mt-2 leading-snug">{prize.description}</p>}
         </div>
+        {!isLarge && (
+          <p className="showcase-prize-desc-sm text-app-text-muted font-sans">{prize.description}</p>
+        )}
       </div>
-      {!isLarge && <p className="text-kiosk-caption text-app-text-muted leading-snug font-sans">{prize.description}</p>}
       {holidayMode && isLarge && (
         <HolidayFestiveCornerBadge
           variant={kind === 'raffle' ? 'gift' : 'snowflake'}

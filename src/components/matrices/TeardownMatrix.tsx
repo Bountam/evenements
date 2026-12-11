@@ -156,7 +156,10 @@ export default function TeardownMatrix({
   }, [rawTracks, participants, event.id]);
 
   const prizes = getContestPrizes(event);
-  const publicMediaConfig = useMemo(() => resolvePublicMediaConfig(event), [event]);
+  const publicMediaConfig = useMemo(
+    () => resolvePublicMediaConfig(event),
+    [event?.extraData?.publicMediaConfig]
+  );
   const [isPrizeEditorOpen, setIsPrizeEditorOpen] = useState(false);
 
   const [raffle, setRaffle] = useState<RaffleState>(() => readStoredRaffle(event.id));

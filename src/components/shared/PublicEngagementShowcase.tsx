@@ -70,6 +70,12 @@ export default function PublicEngagementShowcase({
   const [slideIndex, setSlideIndex] = useState(0);
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoProgressedRef = useRef(false);
+  const lastMediaActivityRef = useRef(0);
+  const mediaUrlCacheRef = useRef<Record<PublicMediaSlotId, { signature: string; url: string } | null>>({
+    'video-1': null,
+    'video-2': null
+  });
 
   // Charger les vidéos locales depuis IndexedDB et écouter les mises à jour de l'admin PC
   useEffect(() => {
@@ -87,16 +93,53 @@ export default function PublicEngagementShowcase({
     };
   }, []);
 
-  // Créer et révoquer proprement les Object URLs des vidéos
+  // Créer et révoquer les Object URLs uniquement lorsque le fichier d'un slot change réellement
   useEffect(() => {
-    const url1 = mediaMap['video-1']?.blob ? URL.createObjectURL(mediaMap['video-1'].blob) : null;
-    const url2 = mediaMap['video-2']?.blob ? URL.createObjectURL(mediaMap['video-2'].blob) : null;
-    setVideoUrls({ 'video-1': url1, 'video-2': url2 });
-    return () => {
-      if (url1) URL.revokeObjectURL(url1);
-      if (url2) URL.revokeObjectURL(url2);
-    };
+    const slots: PublicMediaSlotId[] = ['video-1', 'video-2'];
+    let changed = false;
+    const nextUrls: Record<PublicMediaSlotId, string | null> = { 'video-1': null, 'video-2': null };
+
+    for (const slot of slots) {
+      const item = mediaMap[slot];
+      const existing = mediaUrlCacheRef.current[slot];
+      const sig = item?.blob ? `${item.updatedAt}:${item.size}:${item.fileName}` : null;
+
+      if (sig && item?.blob) {
+        if (existing && existing.signature === sig) {
+          nextUrls[slot] = existing.url;
+        } else {
+          if (existing) URL.revokeObjectURL(existing.url);
+          const url = URL.createObjectURL(item.blob);
+          mediaUrlCacheRef.current[slot] = { signature: sig, url };
+          nextUrls[slot] = url;
+          changed = true;
+        }
+      } else {
+        if (existing) {
+          URL.revokeObjectURL(existing.url);
+          mediaUrlCacheRef.current[slot] = null;
+          changed = true;
+        }
+        nextUrls[slot] = null;
+      }
+    }
+
+    if (changed) {
+      setVideoUrls(nextUrls);
+    }
   }, [mediaMap]);
+
+  useEffect(() => {
+    const cache = mediaUrlCacheRef.current;
+    return () => {
+      (['video-1', 'video-2'] as PublicMediaSlotId[]).forEach((slot) => {
+        if (cache[slot]) {
+          URL.revokeObjectURL(cache[slot]!.url);
+          cache[slot] = null;
+        }
+      });
+    };
+  }, []);
 
   const resolvedCapsules = useMemo(() => resolvePublicCapsules(config), [config]);
   const capsuleById = useMemo(() => {
@@ -140,31 +183,49 @@ export default function PublicEngagementShowcase({
   const activeVideoUrl =
     currentSlide === 'video-1' || currentSlide === 'video-2' ? videoUrls[currentSlide] : null;
 
+  const tryPlayVideo = useCallback((el: HTMLVideoElement | null) => {
+    if (!el || el.ended) return;
+    if (!el.paused && el.readyState >= 2) return;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err: unknown) => {
+        const name = err instanceof DOMException ? err.name : (err as { name?: string })?.name;
+        // AbortError fréquent pendant le chargement d'un gros MP4 4K : onCanPlay relancera la lecture
+        if (name === 'AbortError') return;
+        console.warn('Lecture vidéo différée :', err);
+      });
+    }
+  }, []);
+
   // Lancer la lecture explicite lorsqu'une vraie vidéo locale devient active
   useEffect(() => {
     setVideoStarted(false);
+    videoProgressedRef.current = false;
+    lastMediaActivityRef.current = Date.now();
     if (!activeVideoUrl || !videoRef.current) return;
     const el = videoRef.current;
-    el.currentTime = 0;
-    const playPromise = el.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        advanceSlide();
-      });
+    if (el.readyState >= 1 && el.currentTime > 0.5) {
+      el.currentTime = 0;
     }
-  }, [activeVideoUrl, currentSlide, advanceSlide]);
+    tryPlayVideo(el);
+  }, [activeVideoUrl, currentSlide, tryPlayVideo]);
 
   // Rotation automatique :
   // - Diapositives Prix et Capsules : durée configurable (8 s / 12 s / 16 s)
-  // - Vidéo locale en lecture : aucun minuteur fixe — attend 100 % l'événement natif `onEnded`
+  // - Vidéo locale (incluant MP4 4K longs) : aucun minuteur fixe — attend 100 % l'événement natif `onEnded`.
+  //   Un garde-fou ne déclenche qu'en cas de fichier muet/bloqué (readyState === 0 sans aucune activité pendant 45 s).
   useEffect(() => {
     if (pinnedQuerySlide || slides.length <= 1) return;
     if (activeVideoUrl) {
       if (videoStarted) return;
-      const startGuard = window.setTimeout(() => {
-        advanceSlide();
-      }, 8_000);
-      return () => window.clearTimeout(startGuard);
+      const watchdog = window.setInterval(() => {
+        const el = videoRef.current;
+        if (!el || videoProgressedRef.current || el.readyState > 0) return;
+        if (Date.now() - lastMediaActivityRef.current >= 45_000) {
+          advanceSlide();
+        }
+      }, 5_000);
+      return () => window.clearInterval(watchdog);
     }
     const timer = window.setTimeout(() => {
       advanceSlide();
@@ -241,25 +302,56 @@ export default function PublicEngagementShowcase({
     const url = videoUrls[slotId];
     if (!url) return null;
 
+    const markVideoActive = () => {
+      videoProgressedRef.current = true;
+      lastMediaActivityRef.current = Date.now();
+      setVideoStarted(true);
+    };
+
+    const markBufferingActivity = () => {
+      lastMediaActivityRef.current = Date.now();
+    };
+
     return (
       <div
         data-testid="public-video-frame"
-        className="relative holiday-frosted-card rounded-2xl border-2 border-primary/45 bg-app-card shadow-md flex-1 min-h-0 flex flex-col p-1.5 2xl:p-2 [--radius-outer:1rem] [--radius-pad:0.375rem] 2xl:[--radius-pad:0.5rem]"
+        className="relative holiday-frosted-card rounded-2xl border-2 border-primary/45 bg-app-card shadow-md flex-1 min-h-0 h-full flex flex-col p-1.5 [--radius-outer:1rem] [--radius-pad:0.375rem]"
       >
-        <div className="flex-1 min-h-0 rounded-concentric overflow-hidden bg-secondary flex items-center justify-center">
+        <div className="flex-1 min-h-0 h-full rounded-concentric overflow-hidden bg-secondary flex items-center justify-center">
           <video
             ref={videoRef}
             key={url}
             src={url}
-            autoPlay
+            preload="auto"
             muted
-            loop={false}
+            loop={slides.length <= 1 && !pinnedQuerySlide}
             playsInline
-            onPlay={() => setVideoStarted(true)}
-            onPlaying={() => setVideoStarted(true)}
-            onTimeUpdate={() => setVideoStarted(true)}
+            onLoadStart={markBufferingActivity}
+            onProgress={markBufferingActivity}
+            onWaiting={markBufferingActivity}
+            onStalled={markBufferingActivity}
+            onLoadedMetadata={(e) => {
+              markVideoActive();
+              tryPlayVideo(e.currentTarget);
+            }}
+            onLoadedData={(e) => {
+              markVideoActive();
+              tryPlayVideo(e.currentTarget);
+            }}
+            onCanPlay={(e) => {
+              markVideoActive();
+              tryPlayVideo(e.currentTarget);
+            }}
+            onPlay={markVideoActive}
+            onPlaying={markVideoActive}
+            onTimeUpdate={markVideoActive}
             onEnded={advanceSlide}
-            onError={advanceSlide}
+            onError={(e) => {
+              const mediaError = e.currentTarget.error;
+              if (mediaError?.code === MediaError.MEDIA_ERR_ABORTED) return;
+              console.warn('Erreur lecture vidéo Écran Public :', mediaError?.code, mediaError?.message);
+              advanceSlide();
+            }}
             className="w-full h-full object-contain"
             aria-label={slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2'}
           />
@@ -278,92 +370,78 @@ export default function PublicEngagementShowcase({
         data-testid={`public-capsule-slide-${capsule.id}`}
         className={`relative holiday-frosted-card rounded-2xl border-2 ${
           isAccent ? 'border-accent/40 from-purple-500/10' : 'border-primary/45 from-primary/15'
-        } bg-gradient-to-br via-app-card to-app-card shadow-md flex-1 min-h-0 flex flex-col justify-between ${
-          compact ? 'p-2.5 gap-1.5' : 'p-2.5 2xl:p-5 gap-1.5 2xl:gap-3.5'
-        }`}
+        } bg-gradient-to-br via-app-card to-app-card shadow-md flex-1 min-h-0 h-full flex flex-col [--radius-outer:1rem] [--radius-pad:0.125rem]`}
       >
-        {/* Reflet lumineux discret en arrière-plan */}
-        <div className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden" aria-hidden="true">
-          <div className="public-shimmer-bar absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-primary/10 to-transparent" />
-        </div>
-
-        {/* Zone 1 : Badge thématique uniforme */}
-        <motion.div {...staggerProps(0.06, 6)} className="relative flex items-start justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 2xl:px-3 2xl:py-1 rounded-lg border text-micro 2xl:text-sm font-black font-display ${
-              isAccent
-                ? 'bg-accent/15 text-accent border-accent/35'
-                : 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
-            }`}
-          >
-            <Icon size={compact ? 12 : 14} aria-hidden="true" />
-            <span>{capsule.badge}</span>
-          </span>
-          {holidayMode && !compact && (
-            <HolidayFestiveCornerBadge variant={isAccent ? 'gift' : 'snowflake'} />
-          )}
-        </motion.div>
-
-        {/* Zone 2 : Chiffre vedette + Titre équilibré + Texte descriptif */}
-        <motion.div {...staggerProps(0.11, 10)} className="relative space-y-0.5 2xl:space-y-1.5">
-          <div
-            className={`font-display font-black tracking-tight leading-none ${
-              isAccent ? 'text-accent' : 'text-app-primary-ink'
-            } ${compact ? 'text-2xl' : 'text-2xl 2xl:text-5xl'}`}
-          >
-            {capsule.highlight}
+        <div className="relative flex-1 min-h-0 h-full overflow-hidden rounded-concentric flex flex-col justify-between showcase-capsule-inner">
+          {/* Reflet lumineux discret en arrière-plan */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div className="public-shimmer-bar absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-primary/10 to-transparent" />
           </div>
-          <h4
-            className={`font-display font-black text-app-text leading-tight text-balance ${
-              compact ? 'text-sm' : 'text-base 2xl:text-2xl'
-            }`}
-          >
-            {capsule.title}
-          </h4>
-          {!compact && (
-            <p className="text-xs 2xl:text-lg text-app-text-muted leading-snug">
-              {capsule.body}
-            </p>
-          )}
-        </motion.div>
 
-        {/* Zone 3 : 3 repères chiffrés uniformes en vague douce gauche -> droite */}
-        <div className={`relative grid grid-cols-3 ${compact ? 'gap-1.5' : 'gap-1.5 2xl:gap-3'}`}>
-          {capsule.metrics.map((m, idx) => (
-            <motion.div
-              key={`${capsule.id}-metric-${idx}`}
-              {...staggerProps(0.165 + idx * 0.06, 12)}
-              className={`rounded-xl bg-app-surface-subtle/90 border border-app-card-border flex flex-col justify-center ${
-                compact ? 'p-1.5' : 'p-1.5 2xl:p-3.5'
+          {/* Zone 1 : Badge thématique uniforme */}
+          <motion.div {...staggerProps(0.06, 6)} className="relative flex items-start justify-between gap-2 shrink-0">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-lg border font-black font-display showcase-capsule-badge ${
+                isAccent
+                  ? 'bg-accent/15 text-accent border-accent/35'
+                  : 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
               }`}
             >
-              <span
-                className={`font-display font-black leading-tight text-app-text ${
-                  compact ? 'text-sm' : 'text-base 2xl:text-3xl'
-                }`}
-              >
-                {m.value}
-              </span>
-              <span
-                className={`text-app-text-muted leading-tight mt-0.5 ${
-                  compact ? 'text-micro' : 'text-micro 2xl:text-sm font-medium'
-                }`}
-              >
-                {m.label}
-              </span>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Zone 4 : Pied de carte uniforme */}
-        {!compact && (
-          <motion.div
-            {...staggerProps(0.32, 8)}
-            className="relative px-2.5 py-1.5 2xl:px-3.5 2xl:py-2.5 rounded-xl bg-app-primary-soft/85 border border-app-primary-soft-border text-micro 2xl:text-base font-semibold text-app-primary-ink leading-snug"
-          >
-            {capsule.footer}
+              <Icon size={compact ? 12 : 14} aria-hidden="true" />
+              <span>{capsule.badge}</span>
+            </span>
+            {holidayMode && !compact && (
+              <HolidayFestiveCornerBadge variant={isAccent ? 'gift' : 'snowflake'} />
+            )}
           </motion.div>
-        )}
+
+          {/* Zone 2 : Chiffre vedette + Titre équilibré + Texte descriptif */}
+          <motion.div {...staggerProps(0.11, 10)} className="relative space-y-0.5 shrink-0">
+            <div
+              className={`font-display font-black tracking-tight showcase-capsule-highlight ${
+                isAccent ? 'text-accent' : 'text-app-primary-ink'
+              }`}
+            >
+              {capsule.highlight}
+            </div>
+            <h4 className="font-display font-black text-app-text text-balance showcase-capsule-title">
+              {capsule.title}
+            </h4>
+            {!compact && (
+              <p className="text-app-text-muted showcase-capsule-body">
+                {capsule.body}
+              </p>
+            )}
+          </motion.div>
+
+          {/* Zone 3 : 3 repères chiffrés uniformes en vague douce gauche -> droite */}
+          <div className="relative grid grid-cols-3 showcase-capsule-metrics shrink-0">
+            {capsule.metrics.map((m, idx) => (
+              <motion.div
+                key={`${capsule.id}-metric-${idx}`}
+                {...staggerProps(0.165 + idx * 0.06, 12)}
+                className="rounded-xl bg-app-surface-subtle/90 border border-app-card-border flex flex-col justify-center showcase-capsule-metric"
+              >
+                <span className="font-display font-black text-app-text showcase-capsule-metric-val">
+                  {m.value}
+                </span>
+                <span className="text-app-text-muted mt-0.5 font-medium showcase-capsule-metric-label">
+                  {m.label}
+                </span>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Zone 4 : Pied de carte uniforme */}
+          {!compact && (
+            <motion.div
+              {...staggerProps(0.32, 8)}
+              className="relative rounded-xl bg-app-primary-soft/85 border border-app-primary-soft-border font-semibold text-app-primary-ink showcase-capsule-footer shrink-0"
+            >
+              {capsule.footer}
+            </motion.div>
+          )}
+        </div>
 
         {holidayMode && !compact && <HolidaySnowCap variant="compact" borderWidth={2} />}
       </div>
@@ -374,8 +452,8 @@ export default function PublicEngagementShowcase({
     <div
       data-testid="public-engagement-showcase"
       data-active-slide={currentSlide}
-      className={`relative flex-1 flex flex-col overflow-x-clip overflow-y-visible ${
-        compact ? 'min-h-[176px]' : 'min-h-[260px]'
+      className={`relative flex-1 flex flex-col showcase-stage overflow-x-clip overflow-y-visible ${
+        compact ? 'min-h-[176px] lg:min-h-0' : 'min-h-[240px] lg:min-h-0'
       }`}
     >
       <AnimatePresence initial={false} mode="sync">
@@ -386,8 +464,10 @@ export default function PublicEngagementShowcase({
         >
           {currentSlide === 'prizes' && (
             <div
-              className={`flex-1 min-h-0 ${
-                compact ? 'grid grid-cols-2 gap-2.5' : `grid grid-cols-1 ${holidayMode ? 'gap-3.5' : 'gap-2.5'}`
+              className={`flex-1 min-h-0 h-full ${
+                compact
+                  ? 'grid grid-cols-2 grid-rows-1 gap-2.5'
+                  : `grid grid-cols-1 grid-rows-2 ${holidayMode ? 'gap-3.5' : 'gap-2.5'}`
               }`}
             >
               <motion.div {...staggerProps(0, 10)} className="h-full min-h-0 flex flex-col">

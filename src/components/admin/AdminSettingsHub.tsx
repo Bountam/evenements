@@ -51,10 +51,12 @@ import type {
 } from '../../types';
 import {
   deletePublicMediaVideo,
+  formatMediaDuration,
   formatMediaFileSize,
   getAllPublicMediaMeta,
   normalizePublicSlideOrder,
   onPublicMediaChange,
+  probeLocalVideoFile,
   resolvePublicMediaConfig,
   savePublicMediaVideo
 } from '../../utils/publicMedia';
@@ -988,7 +990,20 @@ export default function AdminSettingsHub({
           setVideoBusySlot(slotId);
           try {
             const saved = await savePublicMediaVideo(slotId, file);
-            showToast(`Vidéo enregistrée localement (${formatMediaFileSize(saved.size)}).`, 'success');
+            const probe = await probeLocalVideoFile(file);
+            if (probe.warning) {
+              showToast(probe.warning, 'warning');
+            } else {
+              const details = [formatMediaFileSize(saved.size)];
+              if (probe.width >= 3800 || probe.height >= 2100) {
+                details.push('4K');
+              } else if (probe.width >= 1900 && probe.height >= 1000) {
+                details.push('HD');
+              }
+              const durLabel = formatMediaDuration(probe.durationSec);
+              if (durLabel) details.push(durLabel);
+              showToast(`Vidéo enregistrée localement (${details.join(' • ')}).`, 'success');
+            }
           } catch (err: any) {
             showToast(err?.message || 'Impossible de charger cette vidéo.', 'error');
           } finally {
@@ -1111,7 +1126,7 @@ export default function AdminSettingsHub({
                   : isVideo
                   ? videoMetaItem
                     ? `${videoMetaItem.fileName} (${formatMediaFileSize(videoMetaItem.size)})`
-                    : 'MP4 ou WebM plein cadre, sans texte'
+                    : 'MP4 4K ou WebM jusqu’à 3 Go, plein cadre sans texte'
                   : `${capsule?.highlight || ''} — ${capsule?.title || ''}`;
 
                 const isVisible = isPrizes
@@ -1208,7 +1223,7 @@ export default function AdminSettingsHub({
                           <input
                             ref={videoInputRef}
                             type="file"
-                            accept="video/mp4,video/webm,video/quicktime"
+                            accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov"
                             className="hidden"
                             onChange={(e) => void handleVideoFileSelected(slideId, e)}
                           />
