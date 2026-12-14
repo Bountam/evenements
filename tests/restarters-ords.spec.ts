@@ -205,6 +205,7 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await expect(page.getByTestId('public-engagement-carousel')).toContainText('Empreinte carbone évitée aujourd’hui');
   await expect(page.getByTestId('public-engagement-banner')).toBeVisible();
   await expect(page.getByTestId('public-history-pill')).toContainText('Depuis 2015');
+  await page.getByTestId('btn-admin-public-fullscreen').click();
   await expect(page.locator('main').locator('button, input, select, textarea, [contenteditable="true"]')).toHaveCount(0);
 
   expect(errors).toEqual([]);

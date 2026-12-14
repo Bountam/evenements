@@ -1553,7 +1553,7 @@ export default function AdminSettingsHub({
                 <Wifi size={15} aria-hidden="true" />
                 <span>Gérer la connexion LAN / QR</span>
               </Button>
-              {!isMobileDevice && onOpenMobileInstall && (
+              {onOpenMobileInstall && (
                 <Button variant="secondary" size="md" onClick={onOpenMobileInstall}>
                   <Smartphone size={15} className="text-app-primary-ink" aria-hidden="true" />
                   <span>Installer l’APK sur tablette (QR)</span>
@@ -1624,7 +1624,7 @@ export default function AdminSettingsHub({
           </div>
         </Card>
 
-        {!isMobileDevice && <RestartersSettingsCard />}
+        <RestartersSettingsCard />
 
         <Card padding="md" className="space-y-3 border-danger-border">
           <h3 className="font-display font-bold text-base text-danger">Clôture & Suppression</h3>

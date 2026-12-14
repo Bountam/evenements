@@ -315,9 +315,9 @@ export default function PublicEngagementShowcase({
     return (
       <div
         data-testid="public-video-frame"
-        className="relative holiday-frosted-card rounded-2xl border-2 border-primary/45 bg-app-card shadow-md flex-1 min-h-0 h-full flex flex-col p-1.5 [--radius-outer:1rem] [--radius-pad:0.375rem]"
+        className="relative holiday-frosted-card rounded-2xl border-2 border-primary/45 bg-app-card shadow-md flex-1 min-h-0 h-full flex flex-col p-0 [--radius-outer:1rem] [--radius-pad:0.125rem]"
       >
-        <div className="flex-1 min-h-0 h-full rounded-concentric overflow-hidden bg-secondary flex items-center justify-center">
+        <div className="flex-1 min-h-0 h-full rounded-concentric overflow-hidden bg-transparent flex items-center justify-center">
           <video
             ref={videoRef}
             key={url}
@@ -352,7 +352,7 @@ export default function PublicEngagementShowcase({
               console.warn('Erreur lecture vidéo Écran Public :', mediaError?.code, mediaError?.message);
               advanceSlide();
             }}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain rounded-concentric"
             aria-label={slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2'}
           />
         </div>
@@ -453,7 +453,7 @@ export default function PublicEngagementShowcase({
       data-testid="public-engagement-showcase"
       data-active-slide={currentSlide}
       className={`relative flex-1 flex flex-col showcase-stage overflow-x-clip overflow-y-visible ${
-        compact ? 'min-h-[176px] lg:min-h-0' : 'min-h-[240px] lg:min-h-0'
+        compact ? 'min-h-[210px] lg:min-h-0' : 'min-h-[300px] lg:min-h-0'
       }`}
     >
       <AnimatePresence initial={false} mode="sync">

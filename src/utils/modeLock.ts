@@ -288,20 +288,11 @@ export const ADMIN_UNLOCKED_SESSION_KEY = 'insertech_admin_unlocked';
 
 export function readAdminUnlocked(): boolean {
   if (getDeviceRole() !== 'tablette') return true;
-  try {
-    return sessionStorage.getItem(ADMIN_UNLOCKED_SESSION_KEY) === 'true';
-  } catch {
-    return false;
-  }
+  return readStorage(ADMIN_UNLOCKED_SESSION_KEY) === 'true';
 }
 
 export function saveAdminUnlocked(unlocked: boolean) {
-  try {
-    if (unlocked) sessionStorage.setItem(ADMIN_UNLOCKED_SESSION_KEY, 'true');
-    else sessionStorage.removeItem(ADMIN_UNLOCKED_SESSION_KEY);
-  } catch {
-    // Stockage de session indisponible
-  }
+  writeStorage(ADMIN_UNLOCKED_SESSION_KEY, unlocked ? 'true' : null);
 }
 
 /** Rôles terrain disponibles pour un type d'événement donné (hors Admin et Écran Public). */

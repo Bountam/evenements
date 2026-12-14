@@ -253,6 +253,34 @@ test('Android Mobile Admin : déverrouillage PIN (0000), création événement, 
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await expect(page.getByText('Informations de l’événement enregistrées.')).toBeVisible();
 
+  // Aperçu rapide de l'Écran Public depuis l'onglet Direct
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Direct' }).click();
+  await page.getByTestId('btn-admin-quick-public-preview').click();
+  await expect(page.getByRole('dialog', { name: "Aperçu de l'Écran Public" })).toBeVisible();
+  await page.getByRole('button', { name: "Ouvrir l'onglet Public" }).click();
+
+  // Onglet Public sur cellulaire : barre de pilotage + aperçu réduit responsive + Plein écran -> Mode Régie
+  await expect(page.getByTestId('admin-public-preview-frame')).toBeVisible();
+  await page.getByTestId('btn-admin-public-fullscreen').click();
+  await expect(page.getByRole('button', { name: /console d'administration/i })).toBeVisible();
+  await page.getByRole('button', { name: /console d'administration/i }).click();
+  await expect(page.getByTestId('admin-public-preview-frame')).toBeVisible();
+
+  // Réglages complets débloqués sur APK/cellulaire (Guides hors-ligne, QR APK, Restarters)
+  await allerSurReglages(page, /Options de l'activité/i);
+  await expect(page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i })).toBeVisible();
+  await page.getByRole('button', { name: /^Réglages$/ }).click();
+  await page.getByRole('button', { name: /Réseau, Appareils & PIN/i }).click();
+  await expect(page.getByRole('button', { name: /Installer l’APK sur tablette \(QR\)/i })).toBeVisible();
+  await page.getByRole('button', { name: /^Réglages$/ }).click();
+  await page.getByRole('button', { name: /Rapports, Sauvegardes & Fin/i }).click();
+  await expect(page.getByText(/Restarters/i).first()).toBeVisible();
+
+  // Persistance du déverrouillage Admin après rechargement sur Android (sans redemander le PIN)
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+
   // Vérifier aussi la montée en échelle Tablette (1024×600) : menu + panneau côte à côte dans Réglages
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.getByRole('tab', { name: 'Direct' }).click();

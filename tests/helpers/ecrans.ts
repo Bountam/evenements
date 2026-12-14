@@ -190,6 +190,7 @@ export const ECRANS: Ecran[] = [
     preparer: async (page) => {
       await creerActivite(page, /Kiosque-concours/, 'Kiosque écran public');
       await page.getByRole('tab', { name: 'Public' }).click();
+      await page.getByTestId('btn-admin-public-fullscreen').click();
     }
   },
   {

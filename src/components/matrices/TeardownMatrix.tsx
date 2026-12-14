@@ -1125,14 +1125,14 @@ export default function TeardownMatrix({
     }
 
     return (
-      <div className="min-h-full h-full flex flex-col justify-between overflow-visible gap-2.5 sm:gap-3.5 kiosk-auto-scroll">
+      <div className="min-h-full lg:h-full flex flex-col justify-between overflow-visible gap-2.5 sm:gap-3.5 kiosk-auto-scroll">
         {/* Corps central adaptatif occupant tout l'écran */}
         <div className="flex-1 min-h-0">
           {activeTracks.length === 0 ? (
             /* ================================================================ */
             /* ÉTAT REPOS : TABLEAU DES CHAMPIONS PRIORITAIRE + VITRINE DES PRIX */
             /* ================================================================ */
-            <div className="h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
+            <div className="lg:h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
               {/* Colonne Principale (65% largeur) : Tableau des Champions & Podium Olympique */}
               <div className="col-span-12 lg:col-span-7 xl:col-span-8 min-h-[380px] lg:h-full flex flex-col min-h-0">
                 <Leaderboard participants={participants} highlightId={lastSavedParticipantId} />
@@ -1191,7 +1191,7 @@ export default function TeardownMatrix({
             /* ================================================================ */
             /* ÉTAT EN COURSE : PISTES EN DIRECT (65%) + PODIUM & PRIX (35%)   */
             /* ================================================================ */
-            <div className="h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
+            <div className="lg:h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
               {/* Colonne Gauche (65%) : Bannière Live + Grille Dynamique + Prochains Départs */}
               <div className="col-span-12 lg:col-span-7 xl:col-span-8 min-h-[360px] lg:h-full flex flex-col justify-between gap-2.5 min-h-0">
                 {/* 1. Bannière d'en-tête Live */}

@@ -38,8 +38,8 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
 
   // Retour Admin Direct
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
-  await expect(page.getByText('Alice Roy').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pistes en direct' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifier le temps de Alice Roy' })).toBeVisible();
   const initialRankedText = await page.getByRole('tab', { name: /Classés/i }).innerText();
   const initialRanked = parseInt(initialRankedText, 10) || 0;
 

@@ -103,6 +103,9 @@ interface DashboardShellProps {
   currentEventAlertCount?: number;
   allEvents?: EventSettings[];
   eventSummaries?: Record<string, EventLiveSummary>;
+  isPublicFullscreenMode?: boolean;
+  onExitPublicFullscreen?: () => void;
+  onOpenPublicPreview?: () => void;
   children: React.ReactNode;
 }
 
@@ -161,6 +164,9 @@ export default function DashboardShell({
   currentEventAlertCount = 0,
   allEvents = [],
   eventSummaries = {},
+  isPublicFullscreenMode = false,
+  onExitPublicFullscreen,
+  onOpenPublicPreview,
   children
 }: DashboardShellProps) {
   const matrixInfo = MATRICES_LIST.find((m) => m.type === event.type) || MATRICES_LIST[0];
@@ -171,10 +177,10 @@ export default function DashboardShell({
     typeof window !== 'undefined' ? window.matchMedia(NARROW_QUERY).matches : false
   );
   const isUnifiedAdmin = Boolean(isAdminSession && activeViewRole === 'admin' && !isPublicWindow);
-  // Sur PC (grand écran), l'onglet Public affiche la vue projecteur épurée (avec bouton Mode Régie + Projecteur en en-tête).
-  // Sur cellulaire / tablette, il reste dans l'interface Admin comme Télécommande Écran Public.
+  // En mode Admin, l'onglet Public affiche l'aperçu réduit + barre de pilotage dans tous les formats,
+  // et passe en vue projecteur plein écran lorsqu'on clique sur « Plein écran » (isPublicFullscreenMode).
   const isProjectorView =
-    currentTab === 'public' && (isPublicWindow || !isAdminSession || (!isMobileDevice && !isNarrowScreen));
+    isPublicWindow || (currentTab === 'public' && (!isAdminSession || isPublicFullscreenMode));
   const isPublicView = isProjectorView;
   // Mode « Kiosque formulaire » d'une tablette (ou Admin testant Kiosque) : en-tête permanent épuré
   const isKioskFormView = currentTab === 'formulaire';
@@ -421,14 +427,14 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isMobileDevice && onLockScreen && (
+            {onLockScreen && (
               <Button
                 size="sm"
                 onClick={() => {
                   close();
                   onLockScreen();
                 }}
-                title="Verrouiller l'écran administrateur du Laptop"
+                title="Verrouiller l'écran administrateur (PIN)"
                 className="w-full !justify-start"
               >
                 <Lock size={13} className="text-app-primary-ink" aria-hidden="true" />
@@ -456,7 +462,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isUnifiedAdmin && !isMobileDevice && activeViewRole === 'admin' && onOpenGuidesLibrary && (
+            {!isUnifiedAdmin && activeViewRole === 'admin' && onOpenGuidesLibrary && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -471,7 +477,7 @@ export default function DashboardShell({
               </Button>
             )}
 
-            {!isUnifiedAdmin && !isMobileDevice && activeViewRole === 'admin' && onOpenMobileInstall && (
+            {!isUnifiedAdmin && activeViewRole === 'admin' && onOpenMobileInstall && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -683,7 +689,7 @@ export default function DashboardShell({
               {!isPublicWindow && !hideNavigation && (
               <Button
                 size="sm"
-                onClick={() => onTabChange(tabs[0]?.id || 'direct')}
+                onClick={() => (onExitPublicFullscreen ? onExitPublicFullscreen() : onTabChange(tabs[0]?.id || 'direct'))}
                 title="Basculer vers la console de régie"
                 aria-label="Basculer vers la console d'administration"
               >
@@ -821,6 +827,19 @@ export default function DashboardShell({
             )}
 
             {activeViewRole === 'kiosque_formulaire' && modeControls}
+
+            {isUnifiedAdmin && currentTab !== 'public' && onOpenPublicPreview && !hideNavigation && (
+              <Button
+                size="icon-sm"
+                variant="subtle"
+                data-testid="btn-admin-quick-public-preview"
+                onClick={onOpenPublicPreview}
+                aria-label="Aperçu de l'Écran Public"
+                title="Aperçu rapide de l'Écran Public"
+              >
+                <Monitor size={16} className="text-app-primary-ink" aria-hidden="true" />
+              </Button>
+            )}
 
             {!hideNavigation && (
               <Button

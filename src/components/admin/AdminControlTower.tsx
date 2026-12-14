@@ -436,24 +436,22 @@ export default function AdminControlTower({
                     <Smartphone size={14} className="text-app-primary-ink" aria-hidden="true" />
                     <span>App Mobile (PWA & APK)</span>
                   </Button>
-                  {!isMobileDevice && (
-                    <Button
-                      size="sm"
-                      disabled={isCheckingUpdate}
-                      onClick={() => {
-                        close();
-                        onCheckUpdates();
-                      }}
-                      className="w-full !justify-start"
-                    >
-                      <RefreshCw
-                        size={14}
-                        className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'}
-                        aria-hidden="true"
-                      />
-                      <span>Rechercher une mise à jour</span>
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    disabled={isCheckingUpdate}
+                    onClick={() => {
+                      close();
+                      onCheckUpdates();
+                    }}
+                    className="w-full !justify-start"
+                  >
+                    <RefreshCw
+                      size={14}
+                      className={isCheckingUpdate ? 'animate-spin text-app-primary-ink' : 'text-app-primary-ink'}
+                      aria-hidden="true"
+                    />
+                    <span>Rechercher une mise à jour</span>
+                  </Button>
                   {isMobileDevice && onExitAdminMode && (
                     <Button
                       size="sm"

@@ -76,7 +76,7 @@ import RejoindreEvenement, { rejoindreAvecLien, TEXTE_QR_INCONNU } from './compo
 import { parseJoinLink } from './utils/joinLink';
 import { escapeCsvCell, escapeLatex, sanitizeFileName, clampNumber } from './utils/security';
 import { 
-  History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, Sparkles, Wifi, Share2, AlertTriangle, Download, Smartphone, RefreshCw, HandHeart, CheckCircle2
+  History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, Sparkles, Wifi, Share2, AlertTriangle, Download, Smartphone, RefreshCw, HandHeart, CheckCircle2, Monitor, Maximize2
 } from 'lucide-react';
 import { formatTime } from './components/shared/Stopwatch';
 import { getRaffleDraws } from './utils/raffle';
@@ -149,6 +149,15 @@ export default function App() {
   const [showQuickActionsSheet, setShowQuickActionsSheet] = useState(false);
   const [requestedDirectSection, setRequestedDirectSection] = useState<string | null>(null);
   const [impactReportEvent, setImpactReportEvent] = useState<EventSettings | null>(null);
+  const [isPublicFullscreenMode, setIsPublicFullscreenMode] = useState(false);
+  const [showQuickPublicPreview, setShowQuickPublicPreview] = useState(false);
+  useEffect(() => {
+    if (currentTab !== 'public') {
+      setIsPublicFullscreenMode(false);
+    } else {
+      setShowQuickPublicPreview(false);
+    }
+  }, [currentTab, activeEvent?.id]);
   const isAdminSession = !IS_TABLET || adminUnlocked;
   const effectiveWorkRole: WorkRole = workRole;
   const estSurEcranArrivee = IS_TABLET && !adminUnlocked && (!activeEvent || !mobileOnboarded || showRoleWizardStep !== null);
@@ -493,8 +502,8 @@ export default function App() {
   };
 
   const handleTriggerUpdate = () => {
-    // Les tablettes ne vont jamais sur GitHub : le PC hôte leur envoie l'APK (fenêtre Réseau local)
-    if (IS_TABLET) {
+    // Sur tablette non-admin : les mises à jour arrivent du PC hôte (fenêtre Réseau local)
+    if (IS_TABLET && !isAdminSession) {
       showToast('Les mises à jour arrivent du PC hôte : sur le PC, fenêtre Réseau local, « Mettre à jour les tablettes ».', 'info');
       return;
     }
@@ -1530,8 +1539,8 @@ export default function App() {
             </div>
           ))}
 
-          {/* PC hôte : code qui protège la sortie d'un mode verrouillé sur les tablettes de cette activité */}
-          {!IS_TABLET && activeEvent && (
+          {/* Administrateur (PC ou cellulaire/APK) : code qui protège la sortie d'un mode verrouillé sur les tablettes */}
+          {isAdminSession && activeEvent && (
             <TabletPinSettings event={activeEvent} onSave={handleSaveEventSettings} />
           )}
 
@@ -1859,9 +1868,9 @@ export default function App() {
           isMobileDevice={IS_TABLET}
           syncColor={syncColor}
           onOpenRolePicker={() => setShowRoleWizardStep(hostActiveEvents.length > 1 ? 'event' : 'role')}
-          onLockScreen={!IS_TABLET ? () => setIsLaptopLocked(true) : undefined}
-          onOpenGuidesLibrary={!IS_TABLET ? () => setShowGuidesLibraryModal(true) : undefined}
-          onOpenMobileInstall={!IS_TABLET ? () => setShowMobileInstallModal(true) : undefined}
+          onLockScreen={isAdminSession ? () => setIsLaptopLocked(true) : undefined}
+          onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
+          onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
           hideNavigation={IS_TABLET && isModeLocked}
           isAdminSession={isAdminSession}
           activeViewRole={effectiveWorkRole}
@@ -1872,6 +1881,9 @@ export default function App() {
           currentEventAlertCount={currentAlertsCount}
           allEvents={allKnownEvents}
           eventSummaries={eventSummaries}
+          isPublicFullscreenMode={isPublicFullscreenMode}
+          onExitPublicFullscreen={() => setIsPublicFullscreenMode(false)}
+          onOpenPublicPreview={() => setShowQuickPublicPreview(true)}
           modeControls={
             IS_TABLET ? (
               <ModeControls
@@ -1911,8 +1923,8 @@ export default function App() {
                     setShowImpactReportModal(true);
                   }}
                   onOpenNetModal={() => setShowNetModal(true)}
-                  onOpenGuidesLibrary={!IS_TABLET ? () => setShowGuidesLibraryModal(true) : undefined}
-                  onOpenMobileInstall={!IS_TABLET ? () => setShowMobileInstallModal(true) : undefined}
+                  onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
+                  onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
                   netStatus={netStatus}
                   sessionCode={sessionCode}
                   syncColor={syncColor}
@@ -1924,18 +1936,20 @@ export default function App() {
                 />
               )}
               {currentTab === 'public' && (
-                IS_TABLET || isNarrowViewport ? (
+                isPublicFullscreenMode ? (
+                  renderMatrix('public')
+                ) : (
                   <AdminPublicControlView
                     event={activeEvent}
                     isMobileDevice={IS_TABLET || isNarrowViewport}
+                    canOpenProjectorWindow={!IS_TABLET && networkManager.role !== 'client'}
                     isLightTheme={isLightTheme}
                     onToggleTheme={() => setIsLightTheme(!isLightTheme)}
                     onOpenPublicWindow={handleOpenPublicWindow}
+                    onEnterFullscreen={() => setIsPublicFullscreenMode(true)}
                   >
                     {renderMatrix('public')}
                   </AdminPublicControlView>
-                ) : (
-                  renderMatrix('public')
                 )
               )}
             </>
@@ -1979,6 +1993,50 @@ export default function App() {
           isOpen={showGuidesLibraryModal}
           onClose={() => setShowGuidesLibraryModal(false)}
         />
+        <Modal
+          isOpen={showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public'}
+          onClose={() => setShowQuickPublicPreview(false)}
+          title="Aperçu de l'Écran Public"
+          icon={Monitor}
+          maxWidth="max-w-5xl"
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-app-text-muted">
+                Aperçu en direct adapté à votre écran.
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setShowQuickPublicPreview(false);
+                    setIsPublicFullscreenMode(false);
+                    setCurrentTab('public');
+                  }}
+                >
+                  <Monitor size={14} aria-hidden="true" />
+                  <span>Ouvrir l'onglet Public</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setShowQuickPublicPreview(false);
+                    setCurrentTab('public');
+                    setIsPublicFullscreenMode(true);
+                  }}
+                >
+                  <Maximize2 size={14} aria-hidden="true" />
+                  <span>Plein écran</span>
+                </Button>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-app-card-border bg-app-bg p-2 sm:p-3 overflow-hidden">
+              {showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public' ? renderMatrix('public') : null}
+            </div>
+          </div>
+        </Modal>
         <PinDialog
           isOpen={showPinDialog || isLaptopLocked}
           pinLock={getEffectivePinLock(activeEvent)}

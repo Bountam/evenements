@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Megaphone, MonitorUp, Moon, Pause, Play, Trash2, Sun, Target } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Maximize2, Megaphone, Monitor, MonitorUp, Moon, Pause, Play, Trash2, Sun, Target } from 'lucide-react';
 import type { EventSettings, PublicDisplayConfig, PublicDisplaySlideId } from '../../types';
 import { networkManager } from '../../network';
 import {
@@ -10,26 +10,43 @@ import Button from '../shared/Button';
 import Card from '../shared/Card';
 import ScrollZone from '../shared/ScrollZone';
 import { showToast } from '../shared/Toast';
-import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
+import { fieldInputClass } from '../shared/TextField';
 
 interface AdminPublicControlViewProps {
   event: EventSettings;
-  isMobileDevice: boolean;
+  isMobileDevice?: boolean;
+  canOpenProjectorWindow?: boolean;
   isLightTheme: boolean;
   onToggleTheme: () => void;
   onOpenPublicWindow: () => void;
+  onEnterFullscreen: () => void;
   children?: React.ReactNode;
 }
 
 export default function AdminPublicControlView({
   event,
-  isMobileDevice,
+  isMobileDevice = false,
+  canOpenProjectorWindow = !isMobileDevice,
   isLightTheme,
   onToggleTheme,
   onOpenPublicWindow,
+  onEnterFullscreen,
   children
 }: AdminPublicControlViewProps) {
   const [flashText, setFlashText] = useState('');
+  const [isWidePreview, setIsWidePreview] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsWidePreview(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   const activeFlash = event.extraData?.publicFlash?.text ? String(event.extraData.publicFlash.text) : '';
 
   const sendFlash = async (e: React.FormEvent) => {
@@ -73,7 +90,7 @@ export default function AdminPublicControlView({
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       {/* Barre de pilotage Écran Public */}
       <Card padding="sm" className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-        <form onSubmit={sendFlash} className="flex flex-1 min-w-[220px] items-center gap-2">
+        <form onSubmit={sendFlash} className="flex flex-1 min-w-[200px] items-center gap-2">
           <label htmlFor="admin-public-flash" className="sr-only">
             Message flash Écran Public
           </label>
@@ -96,15 +113,24 @@ export default function AdminPublicControlView({
           )}
         </form>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button size="md" variant="secondary" onClick={onToggleTheme}>
             {isLightTheme ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
             <span>{isLightTheme ? 'Sombre' : 'Clair'}</span>
           </Button>
-          {!isMobileDevice && (
-            <Button variant="primary" size="md" onClick={onOpenPublicWindow}>
+          <Button
+            variant="primary"
+            size="md"
+            data-testid="btn-admin-public-fullscreen"
+            onClick={onEnterFullscreen}
+          >
+            <Maximize2 size={15} aria-hidden="true" />
+            <span>Plein écran</span>
+          </Button>
+          {canOpenProjectorWindow && (
+            <Button variant="secondary" size="md" onClick={onOpenPublicWindow}>
               <MonitorUp size={15} aria-hidden="true" />
-              <span>Ouvrir le projecteur</span>
+              <span>Projecteur</span>
             </Button>
           )}
         </div>
@@ -198,28 +224,34 @@ export default function AdminPublicControlView({
         )}
       </Card>
 
-      {/* Aperçu direct sur PC/Tablette ou télécommande épurée sur cellulaire */}
-      {isMobileDevice ? (
-        <ScrollZone className="flex-1 min-h-0">
-          <Card padding="md" className="space-y-3">
-            <span className={fieldLabelClass}>Télécommande Écran Public</span>
-            <p className="text-xs text-app-text-muted">
-              Diffusez des annonces en direct sur le téléviseur ou projecteur connecté au PC hôte.
-            </p>
-            {activeFlash ? (
-              <div className="p-3 rounded-xl bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink text-sm font-display font-bold">
-                Affiché actuellement : {activeFlash}
-              </div>
-            ) : (
-              <p className="text-xs text-app-text-muted">Aucun message flash affiché actuellement.</p>
-            )}
-          </Card>
-        </ScrollZone>
-      ) : (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-app-card-border bg-app-card p-2">
-          {children}
+      {/* Aperçu réduit en direct de l'Écran Public dans tous les formats (responsive < 1024 px, plein cadre >= 1024 px) */}
+      <div
+        data-testid="admin-public-preview-frame"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-app-card-border bg-app-surface-subtle/60 shadow-xs"
+      >
+        <div className="shrink-0 px-3 py-1.5 border-b border-app-card-border bg-app-card/85 flex items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-display font-bold text-app-text">
+            <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
+            <Monitor size={13} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+            <span>Aperçu en direct de l'Écran Public</span>
+          </span>
+          {activeFlash && (
+            <span className="text-micro font-semibold text-app-primary-ink truncate max-w-[55%]">
+              Flash : {activeFlash}
+            </span>
+          )}
         </div>
-      )}
+
+        {isWidePreview ? (
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2 bg-app-bg">
+            {children}
+          </div>
+        ) : (
+          <ScrollZone className="flex-1 min-h-0 p-2 sm:p-3 bg-app-bg">
+            {children}
+          </ScrollZone>
+        )}
+      </div>
     </div>
   );
 }
