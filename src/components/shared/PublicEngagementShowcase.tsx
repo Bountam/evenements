@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GraduationCap, HeartHandshake, Recycle, Wrench } from 'lucide-react';
+import {
+  Award,
+  Briefcase,
+  Building2,
+  GraduationCap,
+  HeartHandshake,
+  Laptop,
+  Leaf,
+  MonitorCheck,
+  Recycle,
+  ShoppingBag,
+  Users,
+  Wrench
+} from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type {
   PublicCapsuleContent,
@@ -24,11 +37,20 @@ export type { PublicShowcaseSlideId };
 
 const VALID_SLIDES: PublicShowcaseSlideId[] = DEFAULT_PUBLIC_SLIDE_ORDER;
 
-const CAPSULE_ICONS: Record<PublicCapsuleId, React.ComponentType<{ size?: number; className?: string }>> = {
+type CapsuleIconComponent = React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+
+const CAPSULE_ICONS: Record<PublicCapsuleId, CapsuleIconComponent> = {
   capsule_economie_sociale: HeartHandshake,
   capsule_economie_circulaire: Recycle,
   capsule_insertion: GraduationCap,
   capsule_techno_engage: Wrench
+};
+
+const CAPSULE_METRIC_ICONS: Record<PublicCapsuleId, [CapsuleIconComponent, CapsuleIconComponent, CapsuleIconComponent]> = {
+  capsule_economie_sociale: [Laptop, Users, ShoppingBag],
+  capsule_economie_circulaire: [Recycle, MonitorCheck, Laptop],
+  capsule_insertion: [Award, Briefcase, Building2],
+  capsule_techno_engage: [Wrench, Users, Leaf]
 };
 
 // Courbes GPU standard de l'affichage public moderne : démarrage vif + décélération soyeuse
@@ -387,7 +409,7 @@ export default function PublicEngagementShowcase({
                   : 'bg-app-primary-soft text-app-primary-ink border-app-primary-soft-border'
               }`}
             >
-              <Icon size={compact ? 12 : 14} aria-hidden="true" />
+              <Icon className="w-[1.05em] h-[1.05em] shrink-0" aria-hidden="true" />
               <span>{capsule.badge}</span>
             </span>
             {holidayMode && !compact && (
@@ -407,40 +429,61 @@ export default function PublicEngagementShowcase({
             <h4 className="font-display font-black text-app-text text-balance showcase-capsule-title">
               {capsule.title}
             </h4>
-            {!compact && (
-              <p className="text-app-text-muted showcase-capsule-body">
-                {capsule.body}
-              </p>
-            )}
+            <p className="text-app-text-muted showcase-capsule-body">
+              {capsule.body}
+            </p>
           </motion.div>
 
-          {/* Zone 3 : 3 repères chiffrés uniformes en vague douce gauche -> droite */}
+          {/* Zone 3 : 3 repères chiffrés uniformes alignés en haut avec illustration dédiée */}
           <div className="relative flex-1 min-h-0 grid grid-cols-3 items-stretch showcase-capsule-metrics">
-            {capsule.metrics.map((m, idx) => (
-              <motion.div
-                key={`${capsule.id}-metric-${idx}`}
-                {...staggerProps(0.165 + idx * 0.06, 12)}
-                className="rounded-xl bg-app-surface-subtle/90 border border-app-card-border flex flex-col justify-center showcase-capsule-metric min-h-0"
-              >
-                <span className="font-display font-black text-app-text showcase-capsule-metric-val">
-                  {m.value}
-                </span>
-                <span className="text-app-text-muted mt-0.5 font-medium showcase-capsule-metric-label">
-                  {m.label}
-                </span>
-              </motion.div>
-            ))}
+            {capsule.metrics.map((m, idx) => {
+              const MetricIcon = CAPSULE_METRIC_ICONS[capsule.id]?.[idx] ?? Icon;
+              return (
+                <motion.div
+                  key={`${capsule.id}-metric-${idx}`}
+                  {...staggerProps(0.165 + idx * 0.06, 12)}
+                  className={`rounded-xl border flex flex-col justify-start items-start showcase-capsule-metric min-h-0 min-w-0 ${
+                    isAccent
+                      ? 'bg-accent-soft/45 border-accent-border/75'
+                      : 'bg-app-primary-soft/45 border-app-primary-soft-border/80'
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className={`showcase-capsule-metric-illus rounded-xl border bg-app-card flex items-center justify-center shrink-0 shadow-xs ${
+                      isAccent
+                        ? 'border-accent-border text-accent'
+                        : 'border-app-primary-soft-border text-app-primary-ink'
+                    }`}
+                  >
+                    <MetricIcon className="w-[58%] h-[58%]" strokeWidth={2.2} />
+                  </div>
+                  <span
+                    className={`font-display font-black tracking-tight tabular-nums showcase-capsule-metric-val ${
+                      isAccent ? 'text-accent' : 'text-app-primary-ink'
+                    }`}
+                  >
+                    {m.value}
+                  </span>
+                  <span className="text-app-text font-semibold showcase-capsule-metric-label text-balance">
+                    {m.label}
+                  </span>
+                </motion.div>
+              );
+            })}
           </div>
 
           {/* Zone 4 : Pied de carte uniforme */}
-          {!compact && (
-            <motion.div
-              {...staggerProps(0.32, 8)}
-              className="relative rounded-xl bg-app-primary-soft/85 border border-app-primary-soft-border font-semibold text-app-primary-ink showcase-capsule-footer shrink-0"
-            >
-              {capsule.footer}
-            </motion.div>
-          )}
+          <motion.div
+            {...staggerProps(0.32, 8)}
+            className={`relative rounded-xl border font-semibold showcase-capsule-footer shrink-0 ${
+              isAccent
+                ? 'bg-accent-soft/85 border-accent-border text-accent'
+                : 'bg-app-primary-soft/85 border-app-primary-soft-border text-app-primary-ink'
+            }`}
+          >
+            {capsule.footer}
+          </motion.div>
         </div>
 
         {holidayMode && !compact && <HolidaySnowCap variant="compact" borderWidth={2} />}
@@ -452,8 +495,8 @@ export default function PublicEngagementShowcase({
     <div
       data-testid="public-engagement-showcase"
       data-active-slide={currentSlide}
-      className={`relative flex-1 flex flex-col showcase-stage overflow-x-clip overflow-y-visible ${
-        compact ? 'min-h-[210px] lg:min-h-0' : 'min-h-[300px] lg:min-h-0'
+      className={`relative flex flex-col showcase-stage overflow-x-clip overflow-y-visible ${
+        compact ? 'flex-[1.2] min-h-[210px] lg:min-h-0' : 'flex-1 min-h-[300px] lg:min-h-0'
       }`}
     >
       <AnimatePresence initial={false} mode="sync">
@@ -464,17 +507,15 @@ export default function PublicEngagementShowcase({
         >
           {currentSlide === 'prizes' && (
             <div
-              className={`flex-1 min-h-0 h-full ${
-                compact
-                  ? 'grid grid-cols-2 grid-rows-1 gap-2.5'
-                  : `grid grid-cols-1 grid-rows-2 ${holidayMode ? 'gap-3.5' : 'gap-2.5'}`
+              className={`flex-1 min-h-0 h-full grid grid-cols-1 grid-rows-2 ${
+                compact || !holidayMode ? 'gap-2.5' : 'gap-3.5'
               }`}
             >
               <motion.div {...staggerProps(0, 10)} className="h-full min-h-0 flex flex-col">
-                <PrizeCard kind="best" prize={prizes.best} size={compact ? 'sm' : 'lg'} holidayMode={holidayMode && !compact} />
+                <PrizeCard kind="best" prize={prizes.best} size="lg" holidayMode={holidayMode && !compact} />
               </motion.div>
               <motion.div {...staggerProps(0.09, 10)} className="h-full min-h-0 flex flex-col">
-                <PrizeCard kind="raffle" prize={prizes.raffle} size={compact ? 'sm' : 'lg'} holidayMode={holidayMode && !compact} />
+                <PrizeCard kind="raffle" prize={prizes.raffle} size="lg" holidayMode={holidayMode && !compact} />
               </motion.div>
             </div>
           )}

@@ -315,25 +315,64 @@ export default function JudgeConcoursCockpit({
 
   // Réserver automatiquement 2 pistes libres (2 joueurs maximum devant un juge) ; le PC tranche en cas de course
   const lastClaimAt = useRef(0);
-  useEffect(() => {
-    if (ownedTracks.length >= MAX_TRACKS_PER_JUDGE) return;
-    if (Date.now() - lastClaimAt.current < 3000) return;
-    const libres = Object.values(tracks)
+  const [claimRetryTick, setClaimRetryTick] = useState(0);
+
+  const getMergedTrackList = (): TrackState[] => {
+    const byId = new Map<number, TrackState>();
+    Object.values(networkManager.tracksState).forEach((t) => {
+      if (t) byId.set(t.trackId, t);
+    });
+    Object.values(tracks).forEach((t) => {
+      if (!t) return;
+      const raw = byId.get(t.trackId);
+      if (t.ownerJudgeId === 'autre-evenement') {
+        byId.set(t.trackId, { ...t });
+      } else if (!raw) {
+        byId.set(t.trackId, t);
+      }
+    });
+    return Array.from(byId.values()).sort((a, b) => a.trackId - b.trackId);
+  };
+
+  const claimFreeTracks = (needed: number): number[] => {
+    if (needed <= 0) return [];
+    const merged = getMergedTrackList();
+    let libres = merged
       .filter((t) => !t.ownerJudgeId && !t.participantId)
-      .sort((a, b) => a.trackId - b.trackId)
-      .slice(0, MAX_TRACKS_PER_JUDGE - ownedTracks.length)
+      .slice(0, needed)
       .map((t) => t.trackId);
-    if (libres.length === 0) return;
+
+    // Dernier recours : si les 10 pistes semblent toutes réservées, demander au PC hôte le recyclage des pistes vides inactives
+    if (libres.length === 0) {
+      libres = merged
+        .filter((t) => !t.participantId && !t.isRunning && t.ownerJudgeId !== 'autre-evenement')
+        .slice(0, needed)
+        .map((t) => t.trackId);
+    }
+
+    if (libres.length === 0) return [];
     lastClaimAt.current = Date.now();
     networkManager.sendChronoAction({ type: 'JUDGE_CLAIM', judgeId, judgeName, trackIds: libres });
-  }, [tracks, ownedTracks.length, judgeId, judgeName]);
+    return libres;
+  };
 
-  // Refus du PC hôte : message clair, le juge recommence (le joueur reste inscrit, sans piste)
+  useEffect(() => {
+    if (ownedTracks.length >= MAX_TRACKS_PER_JUDGE) return;
+    const elapsed = Date.now() - lastClaimAt.current;
+    if (elapsed < 3000) {
+      const timer = window.setTimeout(() => setClaimRetryTick((n) => n + 1), Math.max(50, 3000 - elapsed));
+      return () => window.clearTimeout(timer);
+    }
+    claimFreeTracks(MAX_TRACKS_PER_JUDGE - ownedTracks.length);
+  }, [tracks, ownedTracks.length, judgeId, judgeName, claimRetryTick]);
+
+  // Refus du PC hôte : relancer immédiatement la réservation si JUDGE_CLAIM échoue, ou prévenir le juge
   useEffect(() => {
     const previous = networkManager.onChronoRejected;
     networkManager.onChronoRejected = (info) => {
       if (info.actionType === 'JUDGE_CLAIM') {
         lastClaimAt.current = 0;
+        setClaimRetryTick((n) => n + 1);
         return;
       }
       showToast(
@@ -440,15 +479,29 @@ export default function JudgeConcoursCockpit({
     results.length === 0 &&
     totalCompetitorsToStart >= 2;
 
-  // Seulement parmi les pistes réservées à ce juge
-  const findFreeTrack = (): TrackState | undefined => ownedTracks.find((t) => t.participantId === null);
+  // Cherche une piste libre déjà réservée au juge, sinon déclenche une réservation synchrone à la demande
+  const findFreeTrack = (): TrackState | undefined =>
+    ownedTracks.find((t) => t.participantId === null) ||
+    Object.values(networkManager.tracksState)
+      .filter((t) => t.ownerJudgeId === judgeId && t.participantId === null)
+      .sort((a, b) => a.trackId - b.trackId)[0];
 
   const assignToFreeTrack = (participant: Participant) => {
     if (myTracks.length >= 2) {
       showToast('Vous contrôlez déjà le maximum de 2 joueurs simultanés.', 'warning');
       return false;
     }
-    const free = findFreeTrack();
+    let free = findFreeTrack();
+    if (!free) {
+      const claimedIds = claimFreeTracks(MAX_TRACKS_PER_JUDGE - ownedTracks.length);
+      free = findFreeTrack();
+      if (!free && claimedIds.length > 0) {
+        const fallback = networkManager.tracksState[claimedIds[0]];
+        if (fallback && !fallback.participantId && !fallback.isRunning) {
+          free = fallback;
+        }
+      }
+    }
     if (!free) {
       showToast(
         ownedTracks.length === 0

@@ -291,11 +291,10 @@ export default function AdminDirectView({
     const unsub = registerSyncListener(() => {
       void loadData();
     });
-    const prevTracksSync = networkManager.onTracksSync;
-    networkManager.onTracksSync = (updated) => {
+    setRawTracks({ ...networkManager.tracksState });
+    const unsubscribeTracks = networkManager.subscribeTracksSync((updated) => {
       setRawTracks({ ...updated });
-      prevTracksSync?.(updated);
-    };
+    });
     const prevRaffleAction = networkManager.onRaffleAction;
     networkManager.onRaffleAction = (action) => {
       if (action.type === 'RAFFLE_START') {
@@ -317,7 +316,7 @@ export default function AdminDirectView({
     const timer = window.setInterval(() => setNow(Date.now()), 10_000);
     return () => {
       unsub();
-      if (networkManager.onTracksSync) networkManager.onTracksSync = prevTracksSync ?? null;
+      unsubscribeTracks();
       networkManager.onRaffleAction = prevRaffleAction ?? null;
       channel.removeEventListener('message', onChannelMessage);
       channel.close();

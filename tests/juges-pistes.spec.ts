@@ -80,3 +80,68 @@ test('Juges : pistes réservées par le PC, refus clair, aucun joueur écrasé e
   }
   expect(sorties).toEqual([]);
 });
+
+test("Animateur Juge : aucune erreur « Réservation de vos pistes en cours » malgré 10 pistes périmées en mémoire ou aperçu Public", async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://localhost:4173/');
+
+  // Pré-remplir les 10 pistes avec d'anciennes réservations fantômes avant démarrage
+  await page.evaluate(() => {
+    const stale: Record<number, any> = {};
+    for (let i = 1; i <= 10; i++) {
+      stale[i] = {
+        trackId: i,
+        participantId: null,
+        participantName: null,
+        isRunning: false,
+        startTime: null,
+        elapsedBeforeStart: 0,
+        ownerJudgeId: `fantome-${i}`,
+        ownerJudgeName: `Ancien juge ${i}`
+      };
+    }
+    localStorage.setItem('insertech_tracks_state', JSON.stringify(stale));
+  });
+  await page.reload();
+
+  // Créer l'événement sur le PC et ouvrir/fermer l'onglet Public (ne doit pas casser subscribeTracksSync)
+  await page.getByRole('button', { name: /Nouvel événement/i }).click();
+  await page.getByRole('radio', { name: /Kiosque-concours/i }).click();
+  await page.locator('#eventName').fill('Concours Réservation Résiliente');
+  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
+  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await page.waitForSelector('[role="tab"]', { timeout: 10000 });
+  await page.getByRole('tab', { name: 'Public' }).click();
+  await page.getByRole('tab', { name: 'Direct' }).click();
+
+  // Basculer en tablette Animateur Juge avec de vieilles réservations encore présentes
+  await page.addInitScript(() => {
+    (window as any).androidBridge = { postMessage: () => {} };
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /Animateur Juge/i }).click();
+  await page.locator('#mob-vol-displayName').fill('Marc Juge');
+  await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
+
+  // Inscrire un joueur immédiatement : ne doit JAMAIS afficher « Réservation de vos pistes en cours »
+  const inlineCard = page.getByTestId('judge-inline-register-card');
+  await inlineCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await page.locator('#juge-displayName').fill('Julie Gagné');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-phone').fill('514 555-8899');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.locator('#juge-consentActivity').check();
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
+
+  await expect(page.getByText(/Réservation de vos pistes en cours/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Julie Gagné' })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

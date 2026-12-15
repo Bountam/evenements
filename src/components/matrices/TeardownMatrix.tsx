@@ -150,7 +150,17 @@ export default function TeardownMatrix({
         !t.participantId || (t.eventId ? t.eventId === event.id : ownIds.has(t.participantId));
       result[t.trackId] = belongsHere
         ? t
-        : { trackId: t.trackId, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0, eventId: null };
+        : {
+            trackId: t.trackId,
+            participantId: null,
+            participantName: null,
+            isRunning: false,
+            startTime: null,
+            elapsedBeforeStart: 0,
+            eventId: null,
+            ownerJudgeId: t.ownerJudgeId || 'autre-evenement',
+            ownerJudgeName: 'Autre activité'
+          };
     });
     return result;
   }, [rawTracks, participants, event.id]);
@@ -251,10 +261,10 @@ export default function TeardownMatrix({
     };
     localChannel.addEventListener('message', handleLocalMessage);
 
-    // S'abonner aux événements réseau et inter-onglets de chronomètre
-    networkManager.onTracksSync = (updatedTracks) => {
+    // S'abonner aux événements réseau et inter-onglets de chronomètre (sans écraser les autres vues)
+    const unsubscribeTracks = networkManager.subscribeTracksSync((updatedTracks) => {
       setTracks({ ...updatedTracks });
-    };
+    });
 
     networkManager.onCelebration = (payload) => {
       if (payload && (payload.participantName || payload.visitorName)) {
@@ -290,7 +300,7 @@ export default function TeardownMatrix({
 
     return () => {
       unsubscribeSync();
-      networkManager.onTracksSync = null;
+      unsubscribeTracks();
       networkManager.onCelebration = null;
       networkManager.onRaffleAction = null;
       localChannel.removeEventListener('message', handleLocalMessage);
@@ -1334,8 +1344,8 @@ export default function TeardownMatrix({
 
               {/* Colonne Droite (35%) : Tableau des Champions + Vitrine permanente des 2 Prix */}
               <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[360px] lg:h-full flex flex-col gap-2.5 min-h-0">
-                {/* Tableau des Champions (Podium compacté pour cohabiter harmonieusement avec les 2 prix) */}
-                <div className="flex-1 min-h-[190px] flex flex-col">
+                {/* Tableau des Champions (Podium compacté pour cohabiter harmonieusement avec la vitrine agrandie) */}
+                <div className="flex-[0.8] min-h-[180px] flex flex-col">
                   <Leaderboard participants={participants} highlightId={lastSavedParticipantId} compact={true} />
                 </div>
 
