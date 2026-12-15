@@ -8,24 +8,35 @@ type PrizeKind = keyof ContestPrizes;
 // Identité visuelle de chaque prix, partagée par toutes les cartes et le ruban
 export const PRIZE_STYLES: Record<
   PrizeKind,
-  { badge: string; shortBadge: string; subtitle?: string; badgeClass: string; valueClass: string; gradient: string; border: string }
+  {
+    badge: string;
+    shortBadge: string;
+    subtitle?: string;
+    callout?: string;
+    badgeClass: string;
+    valueClass: string;
+    gradient: string;
+    border: string;
+  }
 > = {
   best: {
-    badge: '1er prix',
-    shortBadge: '1er prix',
+    badge: 'Grand prix',
+    shortBadge: 'Grand prix',
     subtitle: 'Meilleur chrono',
-    badgeClass: 'bg-warning/15 text-warning border border-warning/40',
-    valueClass: 'bg-warning/15 text-warning border border-warning/40',
-    gradient: 'from-amber-500/10',
-    border: 'border-warning/40'
+    badgeClass: 'bg-warning-soft text-warning border border-warning-border',
+    valueClass: 'bg-warning-soft text-warning border border-warning-border',
+    gradient: 'from-amber-500/15',
+    border: 'border-warning/50'
   },
   raffle: {
-    badge: 'Tirage au sort',
-    shortBadge: 'Tirage',
-    badgeClass: 'bg-accent/20 text-accent border border-accent/40',
+    badge: 'Prix de participation',
+    shortBadge: 'Participation',
+    subtitle: 'Tirage parmi tous',
+    callout: 'Peu importe votre temps, venez participer pour courir la chance de le gagner !',
+    badgeClass: 'bg-primary text-secondary border border-primary',
     valueClass: 'bg-app-primary-soft text-app-primary-ink border border-primary/40',
-    gradient: 'from-purple-500/10',
-    border: 'border-primary/50'
+    gradient: 'from-primary/15',
+    border: 'border-primary/60'
   }
 };
 
@@ -64,8 +75,12 @@ export default function PrizeCard({ kind, prize, size, holidayMode = false }: Pr
             />
           </div>
           <div className={`min-w-0 flex-1 min-h-0 ${isLarge ? 'flex flex-col justify-center' : ''}`}>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className={`showcase-prize-badge rounded-md ${style.badgeClass} font-black font-display leading-tight`}>
+            <div className={`flex items-center gap-1.5 flex-wrap ${isLarge && holidayMode ? 'pr-7' : ''}`}>
+              <span
+                className={`${
+                  isLarge ? 'showcase-prize-kicker rounded-lg' : 'showcase-prize-badge rounded-md'
+                } ${style.badgeClass} font-black font-display leading-none`}
+              >
                 {isLarge ? style.badge : style.shortBadge}
               </span>
               {isLarge && style.subtitle && (
@@ -84,6 +99,11 @@ export default function PrizeCard({ kind, prize, size, holidayMode = false }: Pr
             </h4>
             {isLarge && (
               <p className="showcase-prize-desc-lg text-app-text-muted mt-0.5">{prize.description}</p>
+            )}
+            {isLarge && style.callout && (
+              <p className="showcase-prize-callout mt-0.5 rounded-lg bg-app-primary-soft border border-app-primary-soft-border text-app-primary-ink font-semibold">
+                {style.callout}
+              </p>
             )}
           </div>
         </div>

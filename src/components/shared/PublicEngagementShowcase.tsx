@@ -415,12 +415,12 @@ export default function PublicEngagementShowcase({
           </motion.div>
 
           {/* Zone 3 : 3 repères chiffrés uniformes en vague douce gauche -> droite */}
-          <div className="relative grid grid-cols-3 showcase-capsule-metrics shrink-0">
+          <div className="relative flex-1 min-h-0 grid grid-cols-3 items-stretch showcase-capsule-metrics">
             {capsule.metrics.map((m, idx) => (
               <motion.div
                 key={`${capsule.id}-metric-${idx}`}
                 {...staggerProps(0.165 + idx * 0.06, 12)}
-                className="rounded-xl bg-app-surface-subtle/90 border border-app-card-border flex flex-col justify-center showcase-capsule-metric"
+                className="rounded-xl bg-app-surface-subtle/90 border border-app-card-border flex flex-col justify-center showcase-capsule-metric min-h-0"
               >
                 <span className="font-display font-black text-app-text showcase-capsule-metric-val">
                   {m.value}

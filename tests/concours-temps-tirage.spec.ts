@@ -81,7 +81,7 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   expect(errors).toEqual([]);
 });
 
-test('Animateur Juge : pénalités ±10 s en direct et après arrêt, modification manuelle et onglet Participants', async ({
+test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregistrement explicite et résultat lecture seule', async ({
   page
 }) => {
   test.setTimeout(60_000);
@@ -104,7 +104,7 @@ test('Animateur Juge : pénalités ±10 s en direct et après arrêt, modificati
   await expect(page.getByRole('tab', { name: /Tirage/i })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /Écran public/i })).toHaveCount(0);
 
-  // Inscrire 2 joueurs devant le juge
+  // Inscrire 1er joueur devant le juge
   await page.getByRole('button', { name: /Inscrire mon 1er joueur/i }).click();
   await page.locator('#juge-displayName').fill('Claire Morin');
   await page.getByRole('button', { name: 'Suivant' }).click();
@@ -114,39 +114,55 @@ test('Animateur Juge : pénalités ±10 s en direct et après arrêt, modificati
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  await page.getByRole('button', { name: /\+ Inscrire un joueur devant moi/i }).click();
-  await page.locator('#juge-displayName').fill('David Gagnon');
-  await page.getByRole('button', { name: 'Suivant' }).click();
-  await page.locator('#juge-phone').fill('514 555-3002');
-  await page.getByRole('button', { name: 'Suivant' }).click();
-  await page.locator('#juge-consentActivity').check();
-  await page.getByRole('button', { name: 'Suivant' }).click();
-  await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
+  // Vérifier l'ordre visuel : Inscrire un autre joueur -> Chronomètre + petit Démarrer -> Bassin en attente uniquement -> Démarrer commun
+  await expect(page.getByRole('button', { name: /Inscrire un autre joueur/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Claire Morin' })).toBeVisible();
+  const poolCard = page.getByTestId('judge-common-pool');
+  await expect(poolCard).toBeVisible();
+  // Camille Roy (en attente) est dans le bassin, tandis que Sébastien Lavoie (déjà classé) n'y est PAS
+  await expect(poolCard.getByText('Camille Roy')).toBeVisible();
+  await expect(poolCard.getByText('Sébastien Lavoie')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toBeVisible();
 
-  // Démarrer les 2 joueurs, appliquer +10 s en direct à Claire Morin
-  await page.getByRole('button', { name: /Démarrer mes 2 joueurs/i }).click();
+  // Rejouer un participant déjà classé depuis l'onglet « Déjà inscrit / Rejouer »
+  await page.getByRole('button', { name: /Inscrire un autre joueur/i }).click();
+  await page.getByRole('button', { name: /Déjà inscrit \/ Rejouer/i }).click();
+  await page.locator('#juge-replay-search').fill('Sébastien');
+  await page.getByRole('button', { name: /Rejouer avec Sébastien Lavoie/i }).click();
+  await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Sébastien Lavoie' })).toBeVisible();
+
+  // Démarrer via le bouton commun, appliquer +10 s à Claire Morin, puis test Pause accidental -> Reprendre -> Arrêter -> Enregistrer le temps
+  await page.getByRole('button', { name: /Démarrer le chronomètre commun/i }).click();
   await page.waitForTimeout(150);
   await page.getByRole('button', { name: 'Ajouter 10 secondes à Claire Morin' }).click();
   await expect(page.getByText('+10 s').first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Arrêter Claire Morin/i }).click();
+  // Pause accidentelle sur Claire -> Reprendre disponible -> Reprise -> Arrêt définitif -> Enregistrer le temps
+  await page.getByRole('button', { name: 'Arrêter Claire Morin' }).click();
+  await expect(page.getByRole('button', { name: 'Reprendre le chronomètre de Claire Morin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enregistrer le temps de Claire Morin' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reprendre le chronomètre de Claire Morin' }).click();
   await page.waitForTimeout(100);
-  await page.getByRole('button', { name: /Arrêter David Gagnon/i }).click();
+  await page.getByRole('button', { name: 'Arrêter Claire Morin' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le temps de Claire Morin' }).click();
 
-  // Sur l'écran Résultat du défi : ajuster +10 s / -10 s et modifier manuellement (temps plus lent)
-  await expect(page.getByRole('heading', { name: /Résultat du défi/i })).toBeVisible();
-  await page.getByRole('button', { name: 'Ajouter 10 secondes à David Gagnon' }).click();
-  await expect(page.getByText(/00:10\.\d{2}/).nth(1)).toBeVisible();
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'Arrêter Sébastien Lavoie' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le temps de Sébastien Lavoie' }).click();
 
-  await page.getByRole('button', { name: 'Modifier le temps de Claire Morin' }).click();
-  await page.locator('#participant-time-edit-input').fill('02:00.00');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('02:00.00').first()).toBeVisible();
+  // Carte Résultat du défi : Podium Top 3 + Derniers participants en LECTURE SEULE (aucun bouton de modification)
+  const resultCard = page.getByTestId('judge-challenge-result-card');
+  await expect(resultCard).toBeVisible();
+  await expect(resultCard.getByText(/Podium du concours \(Top 3\)/i)).toBeVisible();
+  await expect(resultCard.getByText(/Derniers participants enregistrés/i)).toBeVisible();
+  await expect(resultCard.getByText(/Nouveau record personnel !/i)).toBeVisible();
+  await expect(resultCard.getByRole('button', { name: /Modifier|Ajouter 10 secondes|Retirer 10 secondes/i })).toHaveCount(0);
 
-  // Basculer sur l'onglet Participants pour modifier n'importe quel participant
+  // Basculer sur l'onglet Participants pour modifier n'importe quel participant (sans Effacer le temps ni Supprimer)
   await page.getByRole('tab', { name: /Participants/i }).click();
   await page.locator('#juge-search-participants').fill('Claire');
   await page.getByRole('button', { name: 'Modifier le temps de Claire Morin' }).click();
+  await expect(page.getByRole('button', { name: 'Effacer le temps' })).toHaveCount(0);
   await page.locator('#participant-time-edit-input').fill('01:30.00');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('01:30.00').first()).toBeVisible();

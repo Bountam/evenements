@@ -13,7 +13,10 @@ import {
   Edit3,
   MinusCircle,
   PlusCircle,
-  Search
+  Search,
+  Medal,
+  Crown,
+  Save
 } from 'lucide-react';
 import type { EventSettings, Participant, TrackState } from '../../../types';
 import type { ContestPrizes } from '../../../utils/prizes';
@@ -23,7 +26,6 @@ import { buildRankMap, compareByRank, getRankedParticipants, hasValidTime } from
 import {
   MIN_VALID_TIME_MS,
   PENALTY_STEP_MS,
-  clampValidTimeMs,
   formatPenaltyLabel,
   getParticipantPenaltyMs
 } from '../../../utils/time';
@@ -54,6 +56,9 @@ interface CompletedChallengeResult {
   participantId: string;
   participantName: string;
   elapsedMs: number;
+  previousBestMs: number | null;
+  savedBestMs: number;
+  improvedPersonalBest: boolean;
   rank: number;
   totalRanked: number;
 }
@@ -61,7 +66,12 @@ interface CompletedChallengeResult {
 interface JudgeTrackCardProps {
   slotLabel: string;
   track: TrackState;
-  onStopAndFinish: (track: TrackState) => void;
+  isSaved: boolean;
+  compactSideBySide: boolean;
+  onStartSingle: (track: TrackState) => void;
+  onPauseTrack: (track: TrackState) => void;
+  onResumeTrack: (track: TrackState) => void;
+  onSaveTrackTime: (track: TrackState) => void;
   onAdjustTrackTime: (track: TrackState, deltaMs: number) => void;
   onRelease: (trackId: number) => void;
 }
@@ -69,92 +79,179 @@ interface JudgeTrackCardProps {
 function JudgeTrackCard({
   slotLabel,
   track,
-  onStopAndFinish,
+  isSaved,
+  compactSideBySide,
+  onStartSingle,
+  onPauseTrack,
+  onResumeTrack,
+  onSaveTrackTime,
   onAdjustTrackTime,
   onRelease
 }: JudgeTrackCardProps) {
   const elapsed = useTrackElapsed(track);
   const penaltyMs = track.penaltyMs ?? 0;
   const penaltyLabel = formatPenaltyLabel(penaltyMs);
-  const isFinished = !track.isRunning && elapsed > 0;
+  const isPaused = !track.isRunning && elapsed > 0 && !isSaved;
+  const isReady = !track.isRunning && elapsed === 0 && !isSaved;
 
   return (
-    <Card variant="highlight" padding="md" className="court:p-3 flex flex-col justify-between gap-3 court:gap-2 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
+    <Card
+      variant="highlight"
+      padding="md"
+      className={`${compactSideBySide ? 'p-2.5 sm:p-4 gap-2 sm:gap-3' : 'gap-3'} court:p-3 flex flex-col justify-between court:gap-2 shadow-sm min-w-0`}
+    >
+      <div className="flex items-start justify-between gap-1.5 min-w-0">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
             <span className="text-micro font-bold text-app-primary-ink">
               {slotLabel} • Piste {track.trackId}
             </span>
-            {!isFinished && penaltyLabel && (
+            {!isSaved && penaltyLabel && (
               <Badge tone={penaltyMs > 0 ? 'warning' : 'success'}>
                 {penaltyLabel}
               </Badge>
             )}
           </div>
-          <h3 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text truncate">
+          <h3
+            className={`${
+              compactSideBySide ? 'text-base sm:text-xl' : 'text-lg sm:text-xl'
+            } court:text-base font-display font-bold text-app-text truncate`}
+          >
             {track.participantName}
           </h3>
         </div>
-        {!track.isRunning && (
+        {isReady && (
           <Button
             size="icon-sm"
             variant="subtle"
             onClick={() => onRelease(track.trackId)}
             aria-label={`Retirer ${track.participantName}`}
             title="Retirer ce joueur de la manche"
+            className="shrink-0"
           >
             <X size={15} aria-hidden="true" />
           </Button>
         )}
       </div>
 
-      <div className="py-3 court:py-2 px-3 rounded-xl bg-app-input border border-app-card-border text-center">
-        <span className="font-mono text-3xl sm:text-5xl court:text-3xl font-black tracking-wide text-app-text tabular-nums">
+      <div className={`${compactSideBySide ? 'py-2 px-1.5 sm:py-3 sm:px-3' : 'py-3 px-3'} court:py-2 rounded-xl bg-app-input border border-app-card-border text-center`}>
+        <span
+          className={`font-mono ${
+            compactSideBySide ? 'text-xl sm:text-4xl' : 'text-3xl sm:text-5xl'
+          } court:text-3xl font-black tracking-wide text-app-text tabular-nums`}
+        >
           {formatTime(elapsed)}
         </span>
       </div>
 
-      {track.isRunning && (
-        <div className="grid grid-cols-2 gap-2">
+      {(track.isRunning || isPaused) && (
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
           <Button
             size="sm"
             variant="subtle"
             onClick={() => onAdjustTrackTime(track, -PENALTY_STEP_MS)}
-            className="min-h-11 court:min-h-9"
+            className="min-h-10 court:min-h-9 px-1.5 sm:px-3 gap-1 whitespace-nowrap"
             aria-label={`Retirer 10 secondes à ${track.participantName || 'ce joueur'}`}
           >
-            <MinusCircle size={15} className="text-success" aria-hidden="true" />
+            <MinusCircle size={14} className="text-success shrink-0" aria-hidden="true" />
             <span>-10 s</span>
           </Button>
           <Button
             size="sm"
             variant="subtle"
             onClick={() => onAdjustTrackTime(track, PENALTY_STEP_MS)}
-            className="min-h-11 court:min-h-9"
+            className="min-h-10 court:min-h-9 px-1.5 sm:px-3 gap-1 whitespace-nowrap"
             aria-label={`Ajouter 10 secondes à ${track.participantName || 'ce joueur'}`}
           >
-            <PlusCircle size={15} className="text-warning" aria-hidden="true" />
+            <PlusCircle size={14} className="text-warning shrink-0" aria-hidden="true" />
             <span>+10 s</span>
           </Button>
         </div>
       )}
 
-      {track.isRunning ? (
+      {isReady && (
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => onStartSingle(track)}
+          className="w-full min-h-10 px-2 sm:px-3 font-bold"
+          aria-label={`Démarrer le chronomètre de ${track.participantName || 'ce joueur'}`}
+        >
+          <Play size={14} fill="currentColor" className="shrink-0" aria-hidden="true" />
+          <span>Démarrer le chronomètre</span>
+        </Button>
+      )}
+
+      {track.isRunning && (
         <Button
           variant="danger"
           size="lg"
-          onClick={() => onStopAndFinish(track)}
-          className="w-full min-h-14 court:min-h-11 font-bold"
+          onClick={() => onPauseTrack(track)}
+          className="w-full min-h-12 sm:min-h-14 court:min-h-11 px-2 sm:px-4 font-bold overflow-hidden"
+          aria-label={`Arrêter ${track.participantName || 'ce joueur'}`}
         >
-          <Square size={18} fill="currentColor" aria-hidden="true" />
-          <span>Arrêter {track.participantName}</span>
+          <Square size={16} fill="currentColor" className="shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">Arrêter {track.participantName}</span>
         </Button>
-      ) : (
-        <Badge tone={isFinished ? 'success' : 'primary'} className="w-full justify-center py-1.5">
-          {isFinished ? 'Terminé' : 'Prêt au départ'}
+      )}
+
+      {isPaused && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => onResumeTrack(track)}
+            className="w-full min-h-11 px-2 sm:px-3 font-bold"
+            aria-label={`Reprendre le chronomètre de ${track.participantName || 'ce joueur'}`}
+          >
+            <Play size={14} fill="currentColor" className="shrink-0 text-app-primary-ink" aria-hidden="true" />
+            <span>Reprendre</span>
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => onSaveTrackTime(track)}
+            className="w-full min-h-11 px-2 sm:px-3 font-bold"
+            aria-label={`Enregistrer le temps de ${track.participantName || 'ce joueur'}`}
+          >
+            <Save size={14} className="shrink-0" aria-hidden="true" />
+            <span>Enregistrer le temps</span>
+          </Button>
+        </div>
+      )}
+
+      {isSaved && (
+        <Badge tone="success" className="w-full justify-center py-1.5">
+          Temps enregistré
         </Badge>
       )}
+    </Card>
+  );
+}
+
+function OtherJudgeTrackCard({ track }: { track: TrackState }) {
+  const elapsed = useTrackElapsed(track);
+  const statusTone = track.isRunning ? 'primary' : elapsed > 0 ? 'success' : 'neutral';
+  const statusLabel = track.isRunning ? 'En cours' : elapsed > 0 ? 'Arrêté' : 'Prêt';
+
+  return (
+    <Card padding="sm" className="border border-app-card-border bg-app-surface-subtle/85 flex items-center justify-between gap-2 min-w-0">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge tone={statusTone}>{statusLabel}</Badge>
+          <span className="text-micro text-app-text-muted truncate">
+            {track.judgeName ? `Avec ${track.judgeName}` : 'Autre animateur'} • Piste {track.trackId}
+          </span>
+        </div>
+        <p className="font-display font-bold text-sm text-app-text truncate">
+          {track.participantName}
+        </p>
+      </div>
+      <div className="px-2.5 py-1.5 rounded-xl bg-app-input border border-app-card-border shrink-0">
+        <span className="font-mono font-black text-base sm:text-lg text-app-text tabular-nums">
+          {formatTime(elapsed)}
+        </span>
+      </div>
     </Card>
   );
 }
@@ -172,7 +269,6 @@ interface JudgeConcoursCockpitProps {
   activeTab?: 'pistes' | 'participants';
   onSaveTimeForParticipant: (participantId: string, timeMs: number, penaltyMs?: number) => Promise<void>;
   onUpdateParticipantTime: (participantId: string, newTimeMs: number, nextPenaltyMs: number) => Promise<void>;
-  onClearParticipantTime?: (participantId: string) => Promise<void>;
 }
 
 export default function JudgeConcoursCockpit({
@@ -184,10 +280,11 @@ export default function JudgeConcoursCockpit({
   judgeName,
   activeTab = 'pistes',
   onSaveTimeForParticipant,
-  onUpdateParticipantTime,
-  onClearParticipantTime
+  onUpdateParticipantTime
 }: JudgeConcoursCockpitProps) {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [registerModalTab, setRegisterModalTab] = useState<'new' | 'replay'>('new');
+  const [replaySearch, setReplaySearch] = useState('');
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [participantFilter, setParticipantFilter] = useState<'all' | 'ranked' | 'waiting'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -196,6 +293,8 @@ export default function JudgeConcoursCockpit({
   const [formResetKey, setFormResetKey] = useState(0);
   const [selectedPoolIds, setSelectedPoolIds] = useState<string[]>([]);
   const [joinedTrackIds, setJoinedTrackIds] = useState<number[]>([]);
+  const [watchedOtherTrackIds, setWatchedOtherTrackIds] = useState<number[]>([]);
+  const [savedTrackIds, setSavedTrackIds] = useState<number[]>([]);
   const [results, setResults] = useState<CompletedChallengeResult[]>([]);
 
   // Pistes réservées à CE juge par le PC hôte (plan v1.9, étape 4) : personne d'autre ne peut y placer un joueur
@@ -240,6 +339,24 @@ export default function JudgeConcoursCockpit({
     };
   }, []);
 
+  // Nettoyer les pistes d'autres animateurs qui ont été libérées
+  useEffect(() => {
+    setWatchedOtherTrackIds((prev) => {
+      const next = prev.filter((id) => {
+        const t = tracks[id];
+        return t && t.participantId && t.eventId === event.id && t.judgeId !== judgeId;
+      });
+      return next.length === prev.length ? prev : next;
+    });
+    setJoinedTrackIds((prev) => {
+      const next = prev.filter((id) => {
+        const t = tracks[id];
+        return t && t.participantId && t.eventId === event.id && t.judgeId !== judgeId && !t.isRunning && t.elapsedBeforeStart === 0;
+      });
+      return next.length === prev.length ? prev : next;
+    });
+  }, [tracks, event.id, judgeId]);
+
   // Pistes contrôlées par CET animateur juge (max 2 joueurs à la fois)
   const myTracks = useMemo(
     () =>
@@ -266,20 +383,39 @@ export default function JudgeConcoursCockpit({
     [tracks, event.id, judgeId]
   );
 
-  // Bassin des participants inscrits disponibles pour un jumelage ou une nouvelle manche
+  // Pistes d'autres animateurs affichées en lecture seule juste en dessous de mes joueurs
+  const watchedOtherTracks = useMemo(() => {
+    const ids = new Set([...joinedTrackIds, ...watchedOtherTrackIds]);
+    return Object.values(tracks)
+      .filter((t) => ids.has(t.trackId) && t.participantId && t.eventId === event.id && t.judgeId !== judgeId)
+      .sort((a, b) => a.trackId - b.trackId);
+  }, [tracks, joinedTrackIds, watchedOtherTrackIds, event.id, judgeId]);
+
+  // Bassin des participants inscrits disponibles : uniquement les participants EN ATTENTE (jamais déjà classés)
   const activeTrackParticipantIds = useMemo(
     () => new Set(Object.values(tracks).map((t) => t.participantId).filter(Boolean) as string[]),
     [tracks]
   );
 
   const availablePoolParticipants = useMemo(
-    () => participants.filter((p) => !activeTrackParticipantIds.has(p.id)),
+    () => participants.filter((p) => !activeTrackParticipantIds.has(p.id) && !hasValidTime(p)),
     [participants, activeTrackParticipantIds]
   );
 
-  const myReadyTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart === 0);
+  // Participants ayant déjà joué et disponibles pour une nouvelle tentative
+  const replayCandidates = useMemo(() => {
+    const q = replaySearch.trim().toLowerCase();
+    return participants
+      .filter((p) => hasValidTime(p) && !activeTrackParticipantIds.has(p.id))
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.postalCode || '').toLowerCase().includes(q))
+      .sort(compareByRank);
+  }, [participants, activeTrackParticipantIds, replaySearch]);
+
+  const myReadyTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart === 0 && !savedTrackIds.includes(t.trackId));
   const myRunningTracks = myTracks.filter((t) => t.isRunning);
-  const canAddMorePlayers = myTracks.length + results.length < 2;
+  const myPausedUnsavedTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart > 0 && !savedTrackIds.includes(t.trackId));
+  const canAddMorePlayers = myTracks.length < 2 && myRunningTracks.length === 0 && results.length === 0;
+  const canLaunchCommonStart = myReadyTracks.length > 0 && myRunningTracks.length === 0 && myPausedUnsavedTracks.length === 0;
 
   // Seulement parmi les pistes réservées à ce juge
   const findFreeTrack = (): TrackState | undefined => ownedTracks.find((t) => t.participantId === null);
@@ -299,6 +435,7 @@ export default function JudgeConcoursCockpit({
       );
       return false;
     }
+    setSavedTrackIds((prev) => prev.filter((id) => id !== free.trackId));
     networkManager.sendChronoAction({
       type: 'TRACK_ASSIGN',
       trackId: free.trackId,
@@ -309,6 +446,12 @@ export default function JudgeConcoursCockpit({
       judgeName
     });
     return true;
+  };
+
+  const openRegisterModal = (initialTab: 'new' | 'replay' = 'new') => {
+    setRegisterModalTab(initialTab);
+    setReplaySearch('');
+    setShowRegisterModal(true);
   };
 
   // Inscription directe du joueur assis devant le juge (pas de file d'attente intermédiaire)
@@ -350,6 +493,13 @@ export default function JudgeConcoursCockpit({
     }
   };
 
+  const handleSelectReplayParticipant = (participant: Participant) => {
+    if (assignToFreeTrack(participant)) {
+      setShowRegisterModal(false);
+      showToast(`${participant.name} est prêt pour une nouvelle tentative !`, 'success');
+    }
+  };
+
   const toggleJoinTrack = (trackId: number) => {
     setJoinedTrackIds((prev) =>
       prev.includes(trackId) ? prev.filter((id) => id !== trackId) : [...prev, trackId]
@@ -360,14 +510,47 @@ export default function JudgeConcoursCockpit({
     setSelectedPoolIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const handleStartSingleTrack = (track: TrackState) => {
+    if (!track.participantId) return;
+    networkManager.sendChronoAction({
+      type: 'TIMER_START',
+      trackId: track.trackId,
+      startTime: networkManager.now(),
+      elapsedBeforeStart: track.elapsedBeforeStart,
+      penaltyMs: track.penaltyMs ?? 0
+    });
+  };
+
+  const handlePauseTrack = (track: TrackState) => {
+    if (!track.participantId || !track.isRunning || track.startTime === null) return;
+    const elapsedMs = Math.max(MIN_VALID_TIME_MS, Math.round(networkManager.now() - track.startTime + track.elapsedBeforeStart));
+    networkManager.sendChronoAction({
+      type: 'TIMER_STOP',
+      trackId: track.trackId,
+      elapsed: elapsedMs,
+      penaltyMs: track.penaltyMs ?? 0
+    });
+  };
+
+  const handleResumeTrack = (track: TrackState) => {
+    if (!track.participantId || track.isRunning) return;
+    networkManager.sendChronoAction({
+      type: 'TIMER_START',
+      trackId: track.trackId,
+      startTime: networkManager.now(),
+      elapsedBeforeStart: track.elapsedBeforeStart,
+      penaltyMs: track.penaltyMs ?? 0
+    });
+  };
+
   const handleStartBatch = () => {
-    // 1. Assigner d'abord les joueurs choisis depuis le bassin (si des pistes sont libres pour suivre la partie)
+    // 1. Assigner d'abord les joueurs en attente choisis depuis le bassin (si des pistes sont libres pour suivre la partie)
     const assignedFromPoolTrackIds: number[] = [];
     const freeTracks = ownedTracks.filter((t) => t.participantId === null);
 
     let freeIdx = 0;
     for (const pid of selectedPoolIds) {
-      const p = participants.find((part) => part.id === pid);
+      const p = availablePoolParticipants.find((part) => part.id === pid);
       const slot = freeTracks[freeIdx];
       if (!p || !slot) break;
       networkManager.sendChronoAction({
@@ -394,6 +577,10 @@ export default function JudgeConcoursCockpit({
       return;
     }
 
+    if (otherIds.length > 0) {
+      setWatchedOtherTrackIds((prev) => Array.from(new Set([...prev, ...otherIds])));
+    }
+
     networkManager.sendChronoAction({
       type: 'TIMER_START_BATCH',
       trackIds: allToStart,
@@ -417,7 +604,8 @@ export default function JudgeConcoursCockpit({
         penaltyMs: nextPenaltyMs
       });
     } else {
-      const nextElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
+      const floorMs = track.elapsedBeforeStart > 0 ? MIN_VALID_TIME_MS : 0;
+      const nextElapsed = Math.max(floorMs, Math.round(track.elapsedBeforeStart + deltaMs));
       networkManager.sendChronoAction({
         type: 'TIMER_STOP',
         trackId: track.trackId,
@@ -428,25 +616,24 @@ export default function JudgeConcoursCockpit({
     showToast(`Piste ${track.trackId} : ${deltaMs > 0 ? '+10 s' : '-10 s'}`, 'info');
   };
 
-  const handleStopAndFinish = async (track: TrackState) => {
-    if (!track.participantId || !track.isRunning || track.startTime === null) return;
-    const elapsedMs = Math.max(1, Math.round(networkManager.now() - track.startTime + track.elapsedBeforeStart));
+  const handleSaveTrackTime = async (track: TrackState) => {
+    if (!track.participantId || track.isRunning) return;
+    const elapsedMs = Math.max(MIN_VALID_TIME_MS, Math.round(track.elapsedBeforeStart));
     const penaltyMs = track.penaltyMs ?? 0;
 
-    networkManager.sendChronoAction({
-      type: 'TIMER_STOP',
-      trackId: track.trackId,
-      elapsed: elapsedMs,
-      penaltyMs
-    });
+    const existing = participants.find((p) => p.id === track.participantId);
+    const previousBestMs = existing && hasValidTime(existing) ? existing.timeMs! : null;
+    const savedBestMs = previousBestMs !== null ? Math.min(previousBestMs, elapsedMs) : elapsedMs;
+    const improvedPersonalBest = previousBestMs === null || elapsedMs < previousBestMs;
+
+    setSavedTrackIds((prev) => (prev.includes(track.trackId) ? prev : [...prev, track.trackId]));
 
     await onSaveTimeForParticipant(track.participantId, elapsedMs, penaltyMs);
 
     // Calculer immédiatement la place cumulée à afficher dans le résumé de fin de défi
     const updatedList = participants.map((p) => {
       if (p.id !== track.participantId) return p;
-      const best = typeof p.timeMs === 'number' && p.timeMs > 0 ? Math.min(p.timeMs, elapsedMs) : elapsedMs;
-      return { ...p, timeMs: best };
+      return { ...p, timeMs: savedBestMs };
     });
     const rankMap = buildRankMap(updatedList);
     const ranked = getRankedParticipants(updatedList);
@@ -459,6 +646,9 @@ export default function JudgeConcoursCockpit({
         participantId: track.participantId!,
         participantName: track.participantName || 'Joueur',
         elapsedMs,
+        previousBestMs,
+        savedBestMs,
+        improvedPersonalBest,
         rank,
         totalRanked: ranked.length
       }
@@ -466,6 +656,7 @@ export default function JudgeConcoursCockpit({
   };
 
   const handleReleaseTrack = (trackId: number) => {
+    setSavedTrackIds((prev) => prev.filter((id) => id !== trackId));
     networkManager.sendChronoAction({
       type: 'TRACK_ASSIGN',
       trackId,
@@ -482,8 +673,10 @@ export default function JudgeConcoursCockpit({
       if (!t.isRunning) handleReleaseTrack(t.trackId);
     });
     setResults([]);
+    setSavedTrackIds([]);
     setSelectedPoolIds([]);
     setJoinedTrackIds([]);
+    setWatchedOtherTrackIds([]);
   };
 
   const totalCompetitorsToStart =
@@ -492,6 +685,7 @@ export default function JudgeConcoursCockpit({
     selectedPoolIds.length;
 
   const liveRankMap = useMemo(() => buildRankMap(participants), [participants]);
+  const podiumTopThree = useMemo(() => getRankedParticipants(participants).slice(0, 3), [participants]);
   const liveRankedCount = useMemo(() => getRankedParticipants(participants).length, [participants]);
   const waitingParticipantsCount = participants.length - liveRankedCount;
 
@@ -628,71 +822,66 @@ export default function JudgeConcoursCockpit({
           participant={editingParticipant}
           onClose={() => setEditingParticipant(null)}
           onSave={onUpdateParticipantTime}
-          onClear={onClearParticipantTime}
         />
       </div>
     );
   }
 
+  const allJudgeTracksCompleted = results.length > 0 && myRunningTracks.length === 0 && myPausedUnsavedTracks.length === 0;
+
   return (
-    <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)] court:gap-3">
-      {/* Colonne de contrôle : statut des pistes + bouton primaire principal */}
+    <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] court:gap-3">
+      {/* En-tête de contexte du poste Juge */}
       <div className="shrink-0 flex flex-col gap-2.5">
-        <Card padding="sm" className="court:p-3 flex flex-col gap-2.5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text text-balance">
-                Les joueurs de {judgeName}
-              </h2>
-              <p className="text-xs text-app-text-muted text-balance" data-testid="pistes-du-juge">
-                Vous pouvez enregistrer jusqu&apos;à 2 joueurs à la fois.
-              </p>
-            </div>
-          </div>
-
-          {canAddMorePlayers && myRunningTracks.length === 0 && (myTracks.length > 0 || results.length > 0) && (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setShowRegisterModal(true)}
-              className="w-full"
-            >
-              <UserPlus size={16} className="text-app-primary-ink" aria-hidden="true" />
-              <span>+ Inscrire un joueur devant moi</span>
-            </Button>
-          )}
-
-          {myReadyTracks.length > 0 && myRunningTracks.length === 0 && (
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={handleStartBatch}
-              data-primary-action
-              className="w-full shadow-md"
-            >
-              <Play size={18} fill="currentColor" aria-hidden="true" />
-              <span>
-                {totalCompetitorsToStart > myReadyTracks.length
-                  ? `Départ commun (${totalCompetitorsToStart} joueurs)`
-                  : myReadyTracks.length === 2
-                    ? 'Démarrer mes 2 joueurs'
-                    : 'Démarrer le chronomètre'}
-              </span>
-            </Button>
-          )}
+        <Card padding="sm" className="court:p-3 flex flex-col gap-1.5 shadow-sm">
+          <h2 className="text-lg sm:text-xl court:text-base font-display font-bold text-app-text text-balance">
+            Les joueurs de {judgeName}
+          </h2>
+          <p className="text-xs text-app-text-muted text-balance" data-testid="pistes-du-juge">
+            Vous pouvez enregistrer jusqu&apos;à 2 joueurs à la fois.
+          </p>
         </Card>
       </div>
 
-      {/* Colonne principale : pistes actives, départ commun ou résultats */}
+      {/* Ordre strict : 1. Inscrire un autre joueur -> 2. Mes chronomètres côte à côte -> 3. Autres animateurs (lecture seule) -> 4. Bassin -> 5. Démarrer le chronomètre commun */}
       <ScrollZone className="flex-1 min-h-0 pt-3.5 space-y-3.5 pr-1">
-        {myTracks.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {myTracks.length === 0 && results.length === 0 && (
+          <EmptyState
+            icon={Timer}
+            title="Aucun joueur en attente."
+            description="Inscrivez jusqu'à deux joueurs pour débuter le défi techno chronométré"
+            actionLabel="Inscrire mon 1er joueur"
+            onAction={() => openRegisterModal('new')}
+          />
+        )}
+
+        {/* 1. Inscrire un autre joueur (au-dessus des cartes chronomètres) */}
+        {myTracks.length > 0 && canAddMorePlayers && (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => openRegisterModal('new')}
+            className="w-full"
+          >
+            <UserPlus size={16} className="text-app-primary-ink" aria-hidden="true" />
+            <span>Inscrire un autre joueur</span>
+          </Button>
+        )}
+
+        {/* 2. Chronomètres des joueurs du juge (2e chrono directement à côté du 1er) */}
+        {myTracks.length > 0 && !allJudgeTracksCompleted && (
+          <div className={myTracks.length >= 2 ? 'grid grid-cols-2 gap-2.5 sm:gap-3' : 'grid grid-cols-1 gap-3'}>
             {myTracks.map((track, idx) => (
               <JudgeTrackCard
                 key={track.trackId}
                 slotLabel={`Joueur ${idx + 1}`}
                 track={track}
-                onStopAndFinish={handleStopAndFinish}
+                isSaved={savedTrackIds.includes(track.trackId)}
+                compactSideBySide={myTracks.length >= 2}
+                onStartSingle={handleStartSingleTrack}
+                onPauseTrack={handlePauseTrack}
+                onResumeTrack={handleResumeTrack}
+                onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
                 onAdjustTrackTime={handleAdjustTrackTime}
                 onRelease={handleReleaseTrack}
               />
@@ -700,34 +889,39 @@ export default function JudgeConcoursCockpit({
           </div>
         )}
 
-        {myTracks.length === 0 && results.length === 0 && (
-          <EmptyState
-            icon={Timer}
-            title="Aucun joueur en attente."
-            description="Inscrivez jusqu'à deux joueurs pour débuter le défi techno chronométré"
-            actionLabel="Inscrire mon 1er joueur"
-            onAction={() => setShowRegisterModal(true)}
-          />
+        {/* 3. Joueurs suivis/jumelés avec d'autres animateurs (lecture seule uniquement, juste en dessous des chronos) */}
+        {watchedOtherTracks.length > 0 && !allJudgeTracksCompleted && (
+          <div className="space-y-2" data-testid="other-judges-readonly-tracks">
+            <h3 className="text-xs font-display font-bold text-app-text-muted">
+              Autres animateurs en parallèle (lecture seule)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {watchedOtherTracks.map((t) => (
+                <OtherJudgeTrackCard key={t.trackId} track={t} />
+              ))}
+            </div>
+          </div>
         )}
 
-        {myReadyTracks.length > 0 && myRunningTracks.length === 0 && (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0) && (
-          <Card padding="md" className="space-y-3">
+        {/* 4. Bassin de départ commun (uniquement les joueurs en attente + prêts chez d'autres animateurs) */}
+        {canLaunchCommonStart && (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0) && (
+          <Card padding="md" className="space-y-3" data-testid="judge-common-pool">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users size={16} className="text-app-primary-ink" aria-hidden="true" />
                 <h3 className="text-sm sm:text-base font-display font-bold text-app-text">
-                  Bassin de départ commun (optionnel)
+                  Bassin de départ commun
                 </h3>
               </div>
               <span className="text-xs text-app-text-muted">
-                Jumelez un, plusieurs ou aucun autre joueur prêt
+                Participants en attente et animateurs prêts
               </span>
             </div>
 
             {otherReadyTracks.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-app-primary-ink">
-                  Prêts chez d'autres animateurs ({otherReadyTracks.length})
+                  Prêts chez d&apos;autres animateurs ({otherReadyTracks.length})
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {otherReadyTracks.map((t) => {
@@ -744,9 +938,9 @@ export default function JudgeConcoursCockpit({
                             : 'bg-app-input border-app-card-border text-app-text-muted'
                         }`}
                       >
-                        <div>
-                          <span className="text-sm font-bold block text-app-text">{t.participantName}</span>
-                          <span className="text-micro block">
+                        <div className="min-w-0">
+                          <span className="text-sm font-bold block text-app-text truncate">{t.participantName}</span>
+                          <span className="text-micro block truncate">
                             Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
                           </span>
                         </div>
@@ -761,10 +955,10 @@ export default function JudgeConcoursCockpit({
             {availablePoolParticipants.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-app-text-muted">
-                  Autres participants inscrits dans le bassin ({availablePoolParticipants.length})
+                  Participants en attente ({availablePoolParticipants.length})
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {availablePoolParticipants.slice(0, 8).map((p) => {
+                  {availablePoolParticipants.slice(0, 12).map((p) => {
                     const checked = selectedPoolIds.includes(p.id);
                     return (
                       <button
@@ -789,103 +983,131 @@ export default function JudgeConcoursCockpit({
           </Card>
         )}
 
+        {/* 5. Bouton Démarrer le chronomètre commun (sous le bassin) */}
+        {canLaunchCommonStart && (
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={handleStartBatch}
+            data-primary-action
+            className="w-full shadow-md"
+          >
+            <Play size={18} fill="currentColor" aria-hidden="true" />
+            <span>
+              {totalCompetitorsToStart > 1
+                ? `Démarrer le chronomètre commun (${totalCompetitorsToStart} joueurs)`
+                : 'Démarrer le chronomètre commun'}
+            </span>
+          </Button>
+        )}
+
+        {/* Carte Résultat du défi en lecture seule : Podium Top 3 + Dernier(s) participant(s) */}
         {results.length > 0 && (
-          <Card variant="highlight" padding="md" className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Trophy size={20} className="text-app-primary-ink" aria-hidden="true" />
-              <h3 className="text-lg sm:text-xl font-display font-bold text-app-text">
-                Résultat du défi
-              </h3>
+          <Card variant="highlight" padding="md" className="space-y-4" data-testid="judge-challenge-result-card">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Trophy size={20} className="text-app-primary-ink" aria-hidden="true" />
+                <h3 className="text-lg sm:text-xl font-display font-bold text-app-text">
+                  Résultat du défi
+                </h3>
+              </div>
+              <Badge tone="neutral">Lecture seule</Badge>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {results.map((res) => {
-                const liveParticipant = participants.find((p) => p.id === res.participantId);
-                const currentTimeMs =
-                  liveParticipant && hasValidTime(liveParticipant)
-                    ? liveParticipant.timeMs!
-                    : res.elapsedMs;
-                const currentPenaltyMs = liveParticipant ? getParticipantPenaltyMs(liveParticipant) : 0;
-                const currentPenaltyLabel = formatPenaltyLabel(currentPenaltyMs);
-                const currentRank = liveRankMap.get(res.participantId) ?? res.rank;
-                const currentTotal = liveRankedCount > 0 ? liveRankedCount : res.totalRanked;
-                const editableTarget: Participant = liveParticipant || {
-                  id: res.participantId,
-                  eventId: event.id,
-                  name: res.participantName,
-                  email: '',
-                  timeMs: currentTimeMs,
-                  registeredAt: Date.now()
-                };
-
-                return (
-                  <Card key={res.participantId} variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display font-bold text-base text-app-text truncate">
-                        {res.participantName}
-                      </span>
-                      <Badge tone="primary">
-                        Place #{currentRank} / {currentTotal}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="font-mono text-2xl sm:text-3xl font-black text-app-primary-ink tabular-nums">
-                        {formatTime(currentTimeMs)}
+            {/* Podium Top 3 cumulé */}
+            {podiumTopThree.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-display font-bold text-app-text-muted block">
+                  Podium du concours (Top 3)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {podiumTopThree.map((leader, idx) => {
+                    const isFirst = idx === 0;
+                    const PodiumIcon = isFirst ? Crown : Medal;
+                    return (
+                      <div
+                        key={leader.id}
+                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                          isFirst
+                            ? 'bg-warning-soft/75 border-warning-border text-app-text'
+                            : 'bg-app-surface-subtle border-app-card-border text-app-text'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${
+                              isFirst
+                                ? 'bg-warning/15 border-warning/40 text-warning'
+                                : 'bg-app-card border-app-card-border text-app-primary-ink'
+                            }`}
+                          >
+                            <PodiumIcon size={14} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-micro font-bold text-app-text-muted block">
+                              {idx === 0 ? '1er' : `${idx + 1}e`}
+                            </span>
+                            <span className="font-display font-bold text-sm text-app-text block truncate">
+                              {leader.name}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="font-mono font-black text-sm tabular-nums text-app-primary-ink shrink-0">
+                          {formatTime(leader.timeMs!)}
+                        </span>
                       </div>
-                      {currentPenaltyLabel && (
-                        <Badge tone={currentPenaltyMs > 0 ? 'warning' : 'success'}>
-                          {currentPenaltyLabel}
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Dernier(s) participant(s) devant le juge (lecture seule) */}
+            <div className="space-y-2">
+              <span className="text-xs font-display font-bold text-app-text-muted block">
+                {results.length > 1 ? 'Derniers participants enregistrés' : 'Dernier participant enregistré'}
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {results.map((res) => {
+                  const liveParticipant = participants.find((p) => p.id === res.participantId);
+                  const bestTimeMs =
+                    liveParticipant && hasValidTime(liveParticipant)
+                      ? liveParticipant.timeMs!
+                      : res.savedBestMs;
+                  const currentRank = liveRankMap.get(res.participantId) ?? res.rank;
+                  const currentTotal = liveRankedCount > 0 ? liveRankedCount : res.totalRanked;
+
+                  return (
+                    <Card key={res.participantId} variant="subtle" padding="sm" className="rounded-xl space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display font-bold text-base text-app-text truncate">
+                          {res.participantName}
+                        </span>
+                        <Badge tone="primary">
+                          Place #{currentRank} / {currentTotal}
                         </Badge>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-app-card-border">
-                      <Button
-                        size="sm"
-                        variant="subtle"
-                        className="rounded-lg"
-                        disabled={currentTimeMs <= MIN_VALID_TIME_MS}
-                        onClick={() =>
-                          void onUpdateParticipantTime(
-                            res.participantId,
-                            clampValidTimeMs(currentTimeMs - PENALTY_STEP_MS),
-                            currentPenaltyMs - PENALTY_STEP_MS
+                      </div>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="font-mono text-2xl sm:text-3xl font-black text-app-primary-ink tabular-nums">
+                          {formatTime(res.elapsedMs)}
+                        </div>
+                        {res.previousBestMs !== null && (
+                          res.improvedPersonalBest ? (
+                            <Badge tone="success">Nouveau record personnel !</Badge>
+                          ) : (
+                            <Badge tone="neutral">
+                              Meilleur temps conservé : {formatTime(bestTimeMs)}
+                            </Badge>
                           )
-                        }
-                        aria-label={`Retirer 10 secondes à ${res.participantName}`}
-                      >
-                        <MinusCircle size={14} className="text-success" aria-hidden="true" />
-                        <span>-10 s</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="subtle"
-                        className="rounded-lg"
-                        onClick={() =>
-                          void onUpdateParticipantTime(
-                            res.participantId,
-                            clampValidTimeMs(currentTimeMs + PENALTY_STEP_MS),
-                            currentPenaltyMs + PENALTY_STEP_MS
-                          )
-                        }
-                        aria-label={`Ajouter 10 secondes à ${res.participantName}`}
-                      >
-                        <PlusCircle size={14} className="text-warning" aria-hidden="true" />
-                        <span>+10 s</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="subtle"
-                        className="rounded-lg"
-                        onClick={() => setEditingParticipant(editableTarget)}
-                        aria-label={`Modifier le temps de ${res.participantName}`}
-                      >
-                        <Edit3 size={14} aria-hidden="true" />
-                        <span>Modifier</span>
-                      </Button>
-                    </div>
-                  </Card>
-                );
-              })}
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+              <p className="text-micro text-app-text-muted">
+                Pour corriger un chrono déjà enregistré, utilisez uniquement l&apos;onglet Participants.
+              </p>
             </div>
 
             <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
@@ -895,17 +1117,17 @@ export default function JudgeConcoursCockpit({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 rounded-lg bg-app-card border border-app-card-border">
-                  <span className="text-micro font-bold text-app-text-muted block">Meilleur chrono</span>
+                  <span className="text-micro font-bold text-warning block">Grand prix • Meilleur chrono</span>
                   <strong className="text-app-text">{prizes.best.title}</strong>
                 </div>
                 <div className="p-2.5 rounded-lg bg-app-card border border-app-card-border">
-                  <span className="text-micro font-bold text-app-text-muted block">Tirage parmi tous</span>
+                  <span className="text-micro font-bold text-app-primary-ink block">Prix de participation • Tirage parmi tous</span>
                   <strong className="text-app-text">{prizes.raffle.title}</strong>
                 </div>
               </div>
             </Card>
 
-            {myRunningTracks.length === 0 && (
+            {myRunningTracks.length === 0 && myPausedUnsavedTracks.length === 0 && (
               <Button
                 variant="primary"
                 size="lg"
@@ -920,39 +1142,127 @@ export default function JudgeConcoursCockpit({
         )}
       </ScrollZone>
 
-      {/* Modale d'inscription directe devant le juge */}
+      {/* Modale d'inscription : Nouveau joueur OU Déjà inscrit / Rejouer */}
       <Modal
         isOpen={showRegisterModal}
         onClose={() => setShowRegisterModal(false)}
         title="Inscrire un joueur devant vous"
         icon={UserPlus}
       >
-        <form onSubmit={handleRegisterAndSeat} className="space-y-4" noValidate>
-          <ContactForm
-            idPrefix="juge"
-            mode="contest"
-            stepped
-            resetKey={formResetKey}
-            value={contactDraft}
-            onChange={(next) => {
-              setContactDraft(next);
-              setContactErrors({});
-            }}
-            errors={contactErrors}
-            renderSubmitActions={() => (
-              <Button type="submit" variant="primary" size="md">
-                Inscrire et placer devant moi
-              </Button>
-            )}
-          />
-        </form>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
+            <Button
+              size="sm"
+              variant={registerModalTab === 'new' ? 'primary' : 'ghost'}
+              onClick={() => setRegisterModalTab('new')}
+            >
+              <UserPlus size={14} aria-hidden="true" />
+              <span>Nouveau joueur</span>
+            </Button>
+            <Button
+              size="sm"
+              variant={registerModalTab === 'replay' ? 'primary' : 'ghost'}
+              onClick={() => setRegisterModalTab('replay')}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
+            </Button>
+          </div>
+
+          {registerModalTab === 'new' ? (
+            <form onSubmit={handleRegisterAndSeat} className="space-y-4" noValidate>
+              <ContactForm
+                idPrefix="juge"
+                mode="contest"
+                stepped
+                resetKey={formResetKey}
+                value={contactDraft}
+                onChange={(next) => {
+                  setContactDraft(next);
+                  setContactErrors({});
+                }}
+                errors={contactErrors}
+                renderSubmitActions={() => (
+                  <Button type="submit" variant="primary" size="md">
+                    Inscrire et placer devant moi
+                  </Button>
+                )}
+              />
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <div className="relative">
+                <label htmlFor="juge-replay-search" className="sr-only">
+                  Rechercher un joueur ayant déjà joué
+                </label>
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="juge-replay-search"
+                  type="text"
+                  value={replaySearch}
+                  onChange={(e) => setReplaySearch(e.target.value)}
+                  placeholder="Rechercher un participant déjà classé"
+                  className={`${fieldInputClass} pl-9`}
+                />
+              </div>
+
+              <p className="text-xs text-app-text-muted">
+                Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
+              </p>
+
+              {replayCandidates.length === 0 ? (
+                <EmptyState
+                  icon={Trophy}
+                  title="Aucun participant déjà classé disponible"
+                  description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
+                />
+              ) : (
+                <div className="space-y-2">
+                  {replayCandidates.map((p) => {
+                    const rank = liveRankMap.get(p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
+                            <span className="font-display font-bold text-sm text-app-text truncate">
+                              {p.name}
+                            </span>
+                          </div>
+                          <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
+                            Meilleur temps : {formatTime(p.timeMs!)}
+                          </span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => handleSelectReplayParticipant(p)}
+                          aria-label={`Rejouer avec ${p.name}`}
+                        >
+                          <RotateCcw size={14} aria-hidden="true" />
+                          <span>Rejouer</span>
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </Modal>
 
       <ParticipantTimeModal
         participant={editingParticipant}
         onClose={() => setEditingParticipant(null)}
         onSave={onUpdateParticipantTime}
-        onClear={onClearParticipantTime}
       />
     </div>
   );

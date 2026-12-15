@@ -737,56 +737,59 @@ html.a11y-high-contrast :focus-visible {
 }
 
 .showcase-capsule-inner {
-  padding: clamp(0.5rem, 2.4cqh, 1.25rem);
-  gap: clamp(0.3rem, 1.5cqh, 0.85rem);
+  padding: clamp(0.5rem, 2.5cqh, 1.35rem);
+  gap: clamp(0.35rem, 1.8cqh, 0.95rem);
 }
 
 .showcase-capsule-badge {
-  font-size: clamp(0.6875rem, 2.1cqh, 0.875rem);
-  padding: clamp(0.125rem, 0.5cqh, 0.25rem) clamp(0.5rem, 1.6cqh, 0.75rem);
+  font-size: clamp(0.75rem, 2.4cqh, 1.05rem);
+  padding: clamp(0.15rem, 0.6cqh, 0.35rem) clamp(0.55rem, 1.8cqh, 0.9rem);
 }
 
 .showcase-capsule-highlight {
-  font-size: clamp(1.3rem, 6.2cqh, 2.85rem);
+  font-size: clamp(1.5rem, 8cqh, 3.6rem);
   line-height: 1;
 }
 
 .showcase-capsule-title {
-  font-size: clamp(0.875rem, 3.4cqh, 1.45rem);
-  line-height: 1.15;
+  font-size: clamp(0.95rem, 4cqh, 1.75rem);
+  line-height: 1.14;
 }
 
 .showcase-capsule-body {
-  font-size: clamp(0.72rem, 2.35cqh, 1.02rem);
+  font-size: clamp(0.76rem, 2.7cqh, 1.18rem);
   line-height: 1.28;
 }
 
 .showcase-capsule-metrics {
-  gap: clamp(0.35rem, 1.5cqh, 0.75rem);
+  gap: clamp(0.4rem, 1.7cqh, 0.9rem);
 }
 
 .showcase-capsule-metric {
-  padding: clamp(0.35rem, 1.6cqh, 0.85rem);
+  padding: clamp(0.4rem, 1.9cqh, 1rem);
 }
 
 .showcase-capsule-metric-val {
-  font-size: clamp(0.95rem, 3.6cqh, 1.65rem);
-  line-height: 1.1;
+  font-size: clamp(1.05rem, 4.3cqh, 1.95rem);
+  line-height: 1.08;
 }
 
 .showcase-capsule-metric-label {
-  font-size: clamp(0.6875rem, 1.95cqh, 0.85rem);
+  font-size: clamp(0.72rem, 2.2cqh, 0.98rem);
   line-height: 1.2;
 }
 
 .showcase-capsule-footer {
-  font-size: clamp(0.6875rem, 2.05cqh, 0.92rem);
-  line-height: 1.25;
-  padding: clamp(0.3rem, 1.3cqh, 0.6rem) clamp(0.55rem, 1.8cqh, 0.9rem);
+  font-size: clamp(0.74rem, 2.35cqh, 1.06rem);
+  line-height: 1.24;
+  padding: clamp(0.35rem, 1.5cqh, 0.75rem) clamp(0.6rem, 2cqh, 1rem);
 }
 
 @container showcase (max-height: 310px) {
   .showcase-capsule-footer {
+    display: none;
+  }
+  .showcase-prize-callout {
     display: none;
   }
 }
@@ -798,45 +801,56 @@ html.a11y-high-contrast :focus-visible {
 }
 
 .showcase-prize-inner {
-  padding: clamp(0.45rem, 1.9cqh, 0.85rem);
-  gap: clamp(0.5rem, 2cqh, 1rem);
+  padding: clamp(0.32rem, 1.4cqh, 0.85rem) clamp(0.45rem, 2cqh, 1rem);
+  gap: clamp(0.5rem, 2cqh, 1.15rem);
 }
 
 .showcase-prize-img-lg {
-  width: clamp(4.25rem, 25cqh, 10rem);
-  height: clamp(4.25rem, 25cqh, 10rem);
+  width: clamp(4.5rem, 30cqh, 12.5rem);
+  height: clamp(4.5rem, 30cqh, 12.5rem);
   max-height: 100%;
-  padding: clamp(0.25rem, 0.8cqh, 0.45rem);
+  padding: clamp(0.25rem, 0.9cqh, 0.5rem);
 }
 
 .showcase-prize-img-sm {
-  width: clamp(2.75rem, 21cqh, 4.25rem);
-  height: clamp(2.75rem, 21cqh, 4.25rem);
+  width: clamp(2.75rem, 22cqh, 4.5rem);
+  height: clamp(2.75rem, 22cqh, 4.5rem);
   max-height: 100%;
   padding: 0.25rem;
 }
 
+.showcase-prize-kicker {
+  font-size: clamp(0.875rem, 3.25cqh, 1.45rem);
+  padding: clamp(0.14rem, 0.55cqh, 0.38rem) clamp(0.5rem, 1.4cqh, 0.85rem);
+}
+
 .showcase-prize-badge {
-  font-size: clamp(0.6875rem, 2.1cqh, 0.9rem);
-  padding: clamp(0.1rem, 0.45cqh, 0.25rem) clamp(0.4rem, 1.1cqh, 0.65rem);
+  font-size: clamp(0.72rem, 2.25cqh, 0.98rem);
+  padding: clamp(0.125rem, 0.5cqh, 0.3rem) clamp(0.45rem, 1.2cqh, 0.7rem);
 }
 
 .showcase-prize-title-lg {
-  font-size: clamp(0.92rem, 3.6cqh, 1.65rem);
-  line-height: 1.15;
+  font-size: clamp(0.95rem, 4cqh, 1.85rem);
+  line-height: 1.1;
 }
 
 .showcase-prize-desc-lg {
-  font-size: clamp(0.72rem, 2.35cqh, 1.05rem);
-  line-height: 1.25;
+  font-size: clamp(0.72rem, 2.35cqh, 1.08rem);
+  line-height: 1.2;
+}
+
+.showcase-prize-callout {
+  font-size: clamp(0.68rem, 2.1cqh, 0.96rem);
+  line-height: 1.15;
+  padding: clamp(0.14rem, 0.65cqh, 0.42rem) clamp(0.4rem, 1.25cqh, 0.7rem);
 }
 
 .showcase-prize-title-sm {
-  font-size: clamp(0.8rem, 3.2cqh, 1.05rem);
+  font-size: clamp(0.82rem, 3.3cqh, 1.08rem);
   line-height: 1.15;
 }
 
 .showcase-prize-desc-sm {
-  font-size: clamp(0.6875rem, 2.25cqh, 0.85rem);
+  font-size: clamp(0.6875rem, 2.3cqh, 0.88rem);
   line-height: 1.2;
 }

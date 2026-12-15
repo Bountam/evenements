@@ -65,7 +65,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  await page.getByRole('button', { name: /\+ Inscrire un joueur devant moi/i }).click();
+  await page.getByRole('button', { name: /Inscrire un autre joueur/i }).click();
   await page.locator('#juge-displayName').fill('Bob Leduc');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-2222');
@@ -74,22 +74,25 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  // Max 2 joueurs devant le juge : le bouton + Inscrire disparaît
+  // Max 2 joueurs devant le juge : le bouton Inscrire un autre joueur disparaît
   await expect(page.getByText('Les joueurs de Marc Juge')).toBeVisible();
-  await expect(page.getByRole('button', { name: /\+ Inscrire un joueur devant moi/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Inscrire un autre joueur/i })).toHaveCount(0);
 
-  // Démarrer les 2 joueurs ensemble, puis 2 arrêts séparés
-  await page.getByRole('button', { name: /Démarrer mes 2 joueurs/i }).click();
-  await expect(page.getByRole('button', { name: /Arrêter Alice Roy/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Arrêter Bob Leduc/i })).toBeVisible();
+  // Démarrer les 2 joueurs ensemble, puis 2 arrêts séparés -> Enregistrer le temps
+  await page.getByRole('button', { name: /Démarrer le chronomètre commun/i }).click();
+  await expect(page.getByRole('button', { name: 'Arrêter Alice Roy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Arrêter Bob Leduc' })).toBeVisible();
 
   await page.waitForTimeout(250);
-  await page.getByRole('button', { name: /Arrêter Alice Roy/i }).click();
+  await page.getByRole('button', { name: 'Arrêter Alice Roy' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le temps de Alice Roy' }).click();
   await page.waitForTimeout(150);
-  await page.getByRole('button', { name: /Arrêter Bob Leduc/i }).click();
+  await page.getByRole('button', { name: 'Arrêter Bob Leduc' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le temps de Bob Leduc' }).click();
 
-  // Écran de fin de défi : temps, place cumulée, rappel des prix et bouton Nouvelle compétition
+  // Écran de fin de défi : podium Top 3, dernier(s) participant(s), rappel des prix et bouton Nouvelle compétition
   await expect(page.getByRole('heading', { name: /Résultat du défi/i })).toBeVisible();
+  await expect(page.getByText(/Podium du concours \(Top 3\)/i)).toBeVisible();
   await expect(page.getByText(/Place #1/i)).toBeVisible();
   await expect(page.getByText(/Rappel des prix à gagner/i)).toBeVisible();
   await page.getByRole('button', { name: /Nouvelle compétition/i }).click();

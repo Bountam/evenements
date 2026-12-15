@@ -659,8 +659,9 @@ export default function TeardownMatrix({
     await loadParticipants();
   };
 
-  // Réinitialiser le score d'un participant (le remettre en attente)
+  // Réinitialiser le score d'un participant (Admin uniquement)
   const handleResetParticipantScore = async (participantId: string) => {
+    if (workRole !== 'admin') return;
     const participant = participants.find((p) => p.id === participantId);
     if (!participant) return;
     const confirmed = await confirmDialog({
@@ -892,6 +893,7 @@ export default function TeardownMatrix({
   };
 
   const deleteParticipant = async (id: string) => {
+    if (workRole !== 'admin') return;
     const target = participants.find((p) => p.id === id);
     const confirmed = await confirmDialog({
       title: 'Supprimer ce participant ?',
@@ -1082,7 +1084,6 @@ export default function TeardownMatrix({
         activeTab={activeTab === 'participants' ? 'participants' : 'pistes'}
         onSaveTimeForParticipant={saveTimeForParticipant}
         onUpdateParticipantTime={handleUpdateScoreManually}
-        onClearParticipantTime={clearParticipantScoreInDb}
       />
     );
   }
@@ -1470,7 +1471,7 @@ export default function TeardownMatrix({
         participant={editingParticipant}
         onClose={() => setEditingParticipant(null)}
         onSave={handleUpdateScoreManually}
-        onClear={clearParticipantScoreInDb}
+        onClear={workRole === 'admin' ? clearParticipantScoreInDb : undefined}
       />
 
       {/* Contenu de l'onglet de régie actif */}
@@ -1967,7 +1968,7 @@ export default function TeardownMatrix({
                             <Edit3 size={13} aria-hidden="true" />
                             {hasTime ? 'Corriger le temps' : 'Saisir un temps'}
                           </button>
-                          {hasTime && !isAssigned && (
+                          {workRole === 'admin' && hasTime && !isAssigned && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1980,19 +1981,21 @@ export default function TeardownMatrix({
                               Effacer le temps
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRowActionsParticipantId(null);
-                              deleteParticipant(p.id);
-                            }}
-                            disabled={isAssigned}
-                            title={isAssigned ? 'Libérez sa piste avant de le supprimer' : undefined}
-                            className="min-h-9 px-3 rounded-lg bg-app-input border border-app-card-border text-xs font-bold text-danger hover:border-danger disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 transition cursor-pointer"
-                          >
-                            <Trash2 size={13} aria-hidden="true" />
-                            Supprimer
-                          </button>
+                          {workRole === 'admin' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRowActionsParticipantId(null);
+                                deleteParticipant(p.id);
+                              }}
+                              disabled={isAssigned}
+                              title={isAssigned ? 'Libérez sa piste avant de le supprimer' : undefined}
+                              className="min-h-9 px-3 rounded-lg bg-app-input border border-app-card-border text-xs font-bold text-danger hover:border-danger disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              Supprimer
+                            </button>
+                          )}
                         </div>
                       )}
 
