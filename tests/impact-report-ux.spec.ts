@@ -53,6 +53,8 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   // 2. Revenir en Admin et vérifier le badge dynamique sur l'Écran Public (ne doit plus afficher « Concours Insertech »)
   await page.getByRole('button', { name: 'Retour Admin' }).click();
   await page.getByRole('tab', { name: 'Public' }).click();
+  await expect(page.getByTestId('admin-public-preview-frame')).toBeVisible();
+  await page.getByTestId('btn-admin-public-fullscreen').click();
   await expect(page.getByText('Concours Insertech')).toHaveCount(0);
   await page.mouse.move(100, 100);
   await page.getByRole('button', { name: /Basculer vers la console/i }).click();
