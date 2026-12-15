@@ -145,3 +145,99 @@ test("Animateur Juge : aucune erreur « Réservation de vos pistes en cours » m
 
   expect(errors).toEqual([]);
 });
+
+test('Juges : attribution dynamique (autoAllocate) résout les collisions et isole les pistes entre événements', async ({
+  page
+}) => {
+  test.setTimeout(90_000);
+  const tablettes: FakeTablette[] = [];
+  const { code, cle, sorties } = await preparerPcHote(page, () => tablettes, 47998);
+  const t1 = new FakeTablette(code, cle, 'Juge 1');
+  const t2 = new FakeTablette(code, cle, 'Juge 2');
+  tablettes.push(t1, t2);
+  await t1.demarrer();
+  await t2.demarrer();
+  try {
+    await expect(page.getByText('Connectée', { exact: true })).toHaveCount(2, { timeout: 15_000 });
+    t1.envoyer({ type: 'REQUEST_INITIAL_SYNC', version: '1.10.13' });
+    const sync1 = await t1.attendre((m) => m.type === 'INITIAL_SYNC');
+    const eventAId = sync1.payload.event.id;
+    t2.envoyer({ type: 'REQUEST_INITIAL_SYNC', version: '1.10.13' });
+    await t2.attendre((m) => m.type === 'INITIAL_SYNC');
+
+    // 1. Les deux juges demandent tous deux la Piste 1 avec autoAllocate: true -> zéro CHRONO_REJECTED !
+    t1.recus.length = 0;
+    t2.recus.length = 0;
+    t1.envoyer(
+      action({
+        type: 'TRACK_ASSIGN',
+        trackId: 1,
+        autoAllocate: true,
+        participantId: 'p-auto-1',
+        participantName: 'Alice Auto',
+        eventId: eventAId,
+        judgeId: 'juge-auto-1',
+        judgeName: 'Juge 1'
+      })
+    );
+    t2.envoyer(
+      action({
+        type: 'TRACK_ASSIGN',
+        trackId: 1,
+        autoAllocate: true,
+        participantId: 'p-auto-2',
+        participantName: 'Bob Auto',
+        eventId: eventAId,
+        judgeId: 'juge-auto-2',
+        judgeName: 'Juge 2'
+      })
+    );
+
+    const etatRealloue = await Promise.race([
+      t1.attendre((m) => m.type === 'CHRONO_ACTION' && m.message.type === 'TRACKS_STATE_SYNC'),
+      t2.attendre((m) => m.type === 'CHRONO_ACTION' && m.message.type === 'TRACKS_STATE_SYNC')
+    ]);
+    t1.envoyer({ type: 'PING' });
+    t2.envoyer({ type: 'PING' });
+    await Promise.all([
+      t1.attendre((m) => m.type === 'PONG'),
+      t2.attendre((m) => m.type === 'PONG')
+    ]);
+    expect(t1.recus.filter((m) => m.type === 'CHRONO_REJECTED')).toHaveLength(0);
+    expect(t2.recus.filter((m) => m.type === 'CHRONO_REJECTED')).toHaveLength(0);
+
+    const piste1 = etatRealloue.message.tracks[1];
+    const piste2 = etatRealloue.message.tracks[2];
+    expect([piste1.participantName, piste2.participantName].sort()).toEqual(['Alice Auto', 'Bob Auto']);
+
+    // 2. Assigner sur Piste 1 d'un second événement B -> complètement isolé, zéro conflit avec Piste 1 de A
+    t1.recus.length = 0;
+    t1.envoyer(
+      action({
+        type: 'TRACK_ASSIGN',
+        trackId: 1,
+        autoAllocate: true,
+        participantId: 'p-evt-b',
+        participantName: 'Camille EvtB',
+        eventId: 'evt-concours-b',
+        judgeId: 'juge-auto-1',
+        judgeName: 'Juge 1'
+      })
+    );
+    t1.envoyer({ type: 'PING' });
+    await t1.attendre((m) => m.type === 'PONG');
+    expect(t1.recus.filter((m) => m.type === 'CHRONO_REJECTED')).toHaveLength(0);
+
+    t2.recus.length = 0;
+    t2.envoyer({ type: 'REQUEST_INITIAL_SYNC', version: '1.10.13', eventId: eventAId });
+    const checkA = await t2.attendre((m) => m.type === 'CHRONO_ACTION' && m.message.type === 'TRACKS_STATE_SYNC');
+    expect([checkA.message.tracks[1].participantName, checkA.message.tracks[2].participantName].sort()).toEqual([
+      'Alice Auto',
+      'Bob Auto'
+    ]);
+  } finally {
+    await t1.arreter();
+    await t2.arreter();
+  }
+  expect(sorties).toEqual([]);
+});

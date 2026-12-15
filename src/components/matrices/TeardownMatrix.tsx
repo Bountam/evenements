@@ -138,35 +138,10 @@ export default function TeardownMatrix({
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [rowActionsParticipantId, setRowActionsParticipantId] = useState<string | null>(null);
 
-  // État des 5 pistes (géré en local et synchronisé via networkManager + BroadcastChannel)
-  const [rawTracks, setTracks] = useState<Record<number, TrackState>>(() => ({
-    ...networkManager.tracksState
+  // État des pistes isolé pour cet événement (géré en local et synchronisé via networkManager + BroadcastChannel)
+  const [tracks, setTracks] = useState<Record<number, TrackState>>(() => ({
+    ...networkManager.getTracksForEvent(event.id)
   }));
-
-  // Les pistes sont partagées entre tous les événements : une piste assignée par un autre
-  // événement est affichée comme libre ici (aucune écriture, simple filtre d'affichage)
-  const tracks = useMemo(() => {
-    const ownIds = new Set(participants.map((p) => p.id));
-    const result: Record<number, TrackState> = {};
-    Object.values(rawTracks).forEach((t) => {
-      const belongsHere =
-        !t.participantId || (t.eventId ? t.eventId === event.id : ownIds.has(t.participantId));
-      result[t.trackId] = belongsHere
-        ? t
-        : {
-            trackId: t.trackId,
-            participantId: null,
-            participantName: null,
-            isRunning: false,
-            startTime: null,
-            elapsedBeforeStart: 0,
-            eventId: null,
-            ownerJudgeId: t.ownerJudgeId || 'autre-evenement',
-            ownerJudgeName: 'Autre activité'
-          };
-    });
-    return result;
-  }, [rawTracks, participants, event.id]);
 
   const prizes = getContestPrizes(event);
   const publicMediaConfig = useMemo(
@@ -264,9 +239,10 @@ export default function TeardownMatrix({
     };
     localChannel.addEventListener('message', handleLocalMessage);
 
+    networkManager.setActiveTracksEvent(event.id);
     // S'abonner aux événements réseau et inter-onglets de chronomètre (sans écraser les autres vues)
-    const unsubscribeTracks = networkManager.subscribeTracksSync((updatedTracks) => {
-      setTracks({ ...updatedTracks });
+    const unsubscribeTracks = networkManager.subscribeTracksSync(() => {
+      setTracks({ ...networkManager.getTracksForEvent(event.id) });
     });
 
     networkManager.onCelebration = (payload) => {
@@ -298,8 +274,8 @@ export default function TeardownMatrix({
       }
     };
 
-    // Charger les pistes existantes depuis le network manager
-    setTracks({ ...networkManager.tracksState });
+    // Charger les pistes existantes de cet événement depuis le network manager
+    setTracks({ ...networkManager.getTracksForEvent(event.id) });
 
     return () => {
       unsubscribeSync();
@@ -340,7 +316,8 @@ export default function TeardownMatrix({
       type: 'TIMER_START',
       trackId,
       startTime,
-      elapsedBeforeStart: track.elapsedBeforeStart
+      elapsedBeforeStart: track.elapsedBeforeStart,
+      eventId: event.id
     });
   };
 
@@ -352,7 +329,8 @@ export default function TeardownMatrix({
     networkManager.sendChronoAction({
       type: 'TIMER_STOP',
       trackId,
-      elapsed
+      elapsed,
+      eventId: event.id
     });
   };
 
@@ -364,19 +342,20 @@ export default function TeardownMatrix({
         : track?.elapsedBeforeStart ?? 0;
     networkManager.sendChronoAction({
       type: 'TIMER_RESET',
-      trackId
+      trackId,
+      eventId: event.id
     });
     if (previousElapsed > 0) {
       showToast(`Chrono de la piste ${trackId} remis à zéro (${formatTime(previousElapsed)}).`, 'info', {
         label: 'Annuler',
         onClick: () => {
-          const current = networkManager.tracksState[trackId];
+          const current = networkManager.getTracksForEvent(event.id)[trackId];
           // Ne pas écraser une nouvelle course démarrée entre-temps
           if (!current || current.participantId !== track?.participantId || current.isRunning || current.elapsedBeforeStart > 0) {
             showToast(`Le chrono de la piste ${trackId} a changé, impossible d'annuler.`, 'warning');
             return;
           }
-          networkManager.sendChronoAction({ type: 'TIMER_STOP', trackId, elapsed: previousElapsed });
+          networkManager.sendChronoAction({ type: 'TIMER_STOP', trackId, elapsed: previousElapsed, eventId: event.id });
         }
       });
     }
@@ -396,7 +375,8 @@ export default function TeardownMatrix({
         trackId,
         startTime: networkManager.now(),
         elapsedBeforeStart: newElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     } else {
       const newElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
@@ -404,7 +384,8 @@ export default function TeardownMatrix({
         type: 'TIMER_STOP',
         trackId,
         elapsed: newElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     }
 
@@ -449,7 +430,7 @@ export default function TeardownMatrix({
       label: 'Annuler',
       onClick: () => {
         // La piste a pu être réattribuée entre-temps : ne rien écraser
-        if (networkManager.tracksState[trackId]?.participantId) {
+        if (networkManager.getTracksForEvent(event.id)[trackId]?.participantId) {
           showToast(`La piste ${trackId} est déjà occupée.`, 'warning');
           return;
         }
@@ -479,13 +460,24 @@ export default function TeardownMatrix({
 
     const freeTrack = Object.values(tracks).find((t) => t.participantId === null && !t.ownerJudgeId);
     if (!freeTrack) {
-      showToast('Toutes les 5 pistes sont actuellement occupées !', 'warning');
+      showToast('Toutes les pistes sont actuellement occupées.', 'warning');
       return;
     }
 
-    handleAssignParticipant(freeTrack.trackId, participantId);
     const p = participants.find((part) => part.id === participantId);
-    showToast(`${p?.name || 'Participant'} envoyé sur la Piste ${freeTrack.trackId}`, 'success', goToTracksAction);
+    const res = networkManager.sendChronoAction({
+      type: 'TRACK_ASSIGN',
+      trackId: freeTrack.trackId,
+      participantId,
+      participantName: p?.name ?? null,
+      eventId: event.id,
+      autoAllocate: true
+    });
+    if (!res.ok || !res.trackId) {
+      showToast('Toutes les pistes sont actuellement occupées.', 'warning');
+      return;
+    }
+    showToast(`${p?.name || 'Participant'} envoyé sur la Piste ${res.trackId}`, 'success', goToTracksAction);
   };
 
   // ENREGISTREMENT FIABLE D'UN SCORE DEPUIS UNE PISTE
@@ -882,15 +874,18 @@ export default function TeardownMatrix({
 
       if (autoAssignTrack) {
         const freeTrack = Object.values(tracks).find((t) => t.participantId === null && !t.ownerJudgeId);
-        if (freeTrack) {
-          networkManager.sendChronoAction({
-            type: 'TRACK_ASSIGN',
-            trackId: freeTrack.trackId,
-            participantId: newP.id,
-            participantName: newP.name,
-            eventId: event.id
-          });
-          showToast(`${newP.name} inscrit et assigné à la Piste ${freeTrack.trackId} !`, 'success', goToTracksAction);
+        const res = freeTrack
+          ? networkManager.sendChronoAction({
+              type: 'TRACK_ASSIGN',
+              trackId: freeTrack.trackId,
+              participantId: newP.id,
+              participantName: newP.name,
+              eventId: event.id,
+              autoAllocate: true
+            })
+          : { ok: false };
+        if (res.ok && res.trackId) {
+          showToast(`${newP.name} inscrit et assigné à la Piste ${res.trackId} !`, 'success', goToTracksAction);
         } else {
           showToast(`${newP.name} inscrit (toutes les pistes sont occupées).`, 'info');
         }
@@ -1772,7 +1767,7 @@ export default function TeardownMatrix({
                     onReset={() => handleResetTimer(track.trackId)}
                     onAdjustTime={(deltaMs) => handleAdjustTrackTime(track.trackId, deltaMs)}
                     onSave={() => handleSaveTrackTime(track.trackId)}
-                    onReleaseOwner={() => networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId: track.trackId })}
+                    onReleaseOwner={() => networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId: track.trackId, eventId: event.id })}
                   />
                 </div>
               );

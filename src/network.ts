@@ -216,19 +216,20 @@ class P2PNetworkManager {
   private abonnesHoteLocal = new Set<(etat: EtatHoteLocal | null) => void>();
   private arretHoteLocal: (() => void) | null = null;
 
-  // Variables locales temporaires pour l'état des chronos (jusqu'à 10 pistes pour multi-juges)
-  tracksState: Record<number, TrackState> = {
-    1: { trackId: 1, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    2: { trackId: 2, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    3: { trackId: 3, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    4: { trackId: 4, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    5: { trackId: 5, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    6: { trackId: 6, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    7: { trackId: 7, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    8: { trackId: 8, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    9: { trackId: 9, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 },
-    10: { trackId: 10, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 }
+  // Variables locales temporaires pour l'état des chronos isolées par événement (jusqu'à 10 pistes chacun)
+  private createEmptyTracks(): Record<number, TrackState> {
+    const map: Record<number, TrackState> = {};
+    for (let i = 1; i <= 10; i++) {
+      map[i] = { trackId: i, participantId: null, participantName: null, isRunning: false, startTime: null, elapsedBeforeStart: 0 };
+    }
+    return map;
+  }
+
+  private tracksByEvent: Record<string, Record<number, TrackState>> = {
+    __default__: this.createEmptyTracks()
   };
+  private activeTracksEventId = '__default__';
+  tracksState: Record<number, TrackState> = this.tracksByEvent.__default__;
 
   // Décalage d'horloge avec le PC Principal (ms) : heure commune = Date.now() + clockOffset.
   // Les chronos et le tirage sont horodatés dans cette heure commune pour que tous les appareils
@@ -264,25 +265,49 @@ class P2PNetworkManager {
 
   constructor() {
     if (typeof window !== 'undefined') {
+      const cleanTrackMap = (rawMap: any): Record<number, TrackState> => {
+        const cleaned = this.createEmptyTracks();
+        if (!rawMap || typeof rawMap !== 'object') return cleaned;
+        for (const [k, raw] of Object.entries(rawMap)) {
+          const id = Number(k);
+          const t = raw as TrackState | undefined;
+          if (!cleaned[id] || !t || typeof t !== 'object') continue;
+          cleaned[id] =
+            !t.participantId && !t.isRunning
+              ? { ...cleaned[id], ...t, ownerJudgeId: null, ownerJudgeName: null }
+              : { ...cleaned[id], ...t };
+        }
+        return cleaned;
+      };
+
       try {
-        const savedTracks = localStorage.getItem('insertech_tracks_state');
-        if (savedTracks) {
-          const parsed = JSON.parse(savedTracks);
+        const savedByEvent = localStorage.getItem('insertech_tracks_by_event');
+        if (savedByEvent) {
+          const parsed = JSON.parse(savedByEvent);
           if (parsed && typeof parsed === 'object') {
-            // Nettoyer au démarrage les anciennes réservations sans joueur ni chrono actif
-            const cleaned: Record<number, TrackState> = { ...this.tracksState };
-            for (const [k, raw] of Object.entries(parsed)) {
-              const id = Number(k);
-              const t = raw as TrackState | undefined;
-              if (!cleaned[id] || !t || typeof t !== 'object') continue;
-              cleaned[id] =
-                !t.participantId && !t.isRunning
-                  ? { ...cleaned[id], ...t, ownerJudgeId: null, ownerJudgeName: null }
-                  : { ...cleaned[id], ...t };
+            for (const [evKey, rawTracks] of Object.entries(parsed)) {
+              if (evKey) this.tracksByEvent[evKey] = cleanTrackMap(rawTracks);
             }
-            this.tracksState = cleaned;
+          }
+        } else {
+          const savedTracks = localStorage.getItem('insertech_tracks_state');
+          if (savedTracks) {
+            const parsed = JSON.parse(savedTracks);
+            const cleaned = cleanTrackMap(parsed);
+            for (const t of Object.values(cleaned)) {
+              if (t.participantId || t.isRunning) {
+                const evKey = t.eventId || '__default__';
+                if (!this.tracksByEvent[evKey]) this.tracksByEvent[evKey] = this.createEmptyTracks();
+                this.tracksByEvent[evKey][t.trackId] = { ...t };
+              }
+            }
           }
         }
+        const storedActiveEvent = localStorage.getItem('insertech_active_event_id') || localStorage.getItem('insertech_net_event_id');
+        if (storedActiveEvent && this.tracksByEvent[storedActiveEvent]) {
+          this.activeTracksEventId = storedActiveEvent;
+        }
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
       } catch (e) {
         // Ignorer si corrompu
       }
@@ -392,7 +417,9 @@ class P2PNetworkManager {
   }
 
   isUpdateBlocked(): boolean {
-    const hasRunningTrack = Object.values(this.tracksState).some((t) => Boolean(t && t.isRunning));
+    const hasRunningTrack = Object.values(this.tracksByEvent).some((evTracks) =>
+      Object.values(evTracks).some((t) => Boolean(t && t.isRunning))
+    );
     return this.role !== 'standalone' || Boolean(this.sessionId) || this.connections.length > 0 || hasRunningTrack;
   }
 
@@ -442,6 +469,7 @@ class P2PNetworkManager {
     localStorage.setItem('insertech_net_session_code', this.sessionId);
     localStorage.setItem('insertech_net_event_id', eventId);
     localStorage.setItem(SESSION_KEY_KEY, key);
+    this.setActiveTracksEvent(eventId);
 
     this.startHostWatchdog();
     void this.preparerCacheApkAuto();
@@ -628,21 +656,24 @@ class P2PNetworkManager {
       this.judgeIdsByConn.delete(conn.connectionId);
       if (lostJudges && lostJudges.size > 0 && this.role === 'host') {
         let releasedAny = false;
-        for (const [key, track] of Object.entries(this.tracksState)) {
-          const trackId = Number(key);
-          if (
-            track &&
-            track.ownerJudgeId &&
-            lostJudges.has(track.ownerJudgeId) &&
-            !track.participantId &&
-            !track.isRunning
-          ) {
-            this.tracksState[trackId] = { ...track, ownerJudgeId: null, ownerJudgeName: null };
-            releasedAny = true;
-            this.broadcast({ type: 'CHRONO_ACTION', message: { type: 'TRACK_RELEASE', trackId } });
+        for (const [evId, evTracks] of Object.entries(this.tracksByEvent)) {
+          for (const [key, track] of Object.entries(evTracks)) {
+            const trackId = Number(key);
+            if (
+              track &&
+              track.ownerJudgeId &&
+              lostJudges.has(track.ownerJudgeId) &&
+              !track.participantId &&
+              !track.isRunning
+            ) {
+              evTracks[trackId] = { ...track, ownerJudgeId: null, ownerJudgeName: null };
+              releasedAny = true;
+              this.broadcast({ type: 'CHRONO_ACTION', message: { type: 'TRACK_RELEASE', trackId, eventId: evId } });
+            }
           }
         }
         if (releasedAny) {
+          this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
           this.persistTracksState();
           this.emitTracksSync();
         }
@@ -1048,7 +1079,7 @@ class P2PNetworkManager {
     });
     conn.send({
       type: 'CHRONO_ACTION',
-      message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(eventId) }
+      message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(eventId), eventId }
     });
     const latestShowcase = getLatestPublicShowcaseState(eventId);
     if (latestShowcase) {
@@ -1441,6 +1472,7 @@ class P2PNetworkManager {
   async setHostEvent(eventId: string) {
     if (this.role !== 'host' || this.hostEventId === eventId) return;
     this.hostEventId = eventId;
+    this.setActiveTracksEvent(eventId);
     localStorage.setItem('insertech_net_event_id', eventId);
     for (const conn of this.connections) {
       // Une tablette inscrite à un autre événement reste sur le sien
@@ -1588,18 +1620,22 @@ class P2PNetworkManager {
           break;
 
         case 'CHRONO_ACTION': {
-          // Le Master valide les pistes réservées, puis route les actions de chronomètre et de raffle à tout le monde
-          const verdict = this.validateChronoAction(msg.message);
+          // Le Master valide (ou réattribue dynamiquement si autoAllocate) puis route à tout le monde
+          const actionEventId = ('eventId' in msg.message && msg.message.eventId) || eventId;
+          const verdict = this.validateChronoAction(msg.message, actionEventId);
           if (verdict.ok === false) {
             if (conn.open) {
               conn.send({ type: 'CHRONO_REJECTED', actionType: msg.message.type, trackId: verdict.trackId, reason: verdict.reason });
               // Rétablir l'état réel des pistes sur la tablette, qui avait appliqué son action d'avance
-              conn.send({ type: 'CHRONO_ACTION', message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(eventId) } });
+              conn.send({
+                type: 'CHRONO_ACTION',
+                message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(actionEventId), eventId: actionEventId }
+              });
             }
             this.acknowledge(conn, msg.opId);
             break;
           }
-          this.applyChronoAction(verdict.action);
+          this.applyChronoAction(verdict.action, true, actionEventId);
           if (verdict.action.type === 'JUDGE_CLAIM' && verdict.action.judgeId) {
             const set = this.judgeIdsByConn.get(conn.connectionId) ?? new Set<string>();
             set.add(verdict.action.judgeId);
@@ -1615,8 +1651,11 @@ class P2PNetworkManager {
           }
           this.broadcastExcept(conn, { type: 'CHRONO_ACTION', message: verdict.action });
           if (verdict.action !== msg.message && conn.open) {
-            // Réservation partielle : la tablette reçoit ce qui lui a vraiment été accordé
-            conn.send({ type: 'CHRONO_ACTION', message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(eventId) } });
+            // Réservation partielle ou réattribution automatique : la tablette reçoit l'état exact
+            conn.send({
+              type: 'CHRONO_ACTION',
+              message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(actionEventId), eventId: actionEventId }
+            });
           }
           this.acknowledge(conn, msg.opId);
           break;
@@ -1737,6 +1776,7 @@ class P2PNetworkManager {
 
           if (importedEvent) {
             localStorage.setItem('insertech_active_event_id', importedEvent.id);
+            this.setActiveTracksEvent(importedEvent.id);
           }
           if (this.onActiveEventsSync) this.onActiveEventsSync(syncedEvents);
           notifySync(); // Recharger les composants locaux React
@@ -1789,7 +1829,7 @@ class P2PNetworkManager {
 
         case 'CHRONO_ACTION':
           // Appliquer l'action de chronométrage reçue du Master
-          this.applyChronoAction(msg.message);
+          this.applyChronoAction(msg.message, true, eventId);
           // L'état complet des pistes ne contient pas encore les actions de cette tablette en attente
           if (msg.message.type === 'TRACKS_STATE_SYNC') this.reapplyPendingChronoActions();
           break;
@@ -1892,18 +1932,76 @@ class P2PNetworkManager {
     }
   }
 
+  getTracksForEvent(eventId?: string | null): Record<number, TrackState> {
+    const key = eventId && eventId.trim() ? eventId.trim() : this.activeTracksEventId;
+    if (!this.tracksByEvent[key]) {
+      this.tracksByEvent[key] = this.createEmptyTracks();
+    }
+    return this.tracksByEvent[key];
+  }
+
+  setActiveTracksEvent(eventId: string) {
+    if (!eventId || !eventId.trim()) return;
+    const prev = this.activeTracksEventId;
+    this.activeTracksEventId = eventId.trim();
+    this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
+    if (prev !== this.activeTracksEventId) {
+      this.persistTracksState();
+      this.emitTracksSync();
+    }
+  }
+
+  private eventIdOfChronoAction(action: SyncMessage, fallbackEventId?: string): string {
+    if ('eventId' in action && typeof action.eventId === 'string' && action.eventId.trim()) {
+      return action.eventId.trim();
+    }
+    if (action.type === 'TRACKS_STATE_SYNC' && action.tracks) {
+      const found = Object.values(action.tracks).find((t) => t?.eventId)?.eventId;
+      if (found) return found;
+    }
+    if (fallbackEventId && fallbackEventId.trim()) return fallbackEventId.trim();
+    return this.activeTracksEventId;
+  }
+
   // ÉMETTRE UNE ACTION DE CHRONO / RAFFLE
-  sendChronoAction(action: SyncMessage) {
-    if (this.role === 'host') {
-      // Le PC hôte applique les mêmes règles de réservation à ses propres actions
-      const verdict = this.validateChronoAction(action);
+  sendChronoAction(action: SyncMessage): { ok: boolean; trackId?: number; reason?: string } {
+    const eventId = this.eventIdOfChronoAction(action);
+    if (this.role === 'host' || this.role === 'standalone') {
+      // Hôte et mode autonome appliquent exactement les mêmes règles d'attribution dynamique
+      const verdict = this.validateChronoAction(action, eventId);
       if (verdict.ok === false) {
         this.onChronoRejected?.({ actionType: action.type, trackId: verdict.trackId, reason: verdict.reason });
-        return;
+        return { ok: false, trackId: verdict.trackId, reason: verdict.reason };
       }
       action = verdict.action;
+    } else if (this.role === 'client' && action.type === 'TRACK_ASSIGN' && action.autoAllocate && action.participantId) {
+      // Sur tablette : choisir localement la 1re piste libre si la piste demandée est prise (le PC tranchera en cas de course)
+      const assignAction = action;
+      const tracks = this.getTracksForEvent(eventId);
+      const juge = assignAction.judgeId && assignAction.judgeId !== 'bassin' ? assignAction.judgeId : null;
+      const requested = tracks[assignAction.trackId];
+      const requestedFree =
+        requested &&
+        (!requested.participantId || requested.participantId === assignAction.participantId) &&
+        !requested.isRunning &&
+        (!requested.ownerJudgeId || !juge || requested.ownerJudgeId === juge);
+      if (!requestedFree) {
+        const free = Object.values(tracks)
+          .sort((a, b) => a.trackId - b.trackId)
+          .find(
+            (cand) =>
+              (!cand.participantId || cand.participantId === assignAction.participantId) &&
+              !cand.isRunning &&
+              (!cand.ownerJudgeId || !juge || cand.ownerJudgeId === juge)
+          );
+        if (!free) {
+          this.onChronoRejected?.({ actionType: assignAction.type, trackId: assignAction.trackId, reason: 'occupee' });
+          return { ok: false, trackId: assignAction.trackId, reason: 'occupee' };
+        }
+        action = { ...assignAction, trackId: free.trackId };
+      }
     }
-    this.applyChronoAction(action, true);
+    this.applyChronoAction(action, true, eventId);
     if (this.role === 'host') {
       this.broadcast({ type: 'CHRONO_ACTION', message: action });
     } else if (this.role === 'client') {
@@ -1915,10 +2013,12 @@ class P2PNetworkManager {
         this.sendToHost({ type: 'CHRONO_ACTION', message: action });
       }
     }
+    return { ok: true, trackId: 'trackId' in action ? action.trackId : undefined };
   }
 
   private persistTracksState() {
     try {
+      localStorage.setItem('insertech_tracks_by_event', JSON.stringify(this.tracksByEvent));
       localStorage.setItem('insertech_tracks_state', JSON.stringify(this.tracksState));
     } catch (e) {
       // Ignorer quota localStorage
@@ -1929,7 +2029,7 @@ class P2PNetworkManager {
   }
 
   // APPLIQUER CHRONO EN LOCAL
-  private applyChronoAction(action: SyncMessage, broadcastLocal: boolean = true) {
+  private applyChronoAction(action: SyncMessage, broadcastLocal: boolean = true, fallbackEventId?: string) {
     if (broadcastLocal && this.chronoChannel) {
       try {
         this.chronoChannel.postMessage({ type: 'LOCAL_CHRONO_ACTION', action });
@@ -1938,48 +2038,64 @@ class P2PNetworkManager {
       }
     }
 
+    const targetEventId = this.eventIdOfChronoAction(action, fallbackEventId);
+    const tracks = this.getTracksForEvent(targetEventId);
+
     if (action.type === 'TRACKS_STATE_SYNC') {
-      this.tracksState = { ...this.tracksState, ...action.tracks };
+      const base = this.createEmptyTracks();
+      for (const [k, t] of Object.entries(action.tracks || {})) {
+        const id = Number(k);
+        if (base[id] && t) base[id] = { ...base[id], ...t };
+      }
+      this.tracksByEvent[targetEventId] = base;
+      this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
       this.persistTracksState();
       this.emitTracksSync();
     } else if (action.type === 'TRACK_ASSIGN') {
-      const track = this.tracksState[action.trackId];
+      const track = tracks[action.trackId];
       if (track) {
         track.participantId = action.participantId;
         track.participantName = action.participantName;
-        track.eventId = action.eventId ?? null;
-        track.judgeId = action.judgeId ?? null;
-        track.judgeName = action.judgeName ?? null;
+        track.eventId = action.participantId ? action.eventId ?? targetEventId : null;
+        track.judgeId = action.participantId ? action.judgeId ?? null : null;
+        track.judgeName = action.participantId ? action.judgeName ?? null : null;
+        if (!action.participantId) {
+          track.ownerJudgeId = null;
+          track.ownerJudgeName = null;
+        }
         track.isRunning = false;
         track.startTime = null;
         track.elapsedBeforeStart = 0;
         track.penaltyMs = 0;
-        this.tracksState[action.trackId] = { ...track };
+        tracks[action.trackId] = { ...track };
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'JUDGE_CLAIM') {
       let changed = false;
       for (const trackId of action.trackIds) {
-        const track = this.tracksState[trackId];
+        const track = tracks[trackId];
         if (track && (!track.ownerJudgeId || track.ownerJudgeId === action.judgeId)) {
-          this.tracksState[trackId] = { ...track, ownerJudgeId: action.judgeId, ownerJudgeName: action.judgeName };
+          tracks[trackId] = { ...track, ownerJudgeId: action.judgeId, ownerJudgeName: action.judgeName };
           changed = true;
         }
       }
       if (changed) {
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'TRACK_RELEASE') {
-      const track = this.tracksState[action.trackId];
+      const track = tracks[action.trackId];
       if (track) {
-        this.tracksState[action.trackId] = { ...track, ownerJudgeId: null, ownerJudgeName: null };
+        tracks[action.trackId] = { ...track, ownerJudgeId: null, ownerJudgeName: null };
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'TIMER_START') {
-      const track = this.tracksState[action.trackId];
+      const track = tracks[action.trackId];
       if (track) {
         track.isRunning = true;
         track.startTime = action.startTime;
@@ -1987,27 +2103,29 @@ class P2PNetworkManager {
         if (typeof action.penaltyMs === 'number') {
           track.penaltyMs = action.penaltyMs;
         }
-        this.tracksState[action.trackId] = { ...track };
+        tracks[action.trackId] = { ...track };
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'TIMER_START_BATCH') {
       let changed = false;
       for (const trackId of action.trackIds) {
-        const track = this.tracksState[trackId];
+        const track = tracks[trackId];
         if (track && track.participantId && !track.isRunning) {
           track.isRunning = true;
           track.startTime = action.startTime;
-          this.tracksState[trackId] = { ...track };
+          tracks[trackId] = { ...track };
           changed = true;
         }
       }
       if (changed) {
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'TIMER_STOP') {
-      const track = this.tracksState[action.trackId];
+      const track = tracks[action.trackId];
       if (track) {
         track.isRunning = false;
         track.startTime = null;
@@ -2015,18 +2133,20 @@ class P2PNetworkManager {
         if (typeof action.penaltyMs === 'number') {
           track.penaltyMs = action.penaltyMs;
         }
-        this.tracksState[action.trackId] = { ...track };
+        tracks[action.trackId] = { ...track };
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
     } else if (action.type === 'TIMER_RESET') {
-      const track = this.tracksState[action.trackId];
+      const track = tracks[action.trackId];
       if (track) {
         track.isRunning = false;
         track.startTime = null;
         track.elapsedBeforeStart = 0;
         track.penaltyMs = 0;
-        this.tracksState[action.trackId] = { ...track };
+        tracks[action.trackId] = { ...track };
+        this.tracksState = this.getTracksForEvent(this.activeTracksEventId);
         this.persistTracksState();
         this.emitTracksSync();
       }
@@ -2114,12 +2234,12 @@ class P2PNetworkManager {
     }
     if (msg.type === 'CHRONO_ACTION') {
       const action = msg.message;
-      if (action.type === 'TRACKS_STATE_SYNC') {
-        return { ...msg, message: { ...action, tracks: this.tracksFor(connEventId, action.tracks) } };
+      const actionEventId = 'eventId' in action && typeof action.eventId === 'string' ? action.eventId : undefined;
+      if (actionEventId && actionEventId !== connEventId) {
+        return null;
       }
-      if (action.type === 'TRACK_ASSIGN' && action.eventId && action.eventId !== connEventId) {
-        // Piste prise pour un autre événement : la tablette la voit occupée, sans le nom du joueur
-        return { ...msg, message: { ...action, participantName: null, participantId: action.participantId ? 'autre-evenement' : null } };
+      if (action.type === 'TRACKS_STATE_SYNC') {
+        return { ...msg, message: { ...action, tracks: this.tracksFor(connEventId), eventId: connEventId } };
       }
     }
     if (msg.type === 'PUBLIC_SHOWCASE_STATE') {
@@ -2128,30 +2248,31 @@ class P2PNetworkManager {
     return msg;
   }
 
-  // PC hôte : règles des pistes réservées (plan v1.9, étape 4). Une réservation peut être réduite aux pistes
-  // vraiment libres ; une attribution sur la piste d'un autre juge ou déjà occupée est refusée.
+  // PC hôte : attribution dynamique à la demande et résolution des collisions sans bloquer le juge.
   private validateChronoAction(
-    action: SyncMessage
+    action: SyncMessage,
+    fallbackEventId?: string
   ): { ok: true; action: SyncMessage } | { ok: false; trackId?: number; reason: 'occupee' | 'autre_juge' | 'reservation' } {
+    const targetEventId = this.eventIdOfChronoAction(action, fallbackEventId);
+    const tracks = this.getTracksForEvent(targetEventId);
+
     if (action.type === 'JUDGE_CLAIM') {
       const granted = (action.trackIds || []).filter((id) => {
-        const t = this.tracksState[id];
+        const t = tracks[id];
         return t && (t.ownerJudgeId === action.judgeId || (!t.ownerJudgeId && !t.participantId));
       });
       if (granted.length > 0) {
         return { ok: true, action: granted.length === action.trackIds.length ? action : { ...action, trackIds: granted } };
       }
-      // Si d'autres pistes libres existent ailleurs, refuser les pistes demandées (respecte les courses multi-juges)
-      const hasAnyFreeTrack = Object.values(this.tracksState).some((t) => t && !t.ownerJudgeId && !t.participantId);
+      const hasAnyFreeTrack = Object.values(tracks).some((t) => t && !t.ownerJudgeId && !t.participantId);
       if (hasAnyFreeTrack) {
         return { ok: false, trackId: action.trackIds?.[0], reason: 'reservation' };
       }
-      // Dernier recours : si les 10 pistes sont saturées, recycler d'anciennes réservations vides et inactives
       const connectedJudges = new Set<string>();
       for (const set of this.judgeIdsByConn.values()) {
         for (const id of set) connectedJudges.add(id);
       }
-      const reclaimable = Object.values(this.tracksState)
+      const reclaimable = Object.values(tracks)
         .filter((t) => t && !t.participantId && !t.isRunning)
         .sort((a, b) => {
           const aConnected = a.ownerJudgeId && connectedJudges.has(a.ownerJudgeId) ? 1 : 0;
@@ -2164,32 +2285,59 @@ class P2PNetworkManager {
         return { ok: false, trackId: action.trackIds?.[0], reason: 'reservation' };
       }
       for (const t of reclaimable) {
-        this.tracksState[t.trackId] = { ...t, ownerJudgeId: null, ownerJudgeName: null };
+        tracks[t.trackId] = { ...t, ownerJudgeId: null, ownerJudgeName: null };
       }
+      if (targetEventId === this.activeTracksEventId) this.tracksState = tracks;
       return { ok: true, action: { ...action, trackIds: reclaimable.map((t) => t.trackId) } };
     }
     if (action.type === 'TRACK_ASSIGN') {
-      const t = this.tracksState[action.trackId];
-      if (!t) return { ok: false, trackId: action.trackId, reason: 'occupee' };
+      if (!action.participantId) {
+        return { ok: true, action };
+      }
+      const alreadySeated = Object.values(tracks).find(
+        (tr) => tr.participantId === action.participantId && tr.trackId !== action.trackId
+      );
+      if (alreadySeated) {
+        return { ok: false, trackId: alreadySeated.trackId, reason: 'occupee' };
+      }
+      const t = tracks[action.trackId];
       const juge = action.judgeId && action.judgeId !== 'bassin' ? action.judgeId : null;
-      if (juge && t.ownerJudgeId && t.ownerJudgeId !== juge) return { ok: false, trackId: action.trackId, reason: 'autre_juge' };
-      if (action.participantId && t.participantId && t.participantId !== action.participantId) {
+      const trackAvailable = Boolean(
+        t &&
+          (!juge || !t.ownerJudgeId || t.ownerJudgeId === juge) &&
+          (!t.participantId || t.participantId === action.participantId) &&
+          !t.isRunning
+      );
+      if (trackAvailable) {
+        return { ok: true, action };
+      }
+      if (action.autoAllocate) {
+        const fallback = Object.values(tracks)
+          .sort((a, b) => a.trackId - b.trackId)
+          .find(
+            (cand) =>
+              (!cand.participantId || cand.participantId === action.participantId) &&
+              !cand.isRunning &&
+              (!cand.ownerJudgeId || !juge || cand.ownerJudgeId === juge)
+          );
+        if (fallback) {
+          return { ok: true, action: { ...action, trackId: fallback.trackId } };
+        }
         return { ok: false, trackId: action.trackId, reason: 'occupee' };
       }
+      if (!t) return { ok: false, trackId: action.trackId, reason: 'occupee' };
+      if (juge && t.ownerJudgeId && t.ownerJudgeId !== juge) return { ok: false, trackId: action.trackId, reason: 'autre_juge' };
+      return { ok: false, trackId: action.trackId, reason: 'occupee' };
     }
     return { ok: true, action };
   }
 
-  // État des pistes pour un événement : les pistes des autres événements restent visibles comme occupées, sans nom
-  private tracksFor(eventId: string, tracks: Record<number, TrackState> = this.tracksState): Record<number, TrackState> {
-    const out: Record<number, TrackState> = {};
-    for (const [id, t] of Object.entries(tracks)) {
-      out[Number(id)] =
-        t.eventId && t.eventId !== eventId
-          ? { ...t, participantName: null, participantId: t.participantId ? 'autre-evenement' : null }
-          : t;
+  // État des pistes isolé par événement (aucune collision entre événements distincts)
+  private tracksFor(eventId: string, tracks?: Record<number, TrackState>): Record<number, TrackState> {
+    if (tracks && tracks !== this.tracksState) {
+      return { ...tracks };
     }
-    return out;
+    return { ...this.getTracksForEvent(eventId) };
   }
 
   // Événement d'une écriture : champ eventId de la ligne, ou de la ligne existante pour une suppression

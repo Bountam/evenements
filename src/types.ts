@@ -334,14 +334,14 @@ export interface LearnerProgression {
 export type SyncMessage =
   | { type: 'EVENT_CHANGED'; eventId: string }
   | { type: 'STATE_SYNC'; payload: any }
-  | { type: 'TIMER_START'; trackId: number; startTime: number; elapsedBeforeStart: number; penaltyMs?: number }
-  | { type: 'TIMER_START_BATCH'; trackIds: number[]; startTime: number }
+  | { type: 'TIMER_START'; trackId: number; startTime: number; elapsedBeforeStart: number; penaltyMs?: number; eventId?: string }
+  | { type: 'TIMER_START_BATCH'; trackIds: number[]; startTime: number; eventId?: string }
   // Réservation de pistes par un juge (le PC hôte n'accorde que les pistes libres et sans propriétaire)
-  | { type: 'JUDGE_CLAIM'; judgeId: string; judgeName: string; trackIds: number[] }
+  | { type: 'JUDGE_CLAIM'; judgeId: string; judgeName: string; trackIds: number[]; eventId?: string }
   // Libérer une piste réservée (laptop administrateur : tablette perdue, juge parti)
-  | { type: 'TRACK_RELEASE'; trackId: number }
-  | { type: 'TIMER_STOP'; trackId: number; elapsed: number; penaltyMs?: number }
-  | { type: 'TIMER_RESET'; trackId: number }
+  | { type: 'TRACK_RELEASE'; trackId: number; eventId?: string }
+  | { type: 'TIMER_STOP'; trackId: number; elapsed: number; penaltyMs?: number; eventId?: string }
+  | { type: 'TIMER_RESET'; trackId: number; eventId?: string }
   | { type: 'RAFFLE_START'; spinStartTime: number; winnerId: string }
   | { type: 'RAFFLE_RESET' }
   | { type: 'DB_UPDATE'; timestamp: number }
@@ -354,8 +354,9 @@ export type SyncMessage =
       eventId?: string;
       judgeId?: string | null;
       judgeName?: string | null;
+      autoAllocate?: boolean;
     }
-  | { type: 'TRACKS_STATE_SYNC'; tracks: Record<number, TrackState> }
+  | { type: 'TRACKS_STATE_SYNC'; tracks: Record<number, TrackState>; eventId?: string }
   | {
       type: 'PUBLIC_CALL_TABLE';
       ticketId: string;

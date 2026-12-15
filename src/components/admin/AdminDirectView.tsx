@@ -226,7 +226,7 @@ export default function AdminDirectView({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [attendees, setAttendees] = useState<GenericAttendee[]>([]);
   const [rawTracks, setRawTracks] = useState<Record<number, TrackState>>(() => ({
-    ...networkManager.tracksState
+    ...networkManager.getTracksForEvent(event.id)
   }));
   const [now, setNow] = useState(() => Date.now());
 
@@ -291,9 +291,10 @@ export default function AdminDirectView({
     const unsub = registerSyncListener(() => {
       void loadData();
     });
-    setRawTracks({ ...networkManager.tracksState });
-    const unsubscribeTracks = networkManager.subscribeTracksSync((updated) => {
-      setRawTracks({ ...updated });
+    networkManager.setActiveTracksEvent(event.id);
+    setRawTracks({ ...networkManager.getTracksForEvent(event.id) });
+    const unsubscribeTracks = networkManager.subscribeTracksSync(() => {
+      setRawTracks({ ...networkManager.getTracksForEvent(event.id) });
     });
     const prevRaffleAction = networkManager.onRaffleAction;
     networkManager.onRaffleAction = (action) => {
@@ -444,35 +445,25 @@ export default function AdminDirectView({
   };
 
   // --- Actions Concours ---
-  const tracks = useMemo(() => {
-    const ownIds = new Set(participants.map((p) => p.id));
-    const result: Record<number, TrackState> = {};
-    Object.values(rawTracks).forEach((t) => {
-      const belongsHere =
-        !t.participantId || (t.eventId ? t.eventId === event.id : ownIds.has(t.participantId));
-      result[t.trackId] = belongsHere
-        ? t
-        : { ...t, participantId: 'autre-evenement', participantName: null };
-    });
-    return result;
-  }, [rawTracks, participants, event.id]);
+  const tracks = useMemo(() => ({ ...rawTracks }), [rawTracks]);
 
   const handleTrackStartPause = (track: TrackState) => {
     if (track.isRunning && track.startTime !== null) {
       const elapsed = Math.max(1, networkManager.now() - track.startTime + track.elapsedBeforeStart);
-      networkManager.sendChronoAction({ type: 'TIMER_STOP', trackId: track.trackId, elapsed });
+      networkManager.sendChronoAction({ type: 'TIMER_STOP', trackId: track.trackId, elapsed, eventId: event.id });
     } else {
       networkManager.sendChronoAction({
         type: 'TIMER_START',
         trackId: track.trackId,
         startTime: networkManager.now(),
-        elapsedBeforeStart: track.elapsedBeforeStart
+        elapsedBeforeStart: track.elapsedBeforeStart,
+        eventId: event.id
       });
     }
   };
 
   const handleTrackRelease = (trackId: number) => {
-    networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId });
+    networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId, eventId: event.id });
     networkManager.sendChronoAction({
       type: 'TRACK_ASSIGN',
       trackId,
@@ -483,16 +474,19 @@ export default function AdminDirectView({
     showToast(`Piste ${trackId} libérée.`, 'info');
   };
 
-  const handleAssignToTrack = (trackId: number, participant: Participant) => {
-    networkManager.sendChronoAction({
+  const handleAssignToTrack = (trackId: number, participant: Participant, autoAllocate = false) => {
+    const res = networkManager.sendChronoAction({
       type: 'TRACK_ASSIGN',
       trackId,
       participantId: participant.id,
       participantName: participant.name,
-      eventId: event.id
+      eventId: event.id,
+      autoAllocate
     });
     setAssignTrackId(null);
-    showToast(`${participant.name} placé sur la piste ${trackId}.`, 'success');
+    if (res.ok && res.trackId) {
+      showToast(`${participant.name} placé sur la piste ${res.trackId}.`, 'success');
+    }
   };
 
   const handleLaunchRaffle = async (markLastAbsent = false) => {
@@ -552,7 +546,8 @@ export default function AdminDirectView({
         trackId: track.trackId,
         startTime: networkManager.now(),
         elapsedBeforeStart: nextElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     } else {
       const nextElapsed = Math.max(0, Math.round(track.elapsedBeforeStart + deltaMs));
@@ -560,7 +555,8 @@ export default function AdminDirectView({
         type: 'TIMER_STOP',
         trackId: track.trackId,
         elapsed: nextElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     }
     showToast(`Piste ${track.trackId} : ${deltaMs > 0 ? '+10 s' : '-10 s'}`, 'info');
@@ -1090,7 +1086,7 @@ export default function AdminDirectView({
                       showToast('Toutes les pistes sont occupées.', 'warning');
                       return;
                     }
-                    handleAssignToTrack(free.trackId, p);
+                    handleAssignToTrack(free.trackId, p, true);
                   }}
                 >
                   <Timer size={14} aria-hidden="true" />

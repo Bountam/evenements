@@ -119,19 +119,18 @@ test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregis
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  // Avec 1 seul joueur prêt : Case 1 = Claire Morin, Case 2 = carte d'ajout du 2e joueur + bassin en attente visibles
+  // Avec 1 seul joueur prêt : Case 1 = Claire Morin, Case 2 = carte d'ajout du 2e joueur ;
+  // aucun autre animateur prêt -> le Bassin de départ commun reste masqué
   await expect(page.getByText(/Joueur 1 • Piste/i)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Claire Morin' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toHaveCount(0);
-  const poolCard = page.getByTestId('judge-common-pool');
-  await expect(poolCard).toBeVisible();
-  // Camille Roy (en attente) est dans le bassin, tandis que Sébastien Lavoie (déjà classé) n'y est PAS
-  await expect(poolCard.getByText('Camille Roy')).toBeVisible();
-  await expect(poolCard.getByText('Sébastien Lavoie')).toHaveCount(0);
+  await expect(page.getByTestId('judge-common-pool')).toHaveCount(0);
 
-  // Rejouer un participant déjà classé depuis l'onglet inline « Déjà inscrit / Rejouer » (aucune modale)
+  // Déjà inscrit / Rejouer unifie les inscrits En attente (Camille Roy en haut) et les classés (Sébastien Lavoie)
   await inlineCard.getByRole('button', { name: /Déjà inscrit \/ Rejouer/i }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(inlineCard.getByText('En attente').first()).toBeVisible();
+  await expect(inlineCard.getByRole('button', { name: 'Placer Camille Roy devant vous' })).toBeVisible();
   await page.locator('#juge-replay-search').fill('Sébastien');
   await page.getByRole('button', { name: /Rejouer avec Sébastien Lavoie/i }).click();
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Sébastien Lavoie' })).toBeVisible();
@@ -283,9 +282,12 @@ test('Animateur Juge : 2 cases fixes, assignation 1-tap du bassin et cartes lect
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Claire Morin' })).toBeVisible();
   await expect(page.getByTestId('judge-inline-register-card')).toBeVisible();
 
-  // 2. Clic direct 1-tap sur Camille Roy dans le bassin -> immédiatement placée en Case 2 (Joueur 2)
-  const poolCard = page.getByTestId('judge-common-pool');
-  await poolCard.getByRole('button', { name: /Placer Camille Roy devant vous/i }).click();
+  // 2. Placer Camille Roy (inscrite en attente au kiosque) depuis Déjà inscrit / Rejouer -> Case 2 (Joueur 2)
+  await expect(page.getByTestId('judge-common-pool')).toHaveCount(0);
+  const inlineCard2 = page.getByTestId('judge-inline-register-card');
+  await inlineCard2.getByRole('button', { name: /Déjà inscrit \/ Rejouer/i }).click();
+  await expect(inlineCard2.getByText('En attente').first()).toBeVisible();
+  await inlineCard2.getByRole('button', { name: /Placer Camille Roy devant vous/i }).click();
   await expect(page.getByText(/Joueur 2 • Piste/i)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Camille Roy' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun \(2 joueurs\)/i })).toBeVisible();
@@ -296,7 +298,7 @@ test('Animateur Juge : 2 cases fixes, assignation 1-tap du bassin et cartes lect
   await expect(page.getByText(/Joueur 1 • Piste/i)).toHaveCount(0);
   await expect(page.getByTestId('judge-inline-register-card')).toBeVisible();
 
-  // 4. Autre animateur prêt diffusé sur BroadcastChannel -> clic ajoute sa carte lecture seule EN DESSOUS des 2 cases
+  // 4. Autre animateur prêt diffusé sur BroadcastChannel -> le bassin commun s'affiche (100 % dédié aux autres juges)
   await page.evaluate(async () => {
     const idbReq = indexedDB.open('insertech_events_db');
     const eventId = await new Promise<string>((resolve) => {
@@ -342,6 +344,16 @@ test('Animateur Juge : 2 cases fixes, assignation 1-tap du bassin et cartes lect
   // Retirer Lucie Autre avant départ via son bouton X dédié
   await otherZone.getByRole('button', { name: /Retirer Lucie Autre de la liste/i }).click();
   await expect(page.getByTestId('other-judges-readonly-tracks')).toHaveCount(0);
+
+  // 5. Démarrer puis mettre en pause Camille Roy -> Case 1 (carte d'ajout) et bassin commun sont masqués tant que le temps n'est pas enregistré
+  await page.getByRole('button', { name: 'Démarrer le chronomètre de Camille Roy' }).click();
+  await expect(page.getByTestId('judge-inline-register-card')).toHaveCount(0);
+  await expect(page.getByTestId('judge-common-pool')).toHaveCount(0);
+  await page.waitForTimeout(120);
+  await page.getByRole('button', { name: 'Arrêter Camille Roy' }).click();
+  await expect(page.getByRole('button', { name: 'Enregistrer le temps de Camille Roy' })).toBeVisible();
+  await expect(page.getByTestId('judge-inline-register-card')).toHaveCount(0);
+  await expect(page.getByTestId('judge-common-pool')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

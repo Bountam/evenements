@@ -297,11 +297,10 @@ export function useAllEventsLiveSummaries(events: EventSettings[]) {
         ]);
         if (cancelled) return;
         const records: AllEventRecords = { tickets, technicians, participants, attendees };
-        const tracks = networkManager.tracksState;
         const now = Date.now();
         const next: Record<string, EventLiveSummary> = {};
         for (const evt of events) {
-          next[evt.id] = computeEventLiveSummary(evt, records, tracks, now);
+          next[evt.id] = computeEventLiveSummary(evt, records, networkManager.getTracksForEvent(evt.id), now);
         }
         setSummaries(next);
       } catch {

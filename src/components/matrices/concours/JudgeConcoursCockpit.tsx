@@ -325,79 +325,17 @@ export default function JudgeConcoursCockpit({
   const [savedTrackIds, setSavedTrackIds] = useState<number[]>([]);
   const [results, setResults] = useState<CompletedChallengeResult[]>([]);
 
-  // Pistes réservées à CE juge par le PC hôte (plan v1.9, étape 4) : personne d'autre ne peut y placer un joueur
-  const ownedTracks = useMemo(
-    () =>
-      Object.values(tracks)
-        .filter((t) => t.ownerJudgeId === judgeId)
-        .sort((a, b) => a.trackId - b.trackId),
-    [tracks, judgeId]
-  );
-
-  // Réserver automatiquement 2 pistes libres (2 joueurs maximum devant un juge) ; le PC tranche en cas de course
-  const lastClaimAt = useRef(0);
-  const [claimRetryTick, setClaimRetryTick] = useState(0);
-
-  const getMergedTrackList = (): TrackState[] => {
-    const byId = new Map<number, TrackState>();
-    Object.values(networkManager.tracksState).forEach((t) => {
-      if (t) byId.set(t.trackId, t);
-    });
-    Object.values(tracks).forEach((t) => {
-      if (!t) return;
-      const raw = byId.get(t.trackId);
-      if (t.ownerJudgeId === 'autre-evenement') {
-        byId.set(t.trackId, { ...t });
-      } else if (!raw) {
-        byId.set(t.trackId, t);
-      }
-    });
-    return Array.from(byId.values()).sort((a, b) => a.trackId - b.trackId);
-  };
-
-  const claimFreeTracks = (needed: number): number[] => {
-    if (needed <= 0) return [];
-    const merged = getMergedTrackList();
-    let libres = merged
-      .filter((t) => !t.ownerJudgeId && !t.participantId)
-      .slice(0, needed)
-      .map((t) => t.trackId);
-
-    // Dernier recours : si les 10 pistes semblent toutes réservées, demander au PC hôte le recyclage des pistes vides inactives
-    if (libres.length === 0) {
-      libres = merged
-        .filter((t) => !t.participantId && !t.isRunning && t.ownerJudgeId !== 'autre-evenement')
-        .slice(0, needed)
-        .map((t) => t.trackId);
-    }
-
-    if (libres.length === 0) return [];
-    lastClaimAt.current = Date.now();
-    networkManager.sendChronoAction({ type: 'JUDGE_CLAIM', judgeId, judgeName, trackIds: libres });
-    return libres;
-  };
-
-  useEffect(() => {
-    if (ownedTracks.length >= MAX_TRACKS_PER_JUDGE) return;
-    const elapsed = Date.now() - lastClaimAt.current;
-    if (elapsed < 3000) {
-      const timer = window.setTimeout(() => setClaimRetryTick((n) => n + 1), Math.max(50, 3000 - elapsed));
-      return () => window.clearTimeout(timer);
-    }
-    claimFreeTracks(MAX_TRACKS_PER_JUDGE - ownedTracks.length);
-  }, [tracks, ownedTracks.length, judgeId, judgeName, claimRetryTick]);
-
-  // Refus du PC hôte : relancer immédiatement la réservation si JUDGE_CLAIM échoue, ou prévenir le juge
+  // Mise à jour des erreurs renvoyées par le PC hôte
   useEffect(() => {
     const previous = networkManager.onChronoRejected;
     networkManager.onChronoRejected = (info) => {
-      if (info.actionType === 'JUDGE_CLAIM') {
-        lastClaimAt.current = 0;
-        setClaimRetryTick((n) => n + 1);
-        return;
-      }
+      if (info.actionType === 'JUDGE_CLAIM') return;
       showToast(
-        info.trackId ? `Piste ${info.trackId} déjà prise. Recommencez.` : 'Action refusée par le PC hôte. Recommencez.',
+        info.reason === 'occupee'
+          ? 'Toutes les pistes sont occupées ou ce joueur est déjà sur une piste.'
+          : info.trackId
+            ? `Piste ${info.trackId} déjà prise. Recommencez.`
+            : 'Action refusée par le PC hôte. Recommencez.',
         'warning'
       );
     };
@@ -500,80 +438,74 @@ export default function JudgeConcoursCockpit({
       .sort((a, b) => a.trackId - b.trackId);
   }, [tracks, joinedTrackIds, watchedOtherTrackIds, event.id, judgeId]);
 
-  // Bassin des participants inscrits disponibles : uniquement les participants EN ATTENTE (jamais déjà classés)
+  // Participants déjà inscrits (en attente en haut de liste, puis déjà classés disponibles pour rejouer)
   const activeTrackParticipantIds = useMemo(
     () => new Set(Object.values(tracks).map((t) => t.participantId).filter(Boolean) as string[]),
     [tracks]
   );
 
-  const availablePoolParticipants = useMemo(
-    () => participants.filter((p) => !activeTrackParticipantIds.has(p.id) && !hasValidTime(p)),
-    [participants, activeTrackParticipantIds]
-  );
-
-  // Participants ayant déjà joué et disponibles pour une nouvelle tentative
-  const replayCandidates = useMemo(() => {
+  const existingCandidates = useMemo(() => {
     const q = replaySearch.trim().toLowerCase();
     return participants
-      .filter((p) => hasValidTime(p) && !activeTrackParticipantIds.has(p.id))
+      .filter((p) => !activeTrackParticipantIds.has(p.id))
       .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.postalCode || '').toLowerCase().includes(q))
-      .sort(compareByRank);
+      .sort((a, b) => {
+        const aRanked = hasValidTime(a);
+        const bRanked = hasValidTime(b);
+        if (aRanked !== bRanked) return aRanked ? 1 : -1;
+        if (!aRanked && !bRanked) return (a.registeredAt || 0) - (b.registeredAt || 0);
+        return compareByRank(a, b);
+      });
   }, [participants, activeTrackParticipantIds, replaySearch]);
 
   const myReadyTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart === 0 && !savedTrackIds.includes(t.trackId));
   const myRunningTracks = myTracks.filter((t) => t.isRunning);
   const myPausedUnsavedTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart > 0 && !savedTrackIds.includes(t.trackId));
-  const canAddMorePlayers = myTracks.length < 2 && myRunningTracks.length === 0 && results.length === 0;
+  const hasActiveOrPausedRun = myRunningTracks.length > 0 || myPausedUnsavedTracks.length > 0;
+  const canAddMorePlayers = myTracks.length < 2 && !hasActiveOrPausedRun && results.length === 0;
   const totalCompetitorsToStart =
     myReadyTracks.length +
     otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length;
   const canShowCommonPool =
     registerPanelMode === null &&
-    myRunningTracks.length === 0 &&
-    myPausedUnsavedTracks.length === 0 &&
+    !hasActiveOrPausedRun &&
     results.length === 0 &&
-    (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0);
+    otherReadyTracks.length > 0;
   // Afficher le gros bouton de départ commun uniquement s'il y a plusieurs participants prêts/sélectionnés
   const canLaunchCommonStart =
     registerPanelMode === null &&
-    myRunningTracks.length === 0 &&
-    myPausedUnsavedTracks.length === 0 &&
+    !hasActiveOrPausedRun &&
     results.length === 0 &&
     totalCompetitorsToStart >= 2;
-
-  // Cherche une piste libre déjà réservée au juge, sinon déclenche une réservation synchrone à la demande
-  const findFreeTrack = (): TrackState | undefined =>
-    ownedTracks.find((t) => t.participantId === null) ||
-    Object.values(networkManager.tracksState)
-      .filter((t) => t.ownerJudgeId === judgeId && t.participantId === null)
-      .sort((a, b) => a.trackId - b.trackId)[0];
 
   const assignToFreeTrack = (participant: Participant, preferredSlot?: 0 | 1) => {
     if (myTracks.length >= 2) {
       showToast('Vous contrôlez déjà le maximum de 2 joueurs simultanés.', 'warning');
       return false;
     }
-    let free = findFreeTrack();
-    if (!free) {
-      const claimedIds = claimFreeTracks(MAX_TRACKS_PER_JUDGE - ownedTracks.length);
-      free = findFreeTrack();
-      if (!free && claimedIds.length > 0) {
-        const fallback = networkManager.tracksState[claimedIds[0]];
-        if (fallback && !fallback.participantId && !fallback.isRunning) {
-          free = fallback;
-        }
-      }
-    }
-    if (!free) {
-      showToast(
-        ownedTracks.length === 0
-          ? 'Réservation de vos pistes en cours auprès du PC hôte. Réessayez dans un instant.'
-          : 'Vos pistes sont occupées.',
-        'warning'
-      );
+    const alreadyOnTrack = Object.values(tracks).find((t) => t.participantId === participant.id);
+    if (alreadyOnTrack) {
+      showToast(`${participant.name} est déjà sur la piste ${alreadyOnTrack.trackId}.`, 'info');
       return false;
     }
-    const targetTrackId = free.trackId;
+    const free = Object.values(tracks)
+      .sort((a, b) => a.trackId - b.trackId)
+      .find((t) => !t.participantId && !t.isRunning && (!t.ownerJudgeId || t.ownerJudgeId === judgeId));
+
+    const res = networkManager.sendChronoAction({
+      type: 'TRACK_ASSIGN',
+      trackId: free?.trackId ?? 0,
+      autoAllocate: true,
+      participantId: participant.id,
+      participantName: participant.name,
+      eventId: event.id,
+      judgeId,
+      judgeName
+    });
+    if (!res.ok || !res.trackId) {
+      return false;
+    }
+    const targetTrackId = res.trackId;
     setSlotIds((prev) => {
       const n0 = prev[0] !== null && myTrackById.has(prev[0]) ? prev[0] : null;
       const n1 = prev[1] !== null && myTrackById.has(prev[1]) ? prev[1] : null;
@@ -583,15 +515,6 @@ export default function JudgeConcoursCockpit({
       return [n0, targetTrackId];
     });
     setSavedTrackIds((prev) => prev.filter((id) => id !== targetTrackId));
-    networkManager.sendChronoAction({
-      type: 'TRACK_ASSIGN',
-      trackId: targetTrackId,
-      participantId: participant.id,
-      participantName: participant.name,
-      eventId: event.id,
-      judgeId,
-      judgeName
-    });
     return true;
   };
 
@@ -662,13 +585,12 @@ export default function JudgeConcoursCockpit({
     if (assignToFreeTrack(participant, targetSlot)) {
       setRegisterPanelMode(null);
       setRegisterTargetSlot(null);
-      showToast(`${participant.name} est prêt pour une nouvelle tentative !`, 'success');
-    }
-  };
-
-  const handleAssignWaitingParticipant = (participant: Participant) => {
-    if (assignToFreeTrack(participant)) {
-      showToast(`${participant.name} est prêt devant vous !`, 'success');
+      showToast(
+        hasValidTime(participant)
+          ? `${participant.name} est prêt pour une nouvelle tentative !`
+          : `${participant.name} est prêt devant vous !`,
+        'success'
+      );
     }
   };
 
@@ -690,7 +612,8 @@ export default function JudgeConcoursCockpit({
       trackId: track.trackId,
       startTime: networkManager.now(),
       elapsedBeforeStart: track.elapsedBeforeStart,
-      penaltyMs: track.penaltyMs ?? 0
+      penaltyMs: track.penaltyMs ?? 0,
+      eventId: event.id
     });
   };
 
@@ -701,7 +624,8 @@ export default function JudgeConcoursCockpit({
       type: 'TIMER_STOP',
       trackId: track.trackId,
       elapsed: elapsedMs,
-      penaltyMs: track.penaltyMs ?? 0
+      penaltyMs: track.penaltyMs ?? 0,
+      eventId: event.id
     });
   };
 
@@ -712,7 +636,8 @@ export default function JudgeConcoursCockpit({
       trackId: track.trackId,
       startTime: networkManager.now(),
       elapsedBeforeStart: track.elapsedBeforeStart,
-      penaltyMs: track.penaltyMs ?? 0
+      penaltyMs: track.penaltyMs ?? 0,
+      eventId: event.id
     });
   };
 
@@ -735,7 +660,8 @@ export default function JudgeConcoursCockpit({
     networkManager.sendChronoAction({
       type: 'TIMER_START_BATCH',
       trackIds: allToStart,
-      startTime: networkManager.now()
+      startTime: networkManager.now(),
+      eventId: event.id
     });
     setJoinedTrackIds([]);
   };
@@ -751,7 +677,8 @@ export default function JudgeConcoursCockpit({
         trackId: track.trackId,
         startTime: networkManager.now(),
         elapsedBeforeStart: nextElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     } else {
       const floorMs = track.elapsedBeforeStart > 0 ? MIN_VALID_TIME_MS : 0;
@@ -760,7 +687,8 @@ export default function JudgeConcoursCockpit({
         type: 'TIMER_STOP',
         trackId: track.trackId,
         elapsed: nextElapsed,
-        penaltyMs: nextPenaltyMs
+        penaltyMs: nextPenaltyMs,
+        eventId: event.id
       });
     }
     showToast(`Piste ${track.trackId} : ${deltaMs > 0 ? '+10 s' : '-10 s'}`, 'info');
@@ -1029,7 +957,7 @@ export default function JudgeConcoursCockpit({
             className="px-2 min-h-10 h-auto py-1.5 leading-tight"
           >
             <RotateCcw size={14} className="shrink-0" aria-hidden="true" />
-            <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
+            <span>Déjà inscrit / Rejouer ({existingCandidates.length})</span>
           </Button>
         </div>
       </div>
@@ -1068,7 +996,7 @@ export default function JudgeConcoursCockpit({
                 <div className="space-y-3">
                   <div className="relative">
                     <label htmlFor="juge-replay-search" className="sr-only">
-                      Rechercher un joueur ayant déjà joué
+                      Rechercher un participant déjà inscrit
                     </label>
                     <Search
                       size={14}
@@ -1080,24 +1008,25 @@ export default function JudgeConcoursCockpit({
                       type="text"
                       value={replaySearch}
                       onChange={(e) => setReplaySearch(e.target.value)}
-                      placeholder="Rechercher un participant déjà classé"
+                      placeholder="Rechercher un participant"
                       className={`${fieldInputClass} pl-9`}
                     />
                   </div>
 
                   <p className="text-xs text-app-text-muted">
-                    Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
+                    Les participants inscrits au kiosque apparaissent en haut (En attente), suivis des joueurs déjà classés qui souhaitent rejouer.
                   </p>
 
-                  {replayCandidates.length === 0 ? (
+                  {existingCandidates.length === 0 ? (
                     <EmptyState
                       icon={Trophy}
-                      title="Aucun participant déjà classé disponible"
-                      description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
+                      title="Aucun participant disponible"
+                      description="Les participants inscrits au kiosque et ceux ayant déjà enregistré un temps qui ne sont pas sur une piste apparaîtront ici."
                     />
                   ) : (
                     <div className="space-y-2">
-                      {replayCandidates.map((p) => {
+                      {existingCandidates.map((p) => {
+                        const isRanked = hasValidTime(p);
                         const rank = liveRankMap.get(p.id);
                         return (
                           <div
@@ -1106,23 +1035,37 @@ export default function JudgeConcoursCockpit({
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
+                                {isRanked ? (
+                                  rank ? <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge> : null
+                                ) : (
+                                  <Badge tone="primary">En attente</Badge>
+                                )}
                                 <span className="font-display font-bold text-sm text-app-text truncate">
                                   {p.name}
                                 </span>
                               </div>
-                              <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
-                                Meilleur temps : {formatTime(p.timeMs!)}
-                              </span>
+                              {isRanked ? (
+                                <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
+                                  Meilleur temps : {formatTime(p.timeMs!)}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-app-text-muted block mt-0.5">
+                                  Inscrit • pas encore de temps
+                                </span>
+                              )}
                             </div>
                             <Button
                               size="sm"
                               variant="primary"
                               onClick={() => handleSelectReplayParticipant(p)}
-                              aria-label={`Rejouer avec ${p.name}`}
+                              aria-label={isRanked ? `Rejouer avec ${p.name}` : `Placer ${p.name} devant vous`}
                             >
-                              <RotateCcw size={14} aria-hidden="true" />
-                              <span>Rejouer</span>
+                              {isRanked ? (
+                                <RotateCcw size={14} aria-hidden="true" />
+                              ) : (
+                                <UserPlus size={14} aria-hidden="true" />
+                              )}
+                              <span>{isRanked ? 'Rejouer' : 'Placer'}</span>
                             </Button>
                           </div>
                         );
@@ -1248,7 +1191,7 @@ export default function JudgeConcoursCockpit({
             </div>
           )}
 
-          {/* Bassin de départ commun (uniquement les joueurs en attente + prêts chez d'autres animateurs) */}
+          {/* Bassin de départ commun (uniquement les joueurs prêts chez d'autres animateurs pour un départ commun) */}
           {canShowCommonPool && (
             <Card padding="md" className="space-y-3" data-testid="judge-common-pool">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1259,65 +1202,36 @@ export default function JudgeConcoursCockpit({
                   </h3>
                 </div>
                 <span className="text-xs text-app-text-muted">
-                  Participants en attente et animateurs prêts
+                  Joueurs prêts chez un autre animateur ({otherReadyTracks.length})
                 </span>
               </div>
 
-              {otherReadyTracks.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-app-primary-ink">
-                    Prêts chez d&apos;autres animateurs ({otherReadyTracks.length})
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {otherReadyTracks.map((t) => {
-                      const checked = joinedTrackIds.includes(t.trackId);
-                      return (
-                        <button
-                          key={t.trackId}
-                          type="button"
-                          aria-pressed={checked}
-                          onClick={() => toggleJoinTrack(t.trackId)}
-                          className={`min-h-12 p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                            checked
-                              ? 'bg-app-primary-soft border-primary text-app-text'
-                              : 'bg-app-input border-app-card-border text-app-text-muted'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <span className="text-sm font-bold block text-app-text truncate">{t.participantName}</span>
-                            <span className="text-micro block truncate">
-                              Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
-                            </span>
-                          </div>
-                          {checked && <Check size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {availablePoolParticipants.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-app-text-muted">
-                    Participants en attente ({availablePoolParticipants.length}) — touchez pour placer devant vous
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {availablePoolParticipants.slice(0, 12).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleAssignWaitingParticipant(p)}
-                        aria-label={`Placer ${p.name} devant vous`}
-                        className="min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors bg-app-input text-app-text border-app-card-border hover:border-primary hover:bg-app-primary-soft/50"
-                      >
-                        <UserPlus size={14} className="text-app-primary-ink shrink-0" aria-hidden="true" />
-                        <span>{p.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {otherReadyTracks.map((t) => {
+                  const checked = joinedTrackIds.includes(t.trackId);
+                  return (
+                    <button
+                      key={t.trackId}
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() => toggleJoinTrack(t.trackId)}
+                      className={`min-h-12 p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-app-primary-soft border-primary text-app-text'
+                          : 'bg-app-input border-app-card-border text-app-text-muted'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="text-sm font-bold block text-app-text truncate">{t.participantName}</span>
+                        <span className="text-micro block truncate">
+                          Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
+                        </span>
+                      </div>
+                      {checked && <Check size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
             </Card>
           )}
 
