@@ -90,6 +90,8 @@ interface TeardownMatrixProps {
   onTabChange?: (tab: string) => void;
   // Pastilles d'état des onglets de régie (chronos en marche, file d'attente, tirage)
   onTabBadgesChange?: (badges: Record<string, TabBadge>) => void;
+  // Mode aperçu réduit (Admin) : suit la fenêtre Écran Public maître sans décoder une 2e vidéo 4K
+  isPublicPreview?: boolean;
 }
 
 // Fanfare sonore Web Audio API lors d'un nouveau record (1re place)
@@ -123,7 +125,8 @@ export default function TeardownMatrix({
   judgeId,
   judgeName,
   onTabChange,
-  onTabBadgesChange
+  onTabBadgesChange,
+  isPublicPreview = false
 }: TeardownMatrixProps) {
   // 1. États principaux
   const holidayEnabled = useHolidayMode(event);
@@ -1192,9 +1195,11 @@ export default function TeardownMatrix({
 
                 {/* Vitrine dynamique : Prix, 2 vidéos locales et capsules de sensibilisation */}
                 <PublicEngagementShowcase
+                  eventId={event.id}
                   prizes={prizes}
                   config={publicMediaConfig}
                   holidayMode={holidayEnabled}
+                  isPreview={isPublicPreview}
                 />
               </div>
             </div>
@@ -1351,10 +1356,12 @@ export default function TeardownMatrix({
 
                 {/* Vitrine dynamique : Prix, vidéos et capsules d'impact */}
                 <PublicEngagementShowcase
+                  eventId={event.id}
                   prizes={prizes}
                   config={publicMediaConfig}
                   holidayMode={holidayEnabled}
                   compact={true}
+                  isPreview={isPublicPreview}
                 />
               </div>
             </div>

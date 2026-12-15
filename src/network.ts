@@ -34,6 +34,13 @@ import { getNatifMaj } from './native/android';
 import { getDeviceRole, matchesPin, PinAttemptTracker, readEventPinLock, readLocked } from './utils/modeLock';
 import { sauvegarderMaintenant } from './utils/sqliteBackup';
 import {
+  applyRemotePublicShowcaseState,
+  getLatestPublicShowcaseState,
+  registerPublicShowcaseLanTransport,
+  requestPublicShowcaseState,
+  type PublicShowcaseState
+} from './utils/publicShowcaseSync';
+import {
   getIfixitGuideDetail,
   searchIfixitGuides,
   setIfixitRelay,
@@ -114,6 +121,8 @@ export type NetworkMessage =
       erreur?: string;
     }
   | { type: 'ZIM_IMAGE'; requestId: string; stepIndex: number; imageIndex: number; dataUrl: string }
+  | { type: 'PUBLIC_SHOWCASE_STATE'; state: PublicShowcaseState }
+  | { type: 'PUBLIC_SHOWCASE_REQUEST'; eventId: string }
   | MessageMaj;
 
 export type IfixitResultMessage = Extract<NetworkMessage, { type: 'IFIXIT_RESULT' }>;
@@ -301,6 +310,21 @@ class P2PNetworkManager {
           }
         };
       }
+
+      registerPublicShowcaseLanTransport({
+        broadcastState: (state) => {
+          if (this.role === 'host') {
+            this.broadcast({ type: 'PUBLIC_SHOWCASE_STATE', state });
+          } else if (this.role === 'client') {
+            this.sendToHost({ type: 'PUBLIC_SHOWCASE_STATE', state });
+          }
+        },
+        requestState: (reqEventId) => {
+          if (this.role === 'client') {
+            this.sendToHost({ type: 'PUBLIC_SHOWCASE_REQUEST', eventId: reqEventId });
+          }
+        }
+      });
     }
   }
 
@@ -1026,6 +1050,10 @@ class P2PNetworkManager {
       type: 'CHRONO_ACTION',
       message: { type: 'TRACKS_STATE_SYNC', tracks: this.tracksFor(eventId) }
     });
+    const latestShowcase = getLatestPublicShowcaseState(eventId);
+    if (latestShowcase) {
+      conn.send({ type: 'PUBLIC_SHOWCASE_STATE', state: latestShowcase });
+    }
     await this.pushRelevantGuidesForTickets(tickets as RepairTicket[], conn);
   }
 
@@ -1616,6 +1644,24 @@ class P2PNetworkManager {
           }
           break;
         }
+
+        case 'PUBLIC_SHOWCASE_STATE':
+          if (msg.state?.eventId === eventId) {
+            applyRemotePublicShowcaseState(msg.state);
+            this.broadcastExcept(conn, msg);
+          }
+          break;
+
+        case 'PUBLIC_SHOWCASE_REQUEST': {
+          const reqEventId = msg.eventId === eventId ? msg.eventId : eventId;
+          const cached = getLatestPublicShowcaseState(reqEventId);
+          if (cached && conn.open) {
+            conn.send({ type: 'PUBLIC_SHOWCASE_STATE', state: cached });
+          } else {
+            requestPublicShowcaseState(reqEventId);
+          }
+          break;
+        }
       }
     } else if (this.role === 'client') {
       // --- PARTIE CLIENT ---
@@ -1787,6 +1833,14 @@ class P2PNetworkManager {
 
         case 'CHRONO_REJECTED':
           this.onChronoRejected?.({ actionType: msg.actionType, trackId: msg.trackId, reason: msg.reason });
+          break;
+
+        case 'PUBLIC_SHOWCASE_STATE':
+          applyRemotePublicShowcaseState(msg.state);
+          break;
+
+        case 'PUBLIC_SHOWCASE_REQUEST':
+          requestPublicShowcaseState(msg.eventId);
           break;
 
         case 'PIN_RESULT': {
@@ -2067,6 +2121,9 @@ class P2PNetworkManager {
         // Piste prise pour un autre événement : la tablette la voit occupée, sans le nom du joueur
         return { ...msg, message: { ...action, participantName: null, participantId: action.participantId ? 'autre-evenement' : null } };
       }
+    }
+    if (msg.type === 'PUBLIC_SHOWCASE_STATE') {
+      return msg.state?.eventId === connEventId ? msg : null;
     }
     return msg;
   }

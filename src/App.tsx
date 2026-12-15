@@ -325,14 +325,22 @@ export default function App() {
     }
   }, [currentTab]);
 
-  // Ouvrir l'écran public dans une fenêtre séparée (à glisser sur le projecteur)
+  const publicWindowRef = useRef<Window | null>(null);
+
+  // Ouvrir l'écran public dans une fenêtre séparée (une seule instance réutilisée si déjà ouverte)
   const handleOpenPublicWindow = () => {
+    if (publicWindowRef.current && !publicWindowRef.current.closed) {
+      publicWindowRef.current.focus();
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.set('vue', 'public');
     url.hash = '';
     const publicWindow = window.open(url.toString(), 'insertech_ecran_public', 'popup,width=1280,height=720');
     if (!publicWindow) {
       showToast("La fenêtre a été bloquée par le navigateur. Autorisez les fenêtres surgissantes pour cette page.", 'warning');
+    } else {
+      publicWindowRef.current = publicWindow;
     }
   };
 
@@ -1804,7 +1812,7 @@ export default function App() {
 
   // Rendu de la vue active
   if (activeEvent) {
-    const renderMatrix = (forcedTab?: string) => {
+    const renderMatrix = (forcedTab?: string, isPublicPreview = false) => {
       const effectiveTab = forcedTab ?? currentTab;
       if (activeEvent.type === 'reparothon') {
         return (
@@ -1828,6 +1836,7 @@ export default function App() {
             judgeName={IS_TABLET ? (mobileVolunteerName || 'Animateur Juge') : 'Laptop Admin'}
             onTabChange={setCurrentTab}
             onTabBadgesChange={setTabBadges}
+            isPublicPreview={isPublicPreview}
           />
         );
       }
@@ -1948,7 +1957,7 @@ export default function App() {
                     onOpenPublicWindow={handleOpenPublicWindow}
                     onEnterFullscreen={() => setIsPublicFullscreenMode(true)}
                   >
-                    {renderMatrix('public')}
+                    {renderMatrix('public', true)}
                   </AdminPublicControlView>
                 )
               )}
@@ -2033,7 +2042,7 @@ export default function App() {
               </div>
             </div>
             <div className="rounded-2xl border border-app-card-border bg-app-bg p-2 sm:p-3 overflow-hidden">
-              {showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public' ? renderMatrix('public') : null}
+              {showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public' ? renderMatrix('public', true) : null}
             </div>
           </div>
         </Modal>

@@ -3,11 +3,15 @@ import {
   Award,
   Briefcase,
   Building2,
+  Film,
   GraduationCap,
   HeartHandshake,
   Laptop,
   Leaf,
+  Monitor,
   MonitorCheck,
+  Pause,
+  Play,
   Recycle,
   ShoppingBag,
   Users,
@@ -30,6 +34,16 @@ import {
   onPublicMediaChange
 } from '../../utils/publicMedia';
 import { resolvePublicCapsules } from '../../data/insertechImpactFacts';
+import {
+  announcePublicShowcaseClosed,
+  formatMediaTime,
+  getLatestPublicShowcaseState,
+  publishPublicShowcaseState,
+  requestPublicShowcaseState,
+  subscribePublicShowcaseRequests,
+  subscribePublicShowcaseState,
+  type PublicShowcaseState
+} from '../../utils/publicShowcaseSync';
 import { HolidayFestiveCornerBadge, HolidaySnowCap } from './HolidayDecorations';
 import PrizeCard from './PrizeCard';
 
@@ -67,17 +81,21 @@ function readPinnedQuerySlide(): PublicShowcaseSlideId | null {
 }
 
 interface PublicEngagementShowcaseProps {
+  eventId?: string;
   prizes: ContestPrizes;
   config: PublicMediaShowcaseConfig;
   holidayMode?: boolean;
   compact?: boolean;
+  isPreview?: boolean;
 }
 
 export default function PublicEngagementShowcase({
+  eventId,
   prizes,
   config,
   holidayMode = false,
-  compact = false
+  compact = false,
+  isPreview = false
 }: PublicEngagementShowcaseProps) {
   const shouldReduceMotion = useReducedMotion();
   const [mediaMap, setMediaMap] = useState<Record<PublicMediaSlotId, PublicMediaItem | null>>({
@@ -91,6 +109,21 @@ export default function PublicEngagementShowcase({
   const [pinnedQuerySlide] = useState<PublicShowcaseSlideId | null>(() => readPinnedQuerySlide());
   const [slideIndex, setSlideIndex] = useState(0);
   const [videoStarted, setVideoStarted] = useState(false);
+  const [remoteState, setRemoteState] = useState<PublicShowcaseState | null>(() =>
+    eventId ? getLatestPublicShowcaseState(eventId) : null
+  );
+  const masterIdRef = useRef<string>(`showcase-${Math.random().toString(36).slice(2, 10)}`);
+  const masterRole = useMemo<'projector' | 'console' | 'mobile'>(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('vue=public')) {
+      return 'projector';
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !document.fullscreenElement) {
+      return 'mobile';
+    }
+    return 'console';
+  }, []);
+  const posterBySlotRef = useRef<Partial<Record<PublicMediaSlotId, { sig: string; dataUrl: string }>>>({});
+  const lastBroadcastedPosterKeyRef = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoProgressedRef = useRef(false);
   const lastMediaActivityRef = useRef(0);
@@ -172,6 +205,18 @@ export default function PublicEngagementShowcase({
     return map;
   }, [resolvedCapsules]);
 
+  const hasFreshExternalMaster = Boolean(
+    eventId &&
+      remoteState &&
+      remoteState.eventId === eventId &&
+      remoteState.masterId !== masterIdRef.current &&
+      Date.now() - (remoteState.receivedAt ?? remoteState.updatedAt) < 4500
+  );
+  // 1 seule instance maître réelle : la fenêtre projecteur a toujours la priorité sur tout aperçu
+  const isMaster =
+    !isPreview && !(masterRole !== 'projector' && hasFreshExternalMaster && remoteState?.masterRole === 'projector');
+  const isMirroringLiveMaster = !isMaster && hasFreshExternalMaster;
+
   const slides = useMemo<PublicShowcaseSlideId[]>(() => {
     const ordered = normalizePublicSlideOrder(config.slideOrder);
     const activeList = ordered.filter((id) => {
@@ -194,16 +239,139 @@ export default function PublicEngagementShowcase({
       if (pinnedQuerySlide === 'video-2' && !videoUrls['video-2']) return 'prizes';
       return pinnedQuerySlide;
     }
+    if (isMirroringLiveMaster && remoteState?.activeSlideId) {
+      return remoteState.activeSlideId;
+    }
     return slides[slideIndex] || 'prizes';
-  }, [pinnedQuerySlide, slides, slideIndex, videoUrls]);
+  }, [pinnedQuerySlide, slides, slideIndex, videoUrls, isMirroringLiveMaster, remoteState?.activeSlideId]);
 
   const advanceSlide = useCallback(() => {
-    if (pinnedQuerySlide || slides.length <= 1) return;
+    if (pinnedQuerySlide || isMirroringLiveMaster || slides.length <= 1) return;
     setSlideIndex((prev) => (prev + 1) % slides.length);
-  }, [pinnedQuerySlide, slides.length]);
+  }, [pinnedQuerySlide, isMirroringLiveMaster, slides.length]);
 
   const activeVideoUrl =
-    currentSlide === 'video-1' || currentSlide === 'video-2' ? videoUrls[currentSlide] : null;
+    !isMirroringLiveMaster && (currentSlide === 'video-1' || currentSlide === 'video-2') ? videoUrls[currentSlide] : null;
+
+  // Écouter l'état diffusé par l'instance maître (lorsqu'on est en mode aperçu ou mobile)
+  useEffect(() => {
+    if (!eventId || (isMaster && masterRole === 'projector')) return;
+    setRemoteState(getLatestPublicShowcaseState(eventId));
+    requestPublicShowcaseState(eventId);
+    const unsub = subscribePublicShowcaseState((nextState, targetEventId) => {
+      if (targetEventId !== eventId) return;
+      if (!nextState) {
+        setRemoteState(null);
+      } else if (nextState.masterId !== masterIdRef.current) {
+        setRemoteState(nextState);
+      }
+    });
+    const stalenessCheck = window.setInterval(() => {
+      setRemoteState((prev) =>
+        prev && Date.now() - (prev.receivedAt ?? prev.updatedAt) >= 4500 ? null : prev
+      );
+    }, 2000);
+    return () => {
+      unsub();
+      window.clearInterval(stalenessCheck);
+    };
+  }, [eventId, isMaster, masterRole]);
+
+  const capturePosterForSlot = useCallback(
+    (el: HTMLVideoElement, slotId: PublicMediaSlotId): string | undefined => {
+      const item = mediaMap[slotId];
+      const sig = `${item?.updatedAt ?? 0}:${item?.fileName ?? ''}`;
+      const existing = posterBySlotRef.current[slotId];
+      if (existing && existing.sig === sig) {
+        return existing.dataUrl;
+      }
+      if (!el || el.videoWidth <= 0 || el.videoHeight <= 0) return undefined;
+      try {
+        const maxW = 480;
+        const scale = Math.min(1, maxW / el.videoWidth);
+        const w = Math.max(1, Math.round(el.videoWidth * scale));
+        const h = Math.max(1, Math.round(el.videoHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return undefined;
+        ctx.drawImage(el, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        posterBySlotRef.current[slotId] = { sig, dataUrl };
+        return dataUrl;
+      } catch {
+        return undefined;
+      }
+    },
+    [mediaMap]
+  );
+
+  const publishMasterState = useCallback(
+    (forceIncludePoster = false) => {
+      if (!isMaster || !eventId) return;
+      let videoPayload: PublicShowcaseState['video'];
+      if (currentSlide === 'video-1' || currentSlide === 'video-2') {
+        const slotId = currentSlide;
+        const item = mediaMap[slotId];
+        const el = videoRef.current;
+        const sigKey = `${eventId}:${slotId}:${item?.updatedAt ?? 0}:${item?.fileName ?? ''}`;
+        const poster = el ? capturePosterForSlot(el, slotId) : posterBySlotRef.current[slotId]?.dataUrl;
+        const shouldSendPoster = Boolean(poster && (forceIncludePoster || lastBroadcastedPosterKeyRef.current !== sigKey));
+        if (shouldSendPoster) {
+          lastBroadcastedPosterKeyRef.current = sigKey;
+        }
+        videoPayload = {
+          slotId,
+          fileName: item?.fileName,
+          currentTime: el && Number.isFinite(el.currentTime) ? el.currentTime : 0,
+          duration: el && Number.isFinite(el.duration) ? el.duration : 0,
+          isPlaying: Boolean(el && !el.paused && !el.ended),
+          ...(shouldSendPoster ? { posterDataUrl: poster } : {})
+        };
+      }
+      publishPublicShowcaseState({
+        eventId,
+        masterId: masterIdRef.current,
+        masterRole,
+        activeSlideId: currentSlide,
+        slideIndex,
+        slideCount: slides.length,
+        updatedAt: Date.now(),
+        ...(videoPayload ? { video: videoPayload } : {})
+      });
+    },
+    [isMaster, eventId, masterRole, currentSlide, slideIndex, slides.length, mediaMap, capturePosterForSlot]
+  );
+
+  // Diffuser immédiatement l'état à chaque changement de diapositive et répondre aux demandes des aperçus
+  useEffect(() => {
+    if (!isMaster || !eventId) return;
+    publishMasterState(false);
+    const heartbeat = window.setInterval(
+      () => publishMasterState(false),
+      currentSlide === 'video-1' || currentSlide === 'video-2' ? 500 : 2000
+    );
+    const unsubRequests = subscribePublicShowcaseRequests((reqEventId) => {
+      if (reqEventId === eventId) {
+        publishMasterState(true);
+      }
+    });
+    return () => {
+      window.clearInterval(heartbeat);
+      unsubRequests();
+    };
+  }, [isMaster, eventId, currentSlide, publishMasterState]);
+
+  useEffect(() => {
+    if (!isMaster || !eventId) return;
+    const handleClose = () => announcePublicShowcaseClosed(eventId, masterIdRef.current);
+    window.addEventListener('beforeunload', handleClose);
+    return () => {
+      window.removeEventListener('beforeunload', handleClose);
+      announcePublicShowcaseClosed(eventId, masterIdRef.current);
+    };
+  }, [isMaster, eventId]);
 
   const tryPlayVideo = useCallback((el: HTMLVideoElement | null) => {
     if (!el || el.ended) return;
@@ -232,12 +400,12 @@ export default function PublicEngagementShowcase({
     tryPlayVideo(el);
   }, [activeVideoUrl, currentSlide, tryPlayVideo]);
 
-  // Rotation automatique :
+  // Rotation automatique (uniquement lorsque cette instance n'est pas le miroir d'une fenêtre maître) :
   // - Diapositives Prix et Capsules : durée configurable (8 s / 12 s / 16 s)
   // - Vidéo locale (incluant MP4 4K longs) : aucun minuteur fixe — attend 100 % l'événement natif `onEnded`.
   //   Un garde-fou ne déclenche qu'en cas de fichier muet/bloqué (readyState === 0 sans aucune activité pendant 45 s).
   useEffect(() => {
-    if (pinnedQuerySlide || slides.length <= 1) return;
+    if (pinnedQuerySlide || isMirroringLiveMaster || slides.length <= 1) return;
     if (activeVideoUrl) {
       if (videoStarted) return;
       const watchdog = window.setInterval(() => {
@@ -253,7 +421,16 @@ export default function PublicEngagementShowcase({
       advanceSlide();
     }, config.slideDurationSec * 1000);
     return () => window.clearTimeout(timer);
-  }, [currentSlide, activeVideoUrl, videoStarted, config.slideDurationSec, slides.length, pinnedQuerySlide, advanceSlide]);
+  }, [
+    currentSlide,
+    activeVideoUrl,
+    videoStarted,
+    config.slideDurationSec,
+    slides.length,
+    pinnedQuerySlide,
+    isMirroringLiveMaster,
+    advanceSlide
+  ]);
 
   const isVideoSlide = currentSlide === 'video-1' || currentSlide === 'video-2';
 
@@ -320,14 +497,79 @@ export default function PublicEngagementShowcase({
           }
         };
 
+  const renderVideoMirror = (slotId: PublicMediaSlotId) => {
+    const synced = remoteState?.video?.slotId === slotId ? remoteState.video : undefined;
+    const duration = synced?.duration && Number.isFinite(synced.duration) ? synced.duration : 0;
+    const currentTime = synced?.currentTime && Number.isFinite(synced.currentTime) ? synced.currentTime : 0;
+    const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+    const label = synced?.fileName || mediaMap[slotId]?.fileName || (slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2');
+
+    return (
+      <div
+        data-testid="public-video-mirror"
+        className="relative holiday-frosted-card rounded-2xl border-2 border-primary/45 bg-app-card shadow-md flex-1 min-h-0 h-full flex flex-col p-0 [--radius-outer:1rem] [--radius-pad:0.125rem]"
+      >
+        <div className="relative flex-1 min-h-0 h-full rounded-concentric overflow-hidden bg-app-surface-subtle flex items-center justify-center">
+          {synced?.posterDataUrl ? (
+            <img
+              src={synced.posterDataUrl}
+              alt={label}
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-2 text-app-text-muted p-4 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-app-primary-soft border border-app-primary-soft-border flex items-center justify-center text-app-primary-ink">
+                <Film size={24} aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
+          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-app-card/90 border border-app-primary-soft-border text-app-primary-ink text-xs font-bold shadow-xs">
+            <Monitor size={13} aria-hidden="true" />
+            <span>Lecture en cours sur l'Écran Public</span>
+          </div>
+
+          <div className="absolute inset-x-0 bottom-0 bg-app-card/95 border-t border-app-card-border px-3 py-2 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-display font-bold text-app-text min-w-0 truncate">
+                {synced?.isPlaying ? (
+                  <Play size={12} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+                ) : (
+                  <Pause size={12} className="text-app-text-muted shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">{label}</span>
+              </span>
+              <span className="font-mono font-bold text-app-text-muted tabular-nums shrink-0">
+                {formatMediaTime(currentTime)} / {formatMediaTime(duration)}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-app-surface-subtle overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderVideoSlide = (slotId: PublicMediaSlotId) => {
+    if (isMirroringLiveMaster) {
+      return renderVideoMirror(slotId);
+    }
     const url = videoUrls[slotId];
     if (!url) return null;
 
-    const markVideoActive = () => {
+    const markVideoActive = (el?: HTMLVideoElement | null) => {
       videoProgressedRef.current = true;
       lastMediaActivityRef.current = Date.now();
       setVideoStarted(true);
+      if (el) {
+        capturePosterForSlot(el, slotId);
+      }
+      publishMasterState(false);
     };
 
     const markBufferingActivity = () => {
@@ -353,20 +595,24 @@ export default function PublicEngagementShowcase({
             onWaiting={markBufferingActivity}
             onStalled={markBufferingActivity}
             onLoadedMetadata={(e) => {
-              markVideoActive();
+              markVideoActive(e.currentTarget);
               tryPlayVideo(e.currentTarget);
             }}
             onLoadedData={(e) => {
-              markVideoActive();
+              markVideoActive(e.currentTarget);
               tryPlayVideo(e.currentTarget);
             }}
             onCanPlay={(e) => {
-              markVideoActive();
+              markVideoActive(e.currentTarget);
               tryPlayVideo(e.currentTarget);
             }}
-            onPlay={markVideoActive}
-            onPlaying={markVideoActive}
-            onTimeUpdate={markVideoActive}
+            onPlay={(e) => markVideoActive(e.currentTarget)}
+            onPause={() => publishMasterState(false)}
+            onPlaying={(e) => markVideoActive(e.currentTarget)}
+            onTimeUpdate={() => {
+              videoProgressedRef.current = true;
+              lastMediaActivityRef.current = Date.now();
+            }}
             onEnded={advanceSlide}
             onError={(e) => {
               const mediaError = e.currentTarget.error;
@@ -442,7 +688,7 @@ export default function PublicEngagementShowcase({
                 <motion.div
                   key={`${capsule.id}-metric-${idx}`}
                   {...staggerProps(0.165 + idx * 0.06, 12)}
-                  className={`rounded-xl border flex flex-col justify-start items-start showcase-capsule-metric min-h-0 min-w-0 ${
+                  className={`rounded-xl border flex flex-col justify-start items-center text-center showcase-capsule-metric min-h-0 min-w-0 ${
                     isAccent
                       ? 'bg-accent-soft/45 border-accent-border/75'
                       : 'bg-app-primary-soft/45 border-app-primary-soft-border/80'
@@ -450,13 +696,13 @@ export default function PublicEngagementShowcase({
                 >
                   <div
                     aria-hidden="true"
-                    className={`showcase-capsule-metric-illus rounded-xl border bg-app-card flex items-center justify-center shrink-0 shadow-xs ${
+                    className={`showcase-capsule-metric-illus rounded-2xl border bg-app-card flex items-center justify-center shrink-0 shadow-xs mx-auto ${
                       isAccent
                         ? 'border-accent-border text-accent'
                         : 'border-app-primary-soft-border text-app-primary-ink'
                     }`}
                   >
-                    <MetricIcon className="w-[58%] h-[58%]" strokeWidth={2.2} />
+                    <MetricIcon className="w-[62%] h-[62%]" strokeWidth={2.1} />
                   </div>
                   <span
                     className={`font-display font-black tracking-tight tabular-nums showcase-capsule-metric-val ${

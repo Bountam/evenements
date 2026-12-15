@@ -229,7 +229,15 @@ function JudgeTrackCard({
   );
 }
 
-function OtherJudgeTrackCard({ track }: { track: TrackState }) {
+function OtherJudgeTrackCard({
+  track,
+  canRemove = false,
+  onRemove
+}: {
+  track: TrackState;
+  canRemove?: boolean;
+  onRemove?: (trackId: number) => void;
+}) {
   const elapsed = useTrackElapsed(track);
   const statusTone = track.isRunning ? 'primary' : elapsed > 0 ? 'success' : 'neutral';
   const statusLabel = track.isRunning ? 'En cours' : elapsed > 0 ? 'Arrêté' : 'Prêt';
@@ -247,10 +255,22 @@ function OtherJudgeTrackCard({ track }: { track: TrackState }) {
           {track.participantName}
         </p>
       </div>
-      <div className="px-2.5 py-1.5 rounded-xl bg-app-input border border-app-card-border shrink-0">
-        <span className="font-mono font-black text-base sm:text-lg text-app-text tabular-nums">
-          {formatTime(elapsed)}
-        </span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <div className="px-2.5 py-1.5 rounded-xl bg-app-input border border-app-card-border shrink-0">
+          <span className="font-mono font-black text-base sm:text-lg text-app-text tabular-nums">
+            {formatTime(elapsed)}
+          </span>
+        </div>
+        {canRemove && onRemove && (
+          <button
+            type="button"
+            onClick={() => onRemove(track.trackId)}
+            aria-label={`Retirer ${track.participantName || 'ce joueur'} de la liste`}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-app-text-muted hover:text-app-text hover:bg-app-input cursor-pointer shrink-0"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </Card>
   );
@@ -283,6 +303,8 @@ export default function JudgeConcoursCockpit({
   onUpdateParticipantTime
 }: JudgeConcoursCockpitProps) {
   const [registerPanelMode, setRegisterPanelMode] = useState<'new' | 'replay' | null>(null);
+  const [registerTargetSlot, setRegisterTargetSlot] = useState<0 | 1 | null>(null);
+  const [slotIds, setSlotIds] = useState<[number | null, number | null]>([null, null]);
   const [replaySearch, setReplaySearch] = useState('');
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [participantFilter, setParticipantFilter] = useState<'all' | 'ranked' | 'waiting'>('all');
@@ -298,7 +320,6 @@ export default function JudgeConcoursCockpit({
     stepIndex: 0,
     totalSteps: 4
   });
-  const [selectedPoolIds, setSelectedPoolIds] = useState<string[]>([]);
   const [joinedTrackIds, setJoinedTrackIds] = useState<number[]>([]);
   const [watchedOtherTrackIds, setWatchedOtherTrackIds] = useState<number[]>([]);
   const [savedTrackIds, setSavedTrackIds] = useState<number[]>([]);
@@ -403,7 +424,7 @@ export default function JudgeConcoursCockpit({
     });
   }, [tracks, event.id, judgeId]);
 
-  // Pistes contrôlées par CET animateur juge (max 2 joueurs à la fois)
+  // Pistes contrôlées par CET animateur juge (max 2 joueurs à la fois), réparties dans 2 cases fixes
   const myTracks = useMemo(
     () =>
       Object.values(tracks)
@@ -412,6 +433,48 @@ export default function JudgeConcoursCockpit({
         .slice(0, 2),
     [tracks, event.id, judgeId]
   );
+
+  const myTrackById = useMemo(() => {
+    const map = new Map<number, TrackState>();
+    myTracks.forEach((t) => map.set(t.trackId, t));
+    return map;
+  }, [myTracks]);
+
+  const resolvedSlots = useMemo<[TrackState | null, TrackState | null]>(() => {
+    let s0 = slotIds[0] !== null ? myTrackById.get(slotIds[0]) ?? null : null;
+    let s1 = slotIds[1] !== null ? myTrackById.get(slotIds[1]) ?? null : null;
+    const used = new Set<number>();
+    if (s0) used.add(s0.trackId);
+    if (s1) used.add(s1.trackId);
+    for (const t of myTracks) {
+      if (used.has(t.trackId)) continue;
+      if (!s0) s0 = t;
+      else if (!s1) s1 = t;
+      used.add(t.trackId);
+    }
+    return [s0, s1];
+  }, [myTracks, myTrackById, slotIds]);
+
+  const [slot0Track, slot1Track] = resolvedSlots;
+
+  // Synchroniser les identifiants de cases fixes dès qu'une piste arrive ou est libérée (sans décaler Joueur 2 vers Case 1)
+  useEffect(() => {
+    setSlotIds((prev) => {
+      let next0 = prev[0] !== null && myTrackById.has(prev[0]) ? prev[0] : null;
+      let next1 = prev[1] !== null && myTrackById.has(prev[1]) ? prev[1] : null;
+      const used = new Set<number>();
+      if (next0 !== null) used.add(next0);
+      if (next1 !== null) used.add(next1);
+      for (const t of myTracks) {
+        if (used.has(t.trackId)) continue;
+        if (next0 === null) next0 = t.trackId;
+        else if (next1 === null) next1 = t.trackId;
+        used.add(t.trackId);
+      }
+      if (next0 === prev[0] && next1 === prev[1]) return prev;
+      return [next0, next1];
+    });
+  }, [myTracks, myTrackById]);
 
   // Bassin des autres joueurs prêts chez d'autres animateurs (départ commun)
   const otherReadyTracks = useMemo(
@@ -463,8 +526,7 @@ export default function JudgeConcoursCockpit({
   const canAddMorePlayers = myTracks.length < 2 && myRunningTracks.length === 0 && results.length === 0;
   const totalCompetitorsToStart =
     myReadyTracks.length +
-    otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length +
-    selectedPoolIds.length;
+    otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length;
   const canShowCommonPool =
     registerPanelMode === null &&
     myRunningTracks.length === 0 &&
@@ -486,7 +548,7 @@ export default function JudgeConcoursCockpit({
       .filter((t) => t.ownerJudgeId === judgeId && t.participantId === null)
       .sort((a, b) => a.trackId - b.trackId)[0];
 
-  const assignToFreeTrack = (participant: Participant) => {
+  const assignToFreeTrack = (participant: Participant, preferredSlot?: 0 | 1) => {
     if (myTracks.length >= 2) {
       showToast('Vous contrôlez déjà le maximum de 2 joueurs simultanés.', 'warning');
       return false;
@@ -511,10 +573,19 @@ export default function JudgeConcoursCockpit({
       );
       return false;
     }
-    setSavedTrackIds((prev) => prev.filter((id) => id !== free.trackId));
+    const targetTrackId = free.trackId;
+    setSlotIds((prev) => {
+      const n0 = prev[0] !== null && myTrackById.has(prev[0]) ? prev[0] : null;
+      const n1 = prev[1] !== null && myTrackById.has(prev[1]) ? prev[1] : null;
+      if (preferredSlot === 0 && n0 === null) return [targetTrackId, n1];
+      if (preferredSlot === 1 && n1 === null) return [n0, targetTrackId];
+      if (n0 === null) return [targetTrackId, n1];
+      return [n0, targetTrackId];
+    });
+    setSavedTrackIds((prev) => prev.filter((id) => id !== targetTrackId));
     networkManager.sendChronoAction({
       type: 'TRACK_ASSIGN',
-      trackId: free.trackId,
+      trackId: targetTrackId,
       participantId: participant.id,
       participantName: participant.name,
       eventId: event.id,
@@ -524,21 +595,24 @@ export default function JudgeConcoursCockpit({
     return true;
   };
 
-  const openRegisterPanel = (mode: 'new' | 'replay' = 'new') => {
+  const openRegisterPanel = (mode: 'new' | 'replay' = 'new', targetSlot?: 0 | 1) => {
     setReplaySearch('');
     setContactErrors({});
+    setRegisterTargetSlot(targetSlot ?? (slot0Track === null ? 0 : 1));
     setRegisterPanelMode(mode);
   };
 
   const closeRegisterPanel = () => {
     setContactErrors({});
     setRegisterPanelMode(null);
+    setRegisterTargetSlot(null);
   };
 
   // Fermer automatiquement le panneau d'inscription si la limite de joueurs est atteinte ou qu'un défi démarre
   useEffect(() => {
     if (!canAddMorePlayers && registerPanelMode !== null) {
       setRegisterPanelMode(null);
+      setRegisterTargetSlot(null);
     }
   }, [canAddMorePlayers, registerPanelMode]);
 
@@ -571,20 +645,30 @@ export default function JudgeConcoursCockpit({
     };
 
     await networkManager.writeToDatabase('participants', 'put', newParticipant);
+    const targetSlot = registerTargetSlot ?? undefined;
     setContactDraft(emptyContactDraft('contest'));
     setContactErrors({});
     setFormResetKey((k) => k + 1);
     setRegisterPanelMode(null);
+    setRegisterTargetSlot(null);
 
-    if (assignToFreeTrack(newParticipant)) {
+    if (assignToFreeTrack(newParticipant, targetSlot)) {
       showToast(`${name} est prêt devant vous !`, 'success');
     }
   };
 
   const handleSelectReplayParticipant = (participant: Participant) => {
-    if (assignToFreeTrack(participant)) {
+    const targetSlot = registerTargetSlot ?? undefined;
+    if (assignToFreeTrack(participant, targetSlot)) {
       setRegisterPanelMode(null);
+      setRegisterTargetSlot(null);
       showToast(`${participant.name} est prêt pour une nouvelle tentative !`, 'success');
+    }
+  };
+
+  const handleAssignWaitingParticipant = (participant: Participant) => {
+    if (assignToFreeTrack(participant)) {
+      showToast(`${participant.name} est prêt devant vous !`, 'success');
     }
   };
 
@@ -594,8 +678,9 @@ export default function JudgeConcoursCockpit({
     );
   };
 
-  const togglePoolParticipant = (id: string) => {
-    setSelectedPoolIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const handleUnwatchOtherTrack = (trackId: number) => {
+    setJoinedTrackIds((prev) => prev.filter((id) => id !== trackId));
+    setWatchedOtherTrackIds((prev) => prev.filter((id) => id !== trackId));
   };
 
   const handleStartSingleTrack = (track: TrackState) => {
@@ -632,34 +717,12 @@ export default function JudgeConcoursCockpit({
   };
 
   const handleStartBatch = () => {
-    // 1. Assigner d'abord les joueurs en attente choisis depuis le bassin (si des pistes sont libres pour suivre la partie)
-    const assignedFromPoolTrackIds: number[] = [];
-    const freeTracks = ownedTracks.filter((t) => t.participantId === null);
-
-    let freeIdx = 0;
-    for (const pid of selectedPoolIds) {
-      const p = availablePoolParticipants.find((part) => part.id === pid);
-      const slot = freeTracks[freeIdx];
-      if (!p || !slot) break;
-      networkManager.sendChronoAction({
-        type: 'TRACK_ASSIGN',
-        trackId: slot.trackId,
-        participantId: p.id,
-        participantName: p.name,
-        eventId: event.id,
-        judgeId,
-        judgeName
-      });
-      assignedFromPoolTrackIds.push(slot.trackId);
-      freeIdx++;
-    }
-
     const myIds = myReadyTracks.map((t) => t.trackId);
     const otherIds = otherReadyTracks
       .filter((t) => joinedTrackIds.includes(t.trackId))
       .map((t) => t.trackId);
 
-    const allToStart = Array.from(new Set([...myIds, ...otherIds, ...assignedFromPoolTrackIds]));
+    const allToStart = Array.from(new Set([...myIds, ...otherIds]));
     if (allToStart.length === 0) {
       showToast('Inscrivez au moins 1 joueur devant vous avant de démarrer.', 'warning');
       return;
@@ -674,7 +737,6 @@ export default function JudgeConcoursCockpit({
       trackIds: allToStart,
       startTime: networkManager.now()
     });
-    setSelectedPoolIds([]);
     setJoinedTrackIds([]);
   };
 
@@ -760,9 +822,10 @@ export default function JudgeConcoursCockpit({
     myTracks.forEach((t) => {
       if (!t.isRunning) handleReleaseTrack(t.trackId);
     });
+    setSlotIds([null, null]);
+    setRegisterTargetSlot(null);
     setResults([]);
     setSavedTrackIds([]);
-    setSelectedPoolIds([]);
     setJoinedTrackIds([]);
     setWatchedOtherTrackIds([]);
   };
@@ -916,6 +979,165 @@ export default function JudgeConcoursCockpit({
     ? registerPanelMode === 'new'
     : canLaunchCommonStart;
 
+  const renderInlineRegisterCard = (targetSlot: 0 | 1) => (
+    <Card
+      key={`judge-inline-register-card-${targetSlot}`}
+      padding="md"
+      className="space-y-3 flex flex-col"
+      data-testid="judge-inline-register-card"
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <UserPlus size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-display font-bold text-app-text text-balance">
+              {myTracks.length === 0 ? 'Inscrire un joueur devant vous' : 'Inscrire un autre joueur'}
+            </h3>
+          </div>
+          {isRegisterExpanded && (
+            <button
+              type="button"
+              onClick={closeRegisterPanel}
+              aria-label="Fermer l'inscription"
+              className="w-8 h-8 rounded-full bg-app-surface-subtle border border-app-card-border text-app-text-muted hover:text-app-text flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {!isRegisterExpanded && myTracks.length === 0 && (
+          <p className="text-xs text-app-text-muted">
+            Aucun joueur en attente. Inscrivez jusqu&apos;à deux joueurs pour débuter le défi techno chronométré.
+          </p>
+        )}
+
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
+          <Button
+            size="sm"
+            variant={!isRegisterExpanded || registerPanelMode === 'new' ? 'primary' : 'ghost'}
+            onClick={() => openRegisterPanel('new', targetSlot)}
+            className="px-2 min-h-10 h-auto py-1.5 leading-tight"
+          >
+            <UserPlus size={14} className="shrink-0" aria-hidden="true" />
+            <span>Nouveau joueur</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={isRegisterExpanded && registerPanelMode === 'replay' ? 'primary' : 'ghost'}
+            onClick={() => openRegisterPanel('replay', targetSlot)}
+            className="px-2 min-h-10 h-auto py-1.5 leading-tight"
+          >
+            <RotateCcw size={14} className="shrink-0" aria-hidden="true" />
+            <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Zone extensible animée en douceur à l'ouverture */}
+      <div className="judge-register-expand" data-open={isRegisterExpanded ? 'true' : 'false'}>
+        <div className="judge-register-expand-inner">
+          {isRegisterExpanded && (
+            <div className="pt-2 border-t border-app-card-border">
+              {registerPanelMode === 'new' ? (
+                <form
+                  id="juge-inline-register-form"
+                  onSubmit={handleRegisterAndSeat}
+                  className="space-y-3"
+                  noValidate
+                >
+                  <ContactForm
+                    ref={contactFormRef}
+                    idPrefix="juge"
+                    mode="contest"
+                    stepped
+                    hidePrimaryAction
+                    onStepStateChange={setContactStepState}
+                    resetKey={formResetKey}
+                    value={contactDraft}
+                    onChange={(next) => {
+                      setContactDraft(next);
+                      setContactErrors({});
+                    }}
+                    errors={contactErrors}
+                    onStepBackFromFirst={closeRegisterPanel}
+                    firstStepBackLabel="Annuler"
+                  />
+                </form>
+              ) : (
+                <div className="space-y-3">
+                  <div className="relative">
+                    <label htmlFor="juge-replay-search" className="sr-only">
+                      Rechercher un joueur ayant déjà joué
+                    </label>
+                    <Search
+                      size={14}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="juge-replay-search"
+                      type="text"
+                      value={replaySearch}
+                      onChange={(e) => setReplaySearch(e.target.value)}
+                      placeholder="Rechercher un participant déjà classé"
+                      className={`${fieldInputClass} pl-9`}
+                    />
+                  </div>
+
+                  <p className="text-xs text-app-text-muted">
+                    Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
+                  </p>
+
+                  {replayCandidates.length === 0 ? (
+                    <EmptyState
+                      icon={Trophy}
+                      title="Aucun participant déjà classé disponible"
+                      description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      {replayCandidates.map((p) => {
+                        const rank = liveRankMap.get(p.id);
+                        return (
+                          <div
+                            key={p.id}
+                            className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
+                                <span className="font-display font-bold text-sm text-app-text truncate">
+                                  {p.name}
+                                </span>
+                              </div>
+                              <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
+                                Meilleur temps : {formatTime(p.timeMs!)}
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => handleSelectReplayParticipant(p)}
+                              aria-label={`Rejouer avec ${p.name}`}
+                            >
+                              <RotateCcw size={14} aria-hidden="true" />
+                              <span>Rejouer</span>
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+
   return (
     <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] court:gap-3">
       {/* En-tête de contexte du poste Juge */}
@@ -930,220 +1152,84 @@ export default function JudgeConcoursCockpit({
         </Card>
       </div>
 
-      {/* Zone principale : pistes + inscription inline animée + bassin + gros bouton vert intelligent en bas */}
+      {/* Zone principale : 2 cases fixes (Joueur 1 / Joueur 2) + inscription inline animée + lecture seule + bassin */}
       <div className="flex-1 min-h-0 flex flex-col gap-2.5">
         <ScrollZone className="flex-1 min-h-0 @container pt-3.5 space-y-3.5 pr-1">
-          {/* Pistes du juge (max 2) et carte d'inscription inline intégrée (aucune modale) */}
           {!allJudgeTracksCompleted && (
             <div
               className={
                 isRegisterExpanded
                   ? 'grid grid-cols-1 gap-3'
-                  : myTracks.length >= 2
-                    ? 'grid grid-cols-2 gap-2.5 sm:gap-3'
-                    : 'grid grid-cols-1 @md:grid-cols-2 gap-3'
+                  : !canAddMorePlayers && myTracks.length === 1
+                    ? 'grid grid-cols-1 gap-3'
+                    : myTracks.length >= 2
+                      ? 'grid grid-cols-2 gap-2.5 sm:gap-3'
+                      : 'grid grid-cols-1 @md:grid-cols-2 gap-3'
               }
             >
-              {/* Pistes déjà occupées devant ce juge (masquées temporairement pendant l'expansion du formulaire) */}
-              {!isRegisterExpanded &&
-                myTracks.map((track, idx) => (
-                  <JudgeTrackCard
-                    key={track.trackId}
-                    slotLabel={`Joueur ${idx + 1}`}
-                    track={track}
-                    isSaved={savedTrackIds.includes(track.trackId)}
-                    compactSideBySide={myTracks.length >= 2}
-                    onStartSingle={handleStartSingleTrack}
-                    onPauseTrack={handlePauseTrack}
-                    onResumeTrack={handleResumeTrack}
-                    onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
-                    onAdjustTrackTime={handleAdjustTrackTime}
-                    onRelease={handleReleaseTrack}
-                  />
-                ))}
+              {isRegisterExpanded ? (
+                renderInlineRegisterCard(registerTargetSlot ?? (slot0Track === null ? 0 : 1))
+              ) : (
+                <>
+                  {/* Case 1 : Joueur 1 ou carte d'inscription si la case 1 est libre */}
+                  {slot0Track ? (
+                    <JudgeTrackCard
+                      key={slot0Track.trackId}
+                      slotLabel="Joueur 1"
+                      track={slot0Track}
+                      isSaved={savedTrackIds.includes(slot0Track.trackId)}
+                      compactSideBySide={myTracks.length >= 2}
+                      onStartSingle={handleStartSingleTrack}
+                      onPauseTrack={handlePauseTrack}
+                      onResumeTrack={handleResumeTrack}
+                      onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
+                      onAdjustTrackTime={handleAdjustTrackTime}
+                      onRelease={handleReleaseTrack}
+                    />
+                  ) : canAddMorePlayers ? (
+                    renderInlineRegisterCard(0)
+                  ) : null}
 
-              {/* Carte d'inscription inline avec expansion douce de la zone formulaire */}
-              {canAddMorePlayers && (
-                <Card
-                  key="judge-inline-register-card"
-                  padding="md"
-                  className="space-y-3 flex flex-col"
-                  data-testid="judge-inline-register-card"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <UserPlus size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
-                        <h3 className="text-sm sm:text-base font-display font-bold text-app-text text-balance">
-                          {myTracks.length === 0 ? 'Inscrire un joueur devant vous' : 'Inscrire un autre joueur'}
-                        </h3>
+                  {/* Case 2 : Joueur 2, sinon carte d'inscription dès qu'un joueur est en Case 1, sinon piste libre */}
+                  {slot1Track ? (
+                    <JudgeTrackCard
+                      key={slot1Track.trackId}
+                      slotLabel="Joueur 2"
+                      track={slot1Track}
+                      isSaved={savedTrackIds.includes(slot1Track.trackId)}
+                      compactSideBySide={myTracks.length >= 2}
+                      onStartSingle={handleStartSingleTrack}
+                      onPauseTrack={handlePauseTrack}
+                      onResumeTrack={handleResumeTrack}
+                      onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
+                      onAdjustTrackTime={handleAdjustTrackTime}
+                      onRelease={handleReleaseTrack}
+                    />
+                  ) : slot0Track && canAddMorePlayers ? (
+                    renderInlineRegisterCard(1)
+                  ) : canAddMorePlayers ? (
+                    <Card
+                      padding="md"
+                      className="hidden @md:flex flex-col items-center justify-center text-center gap-2 border-dashed min-h-40 text-app-text-muted cursor-pointer hover:border-primary/50 transition-colors"
+                      onClick={() => openRegisterPanel('new', 0)}
+                    >
+                      <div className="w-10 h-10 rounded-full bg-app-surface-subtle border border-app-card-border flex items-center justify-center">
+                        <Timer size={18} className="text-app-primary-ink" aria-hidden="true" />
                       </div>
-                      {isRegisterExpanded && (
-                        <button
-                          type="button"
-                          onClick={closeRegisterPanel}
-                          aria-label="Fermer l'inscription"
-                          className="w-8 h-8 rounded-full bg-app-surface-subtle border border-app-card-border text-app-text-muted hover:text-app-text flex items-center justify-center cursor-pointer shrink-0"
-                        >
-                          <X size={15} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-
-                    {!isRegisterExpanded && myTracks.length === 0 && (
-                      <p className="text-xs text-app-text-muted">
-                        Aucun joueur en attente. Inscrivez jusqu&apos;à deux joueurs pour débuter le défi techno chronométré.
+                      <p className="text-xs font-display font-bold text-app-text">
+                        Joueur 2 • Piste libre
                       </p>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
-                      <Button
-                        size="sm"
-                        variant={!isRegisterExpanded || registerPanelMode === 'new' ? 'primary' : 'ghost'}
-                        onClick={() => openRegisterPanel('new')}
-                        className="px-2 min-h-10 h-auto py-1.5 leading-tight"
-                      >
-                        <UserPlus size={14} className="shrink-0" aria-hidden="true" />
-                        <span>Nouveau joueur</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={isRegisterExpanded && registerPanelMode === 'replay' ? 'primary' : 'ghost'}
-                        onClick={() => openRegisterPanel('replay')}
-                        className="px-2 min-h-10 h-auto py-1.5 leading-tight"
-                      >
-                        <RotateCcw size={14} className="shrink-0" aria-hidden="true" />
-                        <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Zone extensible animée en douceur à l'ouverture */}
-                  <div className="judge-register-expand" data-open={isRegisterExpanded ? 'true' : 'false'}>
-                    <div className="judge-register-expand-inner">
-                      {isRegisterExpanded && (
-                        <div className="pt-2 border-t border-app-card-border">
-                          {registerPanelMode === 'new' ? (
-                            <form
-                              id="juge-inline-register-form"
-                              onSubmit={handleRegisterAndSeat}
-                              className="space-y-3"
-                              noValidate
-                            >
-                              <ContactForm
-                                ref={contactFormRef}
-                                idPrefix="juge"
-                                mode="contest"
-                                stepped
-                                hidePrimaryAction
-                                onStepStateChange={setContactStepState}
-                                resetKey={formResetKey}
-                                value={contactDraft}
-                                onChange={(next) => {
-                                  setContactDraft(next);
-                                  setContactErrors({});
-                                }}
-                                errors={contactErrors}
-                                onStepBackFromFirst={closeRegisterPanel}
-                                firstStepBackLabel="Annuler"
-                              />
-                            </form>
-                          ) : (
-                            <div className="space-y-3">
-                              <div className="relative">
-                                <label htmlFor="juge-replay-search" className="sr-only">
-                                  Rechercher un joueur ayant déjà joué
-                                </label>
-                                <Search
-                                  size={14}
-                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
-                                  aria-hidden="true"
-                                />
-                                <input
-                                  id="juge-replay-search"
-                                  type="text"
-                                  value={replaySearch}
-                                  onChange={(e) => setReplaySearch(e.target.value)}
-                                  placeholder="Rechercher un participant déjà classé"
-                                  className={`${fieldInputClass} pl-9`}
-                                />
-                              </div>
-
-                              <p className="text-xs text-app-text-muted">
-                                Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
-                              </p>
-
-                              {replayCandidates.length === 0 ? (
-                                <EmptyState
-                                  icon={Trophy}
-                                  title="Aucun participant déjà classé disponible"
-                                  description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
-                                />
-                              ) : (
-                                <div className="space-y-2">
-                                  {replayCandidates.map((p) => {
-                                    const rank = liveRankMap.get(p.id);
-                                    return (
-                                      <div
-                                        key={p.id}
-                                        className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
-                                      >
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex items-center gap-1.5 min-w-0">
-                                            {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
-                                            <span className="font-display font-bold text-sm text-app-text truncate">
-                                              {p.name}
-                                            </span>
-                                          </div>
-                                          <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
-                                            Meilleur temps : {formatTime(p.timeMs!)}
-                                          </span>
-                                        </div>
-                                        <Button
-                                          size="sm"
-                                          variant="primary"
-                                          onClick={() => handleSelectReplayParticipant(p)}
-                                          aria-label={`Rejouer avec ${p.name}`}
-                                        >
-                                          <RotateCcw size={14} aria-hidden="true" />
-                                          <span>Rejouer</span>
-                                        </Button>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              {/* 2e emplacement libre affiché côte à côte sur tablette/PC quand 0 joueur est assis */}
-              {!isRegisterExpanded && myTracks.length === 0 && (
-                <Card
-                  padding="md"
-                  className="hidden @md:flex flex-col items-center justify-center text-center gap-2 border-dashed min-h-40 text-app-text-muted cursor-pointer hover:border-primary/50 transition-colors"
-                  onClick={() => openRegisterPanel('new')}
-                >
-                  <div className="w-10 h-10 rounded-full bg-app-surface-subtle border border-app-card-border flex items-center justify-center">
-                    <Timer size={18} className="text-app-primary-ink" aria-hidden="true" />
-                  </div>
-                  <p className="text-xs font-display font-bold text-app-text">
-                    Joueur 2 • Piste libre
-                  </p>
-                  <p className="text-micro max-w-48">
-                    Touchez ici pour inscrire un deuxième joueur simultanément.
-                  </p>
-                </Card>
+                      <p className="text-micro max-w-48">
+                        Touchez ici pour inscrire un deuxième joueur simultanément.
+                      </p>
+                    </Card>
+                  ) : null}
+                </>
               )}
             </div>
           )}
 
-          {/* Joueurs suivis/jumelés avec d'autres animateurs (lecture seule uniquement, juste en dessous des chronos) */}
+          {/* Joueurs suivis/jumelés avec d'autres animateurs (lecture seule uniquement, juste en dessous des 2 premières cases) */}
           {!isRegisterExpanded && watchedOtherTracks.length > 0 && !allJudgeTracksCompleted && (
             <div className="space-y-2" data-testid="other-judges-readonly-tracks">
               <h3 className="text-xs font-display font-bold text-app-text-muted">
@@ -1151,7 +1237,12 @@ export default function JudgeConcoursCockpit({
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {watchedOtherTracks.map((t) => (
-                  <OtherJudgeTrackCard key={t.trackId} track={t} />
+                  <OtherJudgeTrackCard
+                    key={t.trackId}
+                    track={t}
+                    canRemove={!t.isRunning && t.elapsedBeforeStart === 0}
+                    onRemove={handleUnwatchOtherTrack}
+                  />
                 ))}
               </div>
             </div>
@@ -1209,28 +1300,21 @@ export default function JudgeConcoursCockpit({
               {availablePoolParticipants.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-app-text-muted">
-                    Participants en attente ({availablePoolParticipants.length})
+                    Participants en attente ({availablePoolParticipants.length}) — touchez pour placer devant vous
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {availablePoolParticipants.slice(0, 12).map((p) => {
-                      const checked = selectedPoolIds.includes(p.id);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          aria-pressed={checked}
-                          onClick={() => togglePoolParticipant(p.id)}
-                          className={`min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
-                            checked
-                              ? 'bg-primary text-secondary border-primary'
-                              : 'bg-app-input text-app-text border-app-card-border'
-                          }`}
-                        >
-                          {checked && <Check size={14} aria-hidden="true" />}
-                          <span>{p.name}</span>
-                        </button>
-                      );
-                    })}
+                    {availablePoolParticipants.slice(0, 12).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleAssignWaitingParticipant(p)}
+                        aria-label={`Placer ${p.name} devant vous`}
+                        className="min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors bg-app-input text-app-text border-app-card-border hover:border-primary hover:bg-app-primary-soft/50"
+                      >
+                        <UserPlus size={14} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+                        <span>{p.name}</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
