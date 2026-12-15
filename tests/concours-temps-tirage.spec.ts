@@ -104,8 +104,12 @@ test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregis
   await expect(page.getByRole('tab', { name: /Tirage/i })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /Écran public/i })).toHaveCount(0);
 
-  // Inscrire 1er joueur devant le juge
-  await page.getByRole('button', { name: /Inscrire mon 1er joueur/i }).click();
+  // Inscrire 1er joueur devant le juge via la carte inline (aucune modale, aucun bouton commun tant que < 2 joueurs)
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toHaveCount(0);
+  const inlineCard = page.getByTestId('judge-inline-register-card');
+  await inlineCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('#juge-displayName').fill('Claire Morin');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-3001');
@@ -114,25 +118,25 @@ test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregis
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  // Vérifier l'ordre visuel : Inscrire un autre joueur -> Chronomètre + petit Démarrer -> Bassin en attente uniquement -> Démarrer commun
-  await expect(page.getByRole('button', { name: /Inscrire un autre joueur/i })).toBeVisible();
+  // Avec 1 seul joueur prêt : pas de gros bouton commun, carte d'ajout du 2e joueur + bassin en attente visibles
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Claire Morin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toHaveCount(0);
   const poolCard = page.getByTestId('judge-common-pool');
   await expect(poolCard).toBeVisible();
   // Camille Roy (en attente) est dans le bassin, tandis que Sébastien Lavoie (déjà classé) n'y est PAS
   await expect(poolCard.getByText('Camille Roy')).toBeVisible();
   await expect(poolCard.getByText('Sébastien Lavoie')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toBeVisible();
 
-  // Rejouer un participant déjà classé depuis l'onglet « Déjà inscrit / Rejouer »
-  await page.getByRole('button', { name: /Inscrire un autre joueur/i }).click();
-  await page.getByRole('button', { name: /Déjà inscrit \/ Rejouer/i }).click();
+  // Rejouer un participant déjà classé depuis l'onglet inline « Déjà inscrit / Rejouer » (aucune modale)
+  await inlineCard.getByRole('button', { name: /Déjà inscrit \/ Rejouer/i }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('#juge-replay-search').fill('Sébastien');
   await page.getByRole('button', { name: /Rejouer avec Sébastien Lavoie/i }).click();
   await expect(page.getByRole('button', { name: 'Démarrer le chronomètre de Sébastien Lavoie' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun \(2 joueurs\)/i })).toBeVisible();
 
   // Démarrer via le bouton commun, appliquer +10 s à Claire Morin, puis test Pause accidental -> Reprendre -> Arrêter -> Enregistrer le temps
-  await page.getByRole('button', { name: /Démarrer le chronomètre commun/i }).click();
+  await page.getByRole('button', { name: /Démarrer le chronomètre commun \(2 joueurs\)/i }).click();
   await page.waitForTimeout(150);
   await page.getByRole('button', { name: 'Ajouter 10 secondes à Claire Morin' }).click();
   await expect(page.getByText('+10 s').first()).toBeVisible();

@@ -311,3 +311,39 @@ test("Réparothon : Étape 4 bénévolat conditionnelle et sobriété de l'Étap
 
   expect(errors).toEqual([]);
 });
+
+test("Infolettre : refusée sans courriel avec erreur et retour direct vers l'étape précédente", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await openContest(page);
+
+  await page.locator('#participant-displayName').fill('Alex Gagnon');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+
+  // Saisir seulement un téléphone (aucun courriel)
+  await page.locator('#participant-phone').fill('514 555-7788');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+
+  await page.locator('#participant-consentActivity').check();
+  await page.locator('#participant-consentNewsletter').click();
+
+  // La case infolettre reste décochée, l'alerte s'affiche et le bouton ramène au champ courriel
+  await expect(page.locator('#participant-consentNewsletter')).not.toBeChecked();
+  await expect(page.getByRole('alert')).toContainText(/courriel est requis pour recevoir l'infolettre/i);
+
+  await page.getByRole('button', { name: /Ajouter mon courriel à l'étape précédente/i }).click();
+  await expect(page.locator('#participant-email')).toBeVisible();
+  await expect(page.locator('#participant-email')).toBeFocused();
+
+  await page.locator('#participant-email').fill('alex@insertech.ca');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+
+  await page.locator('#participant-consentNewsletter').check();
+  await expect(page.locator('#participant-consentNewsletter')).toBeChecked();
+
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await submit(page);
+  await expect(page.getByText('Alex Gagnon').first()).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

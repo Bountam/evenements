@@ -55,8 +55,11 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await expect(page.getByRole('button', { name: /Changer de rôle \(Animateur Juge\)/i })).toBeVisible();
   await page.getByRole('button', { name: 'Plus', exact: true }).click();
 
-  // 4. Inscrire 2 joueurs directement devant le juge (1 question par écran -> Récapitulatif)
-  await page.getByRole('button', { name: /Inscrire mon 1er joueur/i }).click();
+  // 4. Inscrire 2 joueurs directement dans l'écran des pistes (sans modale)
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const registerCard = page.getByTestId('judge-inline-register-card');
+  await registerCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('#juge-displayName').fill('Alice Roy');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-1111');
@@ -65,7 +68,10 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  await page.getByRole('button', { name: /Inscrire un autre joueur/i }).click();
+  // 1 seul joueur devant le juge : pas de bouton commun tant qu'un 2e joueur n'est pas inscrit
+  await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toHaveCount(0);
+
+  await registerCard.getByRole('button', { name: /Nouveau joueur/i }).click();
   await page.locator('#juge-displayName').fill('Bob Leduc');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-2222');
@@ -74,12 +80,12 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.getByRole('button', { name: /Inscrire et placer devant moi/i }).click();
 
-  // Max 2 joueurs devant le juge : le bouton Inscrire un autre joueur disparaît
+  // Max 2 joueurs devant le juge : la carte d'inscription disparaît et le bouton commun s'affiche
   await expect(page.getByText('Les joueurs de Marc Juge')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Inscrire un autre joueur/i })).toHaveCount(0);
+  await expect(registerCard).toHaveCount(0);
 
   // Démarrer les 2 joueurs ensemble, puis 2 arrêts séparés -> Enregistrer le temps
-  await page.getByRole('button', { name: /Démarrer le chronomètre commun/i }).click();
+  await page.getByRole('button', { name: /Démarrer le chronomètre commun \(2 joueurs\)/i }).click();
   await expect(page.getByRole('button', { name: 'Arrêter Alice Roy' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Arrêter Bob Leduc' })).toBeVisible();
 

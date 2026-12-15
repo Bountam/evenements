@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, HandHeart, Pencil } from 'lucide-react';
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, HandHeart, Mail, Pencil } from 'lucide-react';
 import type { ContactMode, TechSkill, TshirtSize, VolunteerRole } from '../../types';
 import TextField, { fieldInputClass, fieldLabelClass } from './TextField';
 import {
@@ -16,6 +16,7 @@ import {
   applyQuebecAreaCode,
   firstContactError,
   formatPhoneLive,
+  isValidEmail,
   needsActivityConsent,
   normalizePostal,
   resolveDraftDisplayName,
@@ -42,6 +43,20 @@ export interface ContactSummaryRow {
   onEdit?: () => void;
 }
 
+export interface ContactFormStepState {
+  activeStep: ContactFormMicroStep;
+  isFirstStep: boolean;
+  isFinalStep: boolean;
+  stepIndex: number;
+  totalSteps: number;
+}
+
+export interface ContactFormHandle {
+  nextStep: () => void;
+  prevStep: () => void;
+  goToStep: (step: ContactFormMicroStep) => void;
+}
+
 interface ContactFormProps {
   idPrefix: string;
   mode: ContactMode;
@@ -57,6 +72,8 @@ interface ContactFormProps {
   onStepBackFromFirst?: () => void;
   firstStepBackLabel?: string;
   renderSubmitActions?: () => React.ReactNode;
+  hidePrimaryAction?: boolean;
+  onStepStateChange?: (state: ContactFormStepState) => void;
 }
 
 const errorClass = 'text-xs font-bold text-danger';
@@ -103,22 +120,27 @@ const STEP_META: Record<ContactFormMicroStep, { title: string; falc: string }> =
 };
 
 // Formulaire de contact commun « 1 question à la fois » avec progression claire, FALC et récapitulatif final
-export default function ContactForm({
-  idPrefix,
-  mode,
-  section = 'all',
-  stepped = true,
-  includeSummary = section === 'all',
-  resetKey = 0,
-  value,
-  onChange,
-  errors = {},
-  extraSummaryRows = [],
-  renderExtraFinalFields,
-  onStepBackFromFirst,
-  firstStepBackLabel = 'Précédent',
-  renderSubmitActions
-}: ContactFormProps) {
+const ContactForm = forwardRef<ContactFormHandle, ContactFormProps>(function ContactForm(
+  {
+    idPrefix,
+    mode,
+    section = 'all',
+    stepped = true,
+    includeSummary = section === 'all',
+    resetKey = 0,
+    value,
+    onChange,
+    errors = {},
+    extraSummaryRows = [],
+    renderExtraFinalFields,
+    onStepBackFromFirst,
+    firstStepBackLabel = 'Précédent',
+    renderSubmitActions,
+    hidePrimaryAction = false,
+    onStepStateChange
+  },
+  ref
+) {
   const volunteering = mode === 'volunteer' || value.wantsToVolunteer;
   const hasTechRole = value.roles.includes('technique');
 
@@ -164,7 +186,7 @@ export default function ContactForm({
       setActiveStep('identity');
     } else if (['phone', 'email', 'contact'].includes(first)) {
       setActiveStep('contact');
-    } else if (['postalCode', 'consentActivity'].includes(first)) {
+    } else if (['postalCode', 'consentActivity', 'consentNewsletter'].includes(first)) {
       setActiveStep('loi25');
     } else if (first === 'roles') {
       setActiveStep('vol_roles');
@@ -241,6 +263,27 @@ export default function ContactForm({
       onStepBackFromFirst();
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    nextStep: handleNextStep,
+    prevStep: handlePrevStep,
+    goToStep: (step: ContactFormMicroStep) => {
+      if (steps.includes(step)) {
+        setLocalErrors({});
+        setActiveStep(step);
+      }
+    }
+  }));
+
+  useEffect(() => {
+    onStepStateChange?.({
+      activeStep,
+      isFirstStep,
+      isFinalStep,
+      stepIndex: currentIndex,
+      totalSteps: steps.length
+    });
+  }, [activeStep, isFirstStep, isFinalStep, currentIndex, steps.length, onStepStateChange]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (stepped && !isFinalStep && e.key === 'Enter') {
@@ -473,16 +516,54 @@ export default function ContactForm({
             </div>
           )}
 
-          <label className={consentRowClass}>
-            <input
-              id={id('consentNewsletter')}
-              type="checkbox"
-              checked={value.consentNewsletter}
-              onChange={(e) => set('consentNewsletter', e.target.checked)}
-              className="w-4 h-4 mt-0.5 shrink-0 accent-primary"
-            />
-            <span>Je veux recevoir l'infolettre.</span>
-          </label>
+          {(() => {
+            const hasValidEmail = isValidEmail(value.email);
+            return (
+              <div className="space-y-1.5">
+                <label className={consentRowClass}>
+                  <input
+                    id={id('consentNewsletter')}
+                    type="checkbox"
+                    checked={value.consentNewsletter}
+                    onChange={(e) => {
+                      const nextChecked = e.target.checked;
+                      if (nextChecked && !hasValidEmail) {
+                        if (value.consentNewsletter) {
+                          onChange({ ...value, consentNewsletter: false });
+                        }
+                        setLocalErrors((prev) => ({
+                          ...prev,
+                          consentNewsletter:
+                            "Un courriel est requis pour recevoir l'infolettre. Ajoutez votre courriel à l'étape précédente."
+                        }));
+                        return;
+                      }
+                      set('consentNewsletter', nextChecked);
+                    }}
+                    aria-invalid={mergedErrors.consentNewsletter ? true : undefined}
+                    aria-describedby={mergedErrors.consentNewsletter ? id('consentNewsletter-error') : undefined}
+                    className="w-4 h-4 mt-0.5 shrink-0 accent-primary"
+                  />
+                  <span>Je veux recevoir l'infolettre.</span>
+                </label>
+                {errorText('consentNewsletter')}
+                {mergedErrors.consentNewsletter && stepped && steps.includes('contact') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalErrors({});
+                      setActiveStep('contact');
+                      window.setTimeout(() => document.getElementById(id('email'))?.focus(), 0);
+                    }}
+                    className="min-h-9 px-3 py-1.5 rounded-xl bg-app-input border border-primary/50 text-xs font-bold text-app-primary-ink hover:border-primary cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Mail size={13} aria-hidden="true" />
+                    <span>Ajouter mon courriel à l&apos;étape précédente</span>
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
           {mode !== 'volunteer' && (
             <label
@@ -791,10 +872,14 @@ export default function ContactForm({
 
       {/* BARRE DE NAVIGATION ENTRE MICRO-ÉTAPES */}
       {/* Collée au bas de la zone visible : reste au-dessus du clavier (interactive-widget=resizes-content) */}
-      {stepped && (
+      {stepped && (!hidePrimaryAction || !isFirstStep || Boolean(onStepBackFromFirst)) && (
         <div
-          data-primary-action={isFinalStep ? '' : undefined}
-          className="sticky bottom-0 z-10 bg-app-card flex items-center justify-between gap-2 pt-2 pb-1 court:pt-1.5 clavier:pt-1.5 border-t border-app-card-border"
+          data-primary-action={isFinalStep && !hidePrimaryAction ? '' : undefined}
+          className={
+            hidePrimaryAction
+              ? 'flex items-center justify-between gap-2 pt-2 border-t border-app-card-border'
+              : 'sticky bottom-0 z-10 bg-app-card flex items-center justify-between gap-2 pt-2 pb-1 court:pt-1.5 clavier:pt-1.5 border-t border-app-card-border'
+          }
         >
           {!isFirstStep || onStepBackFromFirst ? (
             <button
@@ -809,25 +894,28 @@ export default function ContactForm({
             <div />
           )}
 
-          {!isFinalStep ? (
-            <button
-              type="button"
-              data-primary-action
-              onClick={handleNextStep}
-              className="min-h-12 court:min-h-10 clavier:min-h-10 px-5 py-2.5 court:py-1.5 clavier:py-1.5 rounded-xl bg-primary text-secondary font-display font-bold text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
-            >
-              <span>Suivant</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          ) : (
-            renderSubmitActions ? <div className="flex-1 flex justify-end gap-2">{renderSubmitActions()}</div> : null
-          )}
+          {!hidePrimaryAction &&
+            (!isFinalStep ? (
+              <button
+                type="button"
+                data-primary-action
+                onClick={handleNextStep}
+                className="min-h-12 court:min-h-10 clavier:min-h-10 px-5 py-2.5 court:py-1.5 clavier:py-1.5 rounded-xl bg-primary text-secondary font-display font-bold text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
+              >
+                <span>Suivant</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            ) : renderSubmitActions ? (
+              <div className="flex-1 flex justify-end gap-2">{renderSubmitActions()}</div>
+            ) : null)}
         </div>
       )}
 
-      {!stepped && renderSubmitActions && (
+      {!stepped && !hidePrimaryAction && renderSubmitActions && (
         <div className="pt-2">{renderSubmitActions()}</div>
       )}
     </div>
   );
-}
+});
+
+export default ContactForm;

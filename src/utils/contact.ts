@@ -78,7 +78,7 @@ export type ContactErrors = Partial<Record<ContactErrorKey, string>>;
 // Ordre d'affichage des champs, pour placer le focus sur la première erreur
 export const CONTACT_FIELD_ORDER: ContactErrorKey[] = [
   'displayName', 'firstName', 'lastName', 'pronounsCustom', 'phone', 'email', 'contact', 'postalCode', 'roles',
-  'dietaryRestrictions', 'birthDay', 'consentActivity', 'consentVolunteer'
+  'dietaryRestrictions', 'birthDay', 'consentActivity', 'consentNewsletter', 'consentVolunteer'
 ];
 
 export const emptyContactDraft = (mode: ContactMode): ContactDraft => ({
@@ -163,6 +163,11 @@ const PHONE_CA = /^[2-9]\d{2}[2-9]\d{6}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const POSTAL_CA = /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] \d[ABCEGHJ-NPRSTV-Z]\d$/;
 
+export const isValidEmail = (value: string): boolean => {
+  const cleaned = normalizeEmail(value);
+  return Boolean(cleaned) && EMAIL.test(cleaned);
+};
+
 // La case de consentement « activité » est requise au concours et dès qu'une coordonnée est saisie
 export const needsActivityConsent = (draft: ContactDraft, mode: ContactMode): boolean => {
   if (mode === 'volunteer') return false;
@@ -218,6 +223,10 @@ export const validateContact = (draft: ContactDraft, mode: ContactMode): Contact
   if (needsActivityConsent(draft, mode) && !draft.consentActivity) {
     errors.consentActivity = 'Cochez ce consentement ou retirez les coordonnées.';
   }
+  if (draft.consentNewsletter && !isValidEmail(draft.email)) {
+    errors.consentNewsletter =
+      "Un courriel est requis pour recevoir l'infolettre. Ajoutez votre courriel à l'étape précédente.";
+  }
   return errors;
 };
 
@@ -230,15 +239,15 @@ export const PHONE_EMAIL_ERROR_KEYS = new Set<ContactErrorKey>([
 ]);
 
 export const LOI25_ERROR_KEYS = new Set<ContactErrorKey>([
-  'postalCode', 'consentActivity'
+  'postalCode', 'consentActivity', 'consentNewsletter'
 ]);
 
 export const CONTACT_ONLY_ERROR_KEYS = new Set<ContactErrorKey>([
-  'phone', 'email', 'contact', 'postalCode', 'consentActivity'
+  'phone', 'email', 'contact', 'postalCode', 'consentActivity', 'consentNewsletter'
 ]);
 
 export const COORDINATE_ERROR_KEYS = new Set<ContactErrorKey>([
-  'displayName', 'firstName', 'lastName', 'pronounsCustom', 'phone', 'email', 'contact', 'postalCode', 'consentActivity'
+  'displayName', 'firstName', 'lastName', 'pronounsCustom', 'phone', 'email', 'contact', 'postalCode', 'consentActivity', 'consentNewsletter'
 ]);
 
 export const VOLUNTEER_ERROR_KEYS = new Set<ContactErrorKey>([
@@ -306,7 +315,7 @@ export const buildContactInfo = (draft: ContactDraft, mode: ContactMode, source:
     consent: {
       activity: mode !== 'volunteer' && draft.consentActivity ? now : null,
       volunteer: volunteering && draft.consentVolunteer ? now : null,
-      newsletter: draft.consentNewsletter ? now : null
+      newsletter: draft.consentNewsletter && isValidEmail(draft.email) ? now : null
     },
     source,
     updatedAt: now

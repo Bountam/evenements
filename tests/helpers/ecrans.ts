@@ -148,7 +148,7 @@ export const ECRANS: Ecran[] = [
       await page.getByRole('button', { name: /Animateur Juge/i }).click();
       await page.locator('#mob-vol-displayName').fill('Marc Juge');
       await page.getByRole('button', { name: /M'enregistrer comme/i }).click();
-      await expect(page.getByRole('button', { name: /Inscrire mon 1er joueur/i })).toBeVisible();
+      await expect(page.getByTestId('judge-inline-register-card')).toBeVisible();
     }
   },
   {

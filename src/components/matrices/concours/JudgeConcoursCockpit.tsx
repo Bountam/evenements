@@ -16,7 +16,8 @@ import {
   Search,
   Medal,
   Crown,
-  Save
+  Save,
+  ArrowRight
 } from 'lucide-react';
 import type { EventSettings, Participant, TrackState } from '../../../types';
 import type { ContestPrizes } from '../../../utils/prizes';
@@ -35,9 +36,8 @@ import Button from '../../shared/Button';
 import Card from '../../shared/Card';
 import EmptyState from '../../shared/EmptyState';
 import KpiFilterBar from '../../shared/KpiFilterBar';
-import Modal from '../../shared/Modal';
 import ParticipantTimeModal from '../../shared/ParticipantTimeModal';
-import ContactForm from '../../shared/ContactForm';
+import ContactForm, { type ContactFormHandle, type ContactFormStepState } from '../../shared/ContactForm';
 import ScrollZone from '../../shared/ScrollZone';
 import { fieldInputClass } from '../../shared/TextField';
 import { showToast } from '../../shared/Toast';
@@ -282,8 +282,7 @@ export default function JudgeConcoursCockpit({
   onSaveTimeForParticipant,
   onUpdateParticipantTime
 }: JudgeConcoursCockpitProps) {
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
-  const [registerModalTab, setRegisterModalTab] = useState<'new' | 'replay'>('new');
+  const [registerPanelMode, setRegisterPanelMode] = useState<'new' | 'replay' | null>(null);
   const [replaySearch, setReplaySearch] = useState('');
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [participantFilter, setParticipantFilter] = useState<'all' | 'ranked' | 'waiting'>('all');
@@ -291,6 +290,14 @@ export default function JudgeConcoursCockpit({
   const [contactDraft, setContactDraft] = useState<ContactDraft>(() => emptyContactDraft('contest'));
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [formResetKey, setFormResetKey] = useState(0);
+  const contactFormRef = useRef<ContactFormHandle>(null);
+  const [contactStepState, setContactStepState] = useState<ContactFormStepState>({
+    activeStep: 'identity',
+    isFirstStep: true,
+    isFinalStep: false,
+    stepIndex: 0,
+    totalSteps: 4
+  });
   const [selectedPoolIds, setSelectedPoolIds] = useState<string[]>([]);
   const [joinedTrackIds, setJoinedTrackIds] = useState<number[]>([]);
   const [watchedOtherTrackIds, setWatchedOtherTrackIds] = useState<number[]>([]);
@@ -415,7 +422,23 @@ export default function JudgeConcoursCockpit({
   const myRunningTracks = myTracks.filter((t) => t.isRunning);
   const myPausedUnsavedTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart > 0 && !savedTrackIds.includes(t.trackId));
   const canAddMorePlayers = myTracks.length < 2 && myRunningTracks.length === 0 && results.length === 0;
-  const canLaunchCommonStart = myReadyTracks.length > 0 && myRunningTracks.length === 0 && myPausedUnsavedTracks.length === 0;
+  const totalCompetitorsToStart =
+    myReadyTracks.length +
+    otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length +
+    selectedPoolIds.length;
+  const canShowCommonPool =
+    registerPanelMode === null &&
+    myRunningTracks.length === 0 &&
+    myPausedUnsavedTracks.length === 0 &&
+    results.length === 0 &&
+    (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0);
+  // Afficher le gros bouton de départ commun uniquement s'il y a plusieurs participants prêts/sélectionnés
+  const canLaunchCommonStart =
+    registerPanelMode === null &&
+    myRunningTracks.length === 0 &&
+    myPausedUnsavedTracks.length === 0 &&
+    results.length === 0 &&
+    totalCompetitorsToStart >= 2;
 
   // Seulement parmi les pistes réservées à ce juge
   const findFreeTrack = (): TrackState | undefined => ownedTracks.find((t) => t.participantId === null);
@@ -448,15 +471,27 @@ export default function JudgeConcoursCockpit({
     return true;
   };
 
-  const openRegisterModal = (initialTab: 'new' | 'replay' = 'new') => {
-    setRegisterModalTab(initialTab);
+  const openRegisterPanel = (mode: 'new' | 'replay' = 'new') => {
     setReplaySearch('');
-    setShowRegisterModal(true);
+    setContactErrors({});
+    setRegisterPanelMode(mode);
   };
 
+  const closeRegisterPanel = () => {
+    setContactErrors({});
+    setRegisterPanelMode(null);
+  };
+
+  // Fermer automatiquement le panneau d'inscription si la limite de joueurs est atteinte ou qu'un défi démarre
+  useEffect(() => {
+    if (!canAddMorePlayers && registerPanelMode !== null) {
+      setRegisterPanelMode(null);
+    }
+  }, [canAddMorePlayers, registerPanelMode]);
+
   // Inscription directe du joueur assis devant le juge (pas de file d'attente intermédiaire)
-  const handleRegisterAndSeat = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegisterAndSeat = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const errors = validateContact(contactDraft, 'contest');
     setContactErrors(errors);
     const firstErr = firstContactError(errors);
@@ -486,7 +521,7 @@ export default function JudgeConcoursCockpit({
     setContactDraft(emptyContactDraft('contest'));
     setContactErrors({});
     setFormResetKey((k) => k + 1);
-    setShowRegisterModal(false);
+    setRegisterPanelMode(null);
 
     if (assignToFreeTrack(newParticipant)) {
       showToast(`${name} est prêt devant vous !`, 'success');
@@ -495,7 +530,7 @@ export default function JudgeConcoursCockpit({
 
   const handleSelectReplayParticipant = (participant: Participant) => {
     if (assignToFreeTrack(participant)) {
-      setShowRegisterModal(false);
+      setRegisterPanelMode(null);
       showToast(`${participant.name} est prêt pour une nouvelle tentative !`, 'success');
     }
   };
@@ -679,11 +714,6 @@ export default function JudgeConcoursCockpit({
     setWatchedOtherTrackIds([]);
   };
 
-  const totalCompetitorsToStart =
-    myReadyTracks.length +
-    otherReadyTracks.filter((t) => joinedTrackIds.includes(t.trackId)).length +
-    selectedPoolIds.length;
-
   const liveRankMap = useMemo(() => buildRankMap(participants), [participants]);
   const podiumTopThree = useMemo(() => getRankedParticipants(participants).slice(0, 3), [participants]);
   const liveRankedCount = useMemo(() => getRankedParticipants(participants).length, [participants]);
@@ -828,6 +858,10 @@ export default function JudgeConcoursCockpit({
   }
 
   const allJudgeTracksCompleted = results.length > 0 && myRunningTracks.length === 0 && myPausedUnsavedTracks.length === 0;
+  const isRegisterExpanded = registerPanelMode !== null && canAddMorePlayers && !allJudgeTracksCompleted;
+  const showStickyPrimaryBar = isRegisterExpanded
+    ? registerPanelMode === 'new'
+    : canLaunchCommonStart;
 
   return (
     <div className="w-full max-w-5xl mx-auto h-full min-h-0 flex flex-col gap-3 court:grid court:grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] court:gap-3">
@@ -843,166 +877,315 @@ export default function JudgeConcoursCockpit({
         </Card>
       </div>
 
-      {/* Ordre strict : 1. Inscrire un autre joueur -> 2. Mes chronomètres côte à côte -> 3. Autres animateurs (lecture seule) -> 4. Bassin -> 5. Démarrer le chronomètre commun */}
-      <ScrollZone className="flex-1 min-h-0 pt-3.5 space-y-3.5 pr-1">
-        {myTracks.length === 0 && results.length === 0 && (
-          <EmptyState
-            icon={Timer}
-            title="Aucun joueur en attente."
-            description="Inscrivez jusqu'à deux joueurs pour débuter le défi techno chronométré"
-            actionLabel="Inscrire mon 1er joueur"
-            onAction={() => openRegisterModal('new')}
-          />
-        )}
+      {/* Zone principale : pistes + inscription inline animée + bassin + gros bouton vert intelligent en bas */}
+      <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+        <ScrollZone className="flex-1 min-h-0 @container pt-3.5 space-y-3.5 pr-1">
+          {/* Pistes du juge (max 2) et carte d'inscription inline intégrée (aucune modale) */}
+          {!allJudgeTracksCompleted && (
+            <div
+              className={
+                isRegisterExpanded
+                  ? 'grid grid-cols-1 gap-3'
+                  : myTracks.length >= 2
+                    ? 'grid grid-cols-2 gap-2.5 sm:gap-3'
+                    : 'grid grid-cols-1 @md:grid-cols-2 gap-3'
+              }
+            >
+              {/* Pistes déjà occupées devant ce juge (masquées temporairement pendant l'expansion du formulaire) */}
+              {!isRegisterExpanded &&
+                myTracks.map((track, idx) => (
+                  <JudgeTrackCard
+                    key={track.trackId}
+                    slotLabel={`Joueur ${idx + 1}`}
+                    track={track}
+                    isSaved={savedTrackIds.includes(track.trackId)}
+                    compactSideBySide={myTracks.length >= 2}
+                    onStartSingle={handleStartSingleTrack}
+                    onPauseTrack={handlePauseTrack}
+                    onResumeTrack={handleResumeTrack}
+                    onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
+                    onAdjustTrackTime={handleAdjustTrackTime}
+                    onRelease={handleReleaseTrack}
+                  />
+                ))}
 
-        {/* 1. Inscrire un autre joueur (au-dessus des cartes chronomètres) */}
-        {myTracks.length > 0 && canAddMorePlayers && (
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => openRegisterModal('new')}
-            className="w-full"
-          >
-            <UserPlus size={16} className="text-app-primary-ink" aria-hidden="true" />
-            <span>Inscrire un autre joueur</span>
-          </Button>
-        )}
+              {/* Carte d'inscription inline avec expansion douce de la zone formulaire */}
+              {canAddMorePlayers && (
+                <Card
+                  key="judge-inline-register-card"
+                  padding="md"
+                  className="space-y-3 flex flex-col"
+                  data-testid="judge-inline-register-card"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserPlus size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+                        <h3 className="text-sm sm:text-base font-display font-bold text-app-text text-balance">
+                          {myTracks.length === 0 ? 'Inscrire un joueur devant vous' : 'Inscrire un autre joueur'}
+                        </h3>
+                      </div>
+                      {isRegisterExpanded && (
+                        <button
+                          type="button"
+                          onClick={closeRegisterPanel}
+                          aria-label="Fermer l'inscription"
+                          className="w-8 h-8 rounded-full bg-app-surface-subtle border border-app-card-border text-app-text-muted hover:text-app-text flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
 
-        {/* 2. Chronomètres des joueurs du juge (2e chrono directement à côté du 1er) */}
-        {myTracks.length > 0 && !allJudgeTracksCompleted && (
-          <div className={myTracks.length >= 2 ? 'grid grid-cols-2 gap-2.5 sm:gap-3' : 'grid grid-cols-1 gap-3'}>
-            {myTracks.map((track, idx) => (
-              <JudgeTrackCard
-                key={track.trackId}
-                slotLabel={`Joueur ${idx + 1}`}
-                track={track}
-                isSaved={savedTrackIds.includes(track.trackId)}
-                compactSideBySide={myTracks.length >= 2}
-                onStartSingle={handleStartSingleTrack}
-                onPauseTrack={handlePauseTrack}
-                onResumeTrack={handleResumeTrack}
-                onSaveTrackTime={(t) => void handleSaveTrackTime(t)}
-                onAdjustTrackTime={handleAdjustTrackTime}
-                onRelease={handleReleaseTrack}
-              />
-            ))}
-          </div>
-        )}
+                    {!isRegisterExpanded && myTracks.length === 0 && (
+                      <p className="text-xs text-app-text-muted">
+                        Aucun joueur en attente. Inscrivez jusqu&apos;à deux joueurs pour débuter le défi techno chronométré.
+                      </p>
+                    )}
 
-        {/* 3. Joueurs suivis/jumelés avec d'autres animateurs (lecture seule uniquement, juste en dessous des chronos) */}
-        {watchedOtherTracks.length > 0 && !allJudgeTracksCompleted && (
-          <div className="space-y-2" data-testid="other-judges-readonly-tracks">
-            <h3 className="text-xs font-display font-bold text-app-text-muted">
-              Autres animateurs en parallèle (lecture seule)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {watchedOtherTracks.map((t) => (
-                <OtherJudgeTrackCard key={t.trackId} track={t} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 4. Bassin de départ commun (uniquement les joueurs en attente + prêts chez d'autres animateurs) */}
-        {canLaunchCommonStart && (otherReadyTracks.length > 0 || availablePoolParticipants.length > 0) && (
-          <Card padding="md" className="space-y-3" data-testid="judge-common-pool">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Users size={16} className="text-app-primary-ink" aria-hidden="true" />
-                <h3 className="text-sm sm:text-base font-display font-bold text-app-text">
-                  Bassin de départ commun
-                </h3>
-              </div>
-              <span className="text-xs text-app-text-muted">
-                Participants en attente et animateurs prêts
-              </span>
-            </div>
-
-            {otherReadyTracks.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-app-primary-ink">
-                  Prêts chez d&apos;autres animateurs ({otherReadyTracks.length})
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {otherReadyTracks.map((t) => {
-                    const checked = joinedTrackIds.includes(t.trackId);
-                    return (
-                      <button
-                        key={t.trackId}
-                        type="button"
-                        aria-pressed={checked}
-                        onClick={() => toggleJoinTrack(t.trackId)}
-                        className={`min-h-12 p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                          checked
-                            ? 'bg-app-primary-soft border-primary text-app-text'
-                            : 'bg-app-input border-app-card-border text-app-text-muted'
-                        }`}
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
+                      <Button
+                        size="sm"
+                        variant={!isRegisterExpanded || registerPanelMode === 'new' ? 'primary' : 'ghost'}
+                        onClick={() => openRegisterPanel('new')}
+                        className="px-2 min-h-10 h-auto py-1.5 leading-tight"
                       >
-                        <div className="min-w-0">
-                          <span className="text-sm font-bold block text-app-text truncate">{t.participantName}</span>
-                          <span className="text-micro block truncate">
-                            Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
-                          </span>
+                        <UserPlus size={14} className="shrink-0" aria-hidden="true" />
+                        <span>Nouveau joueur</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={isRegisterExpanded && registerPanelMode === 'replay' ? 'primary' : 'ghost'}
+                        onClick={() => openRegisterPanel('replay')}
+                        className="px-2 min-h-10 h-auto py-1.5 leading-tight"
+                      >
+                        <RotateCcw size={14} className="shrink-0" aria-hidden="true" />
+                        <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Zone extensible animée en douceur à l'ouverture */}
+                  <div className="judge-register-expand" data-open={isRegisterExpanded ? 'true' : 'false'}>
+                    <div className="judge-register-expand-inner">
+                      {isRegisterExpanded && (
+                        <div className="pt-2 border-t border-app-card-border">
+                          {registerPanelMode === 'new' ? (
+                            <form
+                              id="juge-inline-register-form"
+                              onSubmit={handleRegisterAndSeat}
+                              className="space-y-3"
+                              noValidate
+                            >
+                              <ContactForm
+                                ref={contactFormRef}
+                                idPrefix="juge"
+                                mode="contest"
+                                stepped
+                                hidePrimaryAction
+                                onStepStateChange={setContactStepState}
+                                resetKey={formResetKey}
+                                value={contactDraft}
+                                onChange={(next) => {
+                                  setContactDraft(next);
+                                  setContactErrors({});
+                                }}
+                                errors={contactErrors}
+                                onStepBackFromFirst={closeRegisterPanel}
+                                firstStepBackLabel="Annuler"
+                              />
+                            </form>
+                          ) : (
+                            <div className="space-y-3">
+                              <div className="relative">
+                                <label htmlFor="juge-replay-search" className="sr-only">
+                                  Rechercher un joueur ayant déjà joué
+                                </label>
+                                <Search
+                                  size={14}
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
+                                  aria-hidden="true"
+                                />
+                                <input
+                                  id="juge-replay-search"
+                                  type="text"
+                                  value={replaySearch}
+                                  onChange={(e) => setReplaySearch(e.target.value)}
+                                  placeholder="Rechercher un participant déjà classé"
+                                  className={`${fieldInputClass} pl-9`}
+                                />
+                              </div>
+
+                              <p className="text-xs text-app-text-muted">
+                                Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
+                              </p>
+
+                              {replayCandidates.length === 0 ? (
+                                <EmptyState
+                                  icon={Trophy}
+                                  title="Aucun participant déjà classé disponible"
+                                  description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
+                                />
+                              ) : (
+                                <div className="space-y-2">
+                                  {replayCandidates.map((p) => {
+                                    const rank = liveRankMap.get(p.id);
+                                    return (
+                                      <div
+                                        key={p.id}
+                                        className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
+                                            <span className="font-display font-bold text-sm text-app-text truncate">
+                                              {p.name}
+                                            </span>
+                                          </div>
+                                          <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
+                                            Meilleur temps : {formatTime(p.timeMs!)}
+                                          </span>
+                                        </div>
+                                        <Button
+                                          size="sm"
+                                          variant="primary"
+                                          onClick={() => handleSelectReplayParticipant(p)}
+                                          aria-label={`Rejouer avec ${p.name}`}
+                                        >
+                                          <RotateCcw size={14} aria-hidden="true" />
+                                          <span>Rejouer</span>
+                                        </Button>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        {checked && <Check size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              )}
+
+              {/* 2e emplacement libre affiché côte à côte sur tablette/PC quand 0 joueur est assis */}
+              {!isRegisterExpanded && myTracks.length === 0 && (
+                <Card
+                  padding="md"
+                  className="hidden @md:flex flex-col items-center justify-center text-center gap-2 border-dashed min-h-40 text-app-text-muted cursor-pointer hover:border-primary/50 transition-colors"
+                  onClick={() => openRegisterPanel('new')}
+                >
+                  <div className="w-10 h-10 rounded-full bg-app-surface-subtle border border-app-card-border flex items-center justify-center">
+                    <Timer size={18} className="text-app-primary-ink" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-display font-bold text-app-text">
+                    Joueur 2 • Piste libre
+                  </p>
+                  <p className="text-micro max-w-48">
+                    Touchez ici pour inscrire un deuxième joueur simultanément.
+                  </p>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* Joueurs suivis/jumelés avec d'autres animateurs (lecture seule uniquement, juste en dessous des chronos) */}
+          {!isRegisterExpanded && watchedOtherTracks.length > 0 && !allJudgeTracksCompleted && (
+            <div className="space-y-2" data-testid="other-judges-readonly-tracks">
+              <h3 className="text-xs font-display font-bold text-app-text-muted">
+                Autres animateurs en parallèle (lecture seule)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {watchedOtherTracks.map((t) => (
+                  <OtherJudgeTrackCard key={t.trackId} track={t} />
+                ))}
               </div>
-            )}
+            </div>
+          )}
 
-            {availablePoolParticipants.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-app-text-muted">
-                  Participants en attente ({availablePoolParticipants.length})
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {availablePoolParticipants.slice(0, 12).map((p) => {
-                    const checked = selectedPoolIds.includes(p.id);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        aria-pressed={checked}
-                        onClick={() => togglePoolParticipant(p.id)}
-                        className={`min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
-                          checked
-                            ? 'bg-primary text-secondary border-primary'
-                            : 'bg-app-input text-app-text border-app-card-border'
-                        }`}
-                      >
-                        {checked && <Check size={14} aria-hidden="true" />}
-                        <span>{p.name}</span>
-                      </button>
-                    );
-                  })}
+          {/* Bassin de départ commun (uniquement les joueurs en attente + prêts chez d'autres animateurs) */}
+          {canShowCommonPool && (
+            <Card padding="md" className="space-y-3" data-testid="judge-common-pool">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users size={16} className="text-app-primary-ink" aria-hidden="true" />
+                  <h3 className="text-sm sm:text-base font-display font-bold text-app-text">
+                    Bassin de départ commun
+                  </h3>
                 </div>
+                <span className="text-xs text-app-text-muted">
+                  Participants en attente et animateurs prêts
+                </span>
               </div>
-            )}
-          </Card>
-        )}
 
-        {/* 5. Bouton Démarrer le chronomètre commun (sous le bassin) */}
-        {canLaunchCommonStart && (
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={handleStartBatch}
-            data-primary-action
-            className="w-full shadow-md"
-          >
-            <Play size={18} fill="currentColor" aria-hidden="true" />
-            <span>
-              {totalCompetitorsToStart > 1
-                ? `Démarrer le chronomètre commun (${totalCompetitorsToStart} joueurs)`
-                : 'Démarrer le chronomètre commun'}
-            </span>
-          </Button>
-        )}
+              {otherReadyTracks.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-app-primary-ink">
+                    Prêts chez d&apos;autres animateurs ({otherReadyTracks.length})
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {otherReadyTracks.map((t) => {
+                      const checked = joinedTrackIds.includes(t.trackId);
+                      return (
+                        <button
+                          key={t.trackId}
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => toggleJoinTrack(t.trackId)}
+                          className={`min-h-12 p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            checked
+                              ? 'bg-app-primary-soft border-primary text-app-text'
+                              : 'bg-app-input border-app-card-border text-app-text-muted'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <span className="text-sm font-bold block text-app-text truncate">{t.participantName}</span>
+                            <span className="text-micro block truncate">
+                              Avec {t.judgeName || 'un autre animateur'} • Piste {t.trackId}
+                            </span>
+                          </div>
+                          {checked && <Check size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-        {/* Carte Résultat du défi en lecture seule : Podium Top 3 + Dernier(s) participant(s) */}
-        {results.length > 0 && (
+              {availablePoolParticipants.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-app-text-muted">
+                    Participants en attente ({availablePoolParticipants.length})
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {availablePoolParticipants.slice(0, 12).map((p) => {
+                      const checked = selectedPoolIds.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => togglePoolParticipant(p.id)}
+                          className={`min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                            checked
+                              ? 'bg-primary text-secondary border-primary'
+                              : 'bg-app-input text-app-text border-app-card-border'
+                          }`}
+                        >
+                          {checked && <Check size={14} aria-hidden="true" />}
+                          <span>{p.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* Carte Résultat du défi en lecture seule : Podium Top 3 + Dernier(s) participant(s) */}
+          {results.length > 0 && (
           <Card variant="highlight" padding="md" className="space-y-4" data-testid="judge-challenge-result-card">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
@@ -1140,124 +1323,50 @@ export default function JudgeConcoursCockpit({
             )}
           </Card>
         )}
-      </ScrollZone>
+        </ScrollZone>
 
-      {/* Modale d'inscription : Nouveau joueur OU Déjà inscrit / Rejouer */}
-      <Modal
-        isOpen={showRegisterModal}
-        onClose={() => setShowRegisterModal(false)}
-        title="Inscrire un joueur devant vous"
-        icon={UserPlus}
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
-            <Button
-              size="sm"
-              variant={registerModalTab === 'new' ? 'primary' : 'ghost'}
-              onClick={() => setRegisterModalTab('new')}
-            >
-              <UserPlus size={14} aria-hidden="true" />
-              <span>Nouveau joueur</span>
-            </Button>
-            <Button
-              size="sm"
-              variant={registerModalTab === 'replay' ? 'primary' : 'ghost'}
-              onClick={() => setRegisterModalTab('replay')}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Déjà inscrit / Rejouer ({replayCandidates.length})</span>
-            </Button>
-          </div>
-
-          {registerModalTab === 'new' ? (
-            <form onSubmit={handleRegisterAndSeat} className="space-y-4" noValidate>
-              <ContactForm
-                idPrefix="juge"
-                mode="contest"
-                stepped
-                resetKey={formResetKey}
-                value={contactDraft}
-                onChange={(next) => {
-                  setContactDraft(next);
-                  setContactErrors({});
-                }}
-                errors={contactErrors}
-                renderSubmitActions={() => (
-                  <Button type="submit" variant="primary" size="md">
-                    Inscrire et placer devant moi
-                  </Button>
-                )}
-              />
-            </form>
-          ) : (
-            <div className="space-y-3">
-              <div className="relative">
-                <label htmlFor="juge-replay-search" className="sr-only">
-                  Rechercher un joueur ayant déjà joué
-                </label>
-                <Search
-                  size={14}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="juge-replay-search"
-                  type="text"
-                  value={replaySearch}
-                  onChange={(e) => setReplaySearch(e.target.value)}
-                  placeholder="Rechercher un participant déjà classé"
-                  className={`${fieldInputClass} pl-9`}
-                />
-              </div>
-
-              <p className="text-xs text-app-text-muted">
-                Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).
-              </p>
-
-              {replayCandidates.length === 0 ? (
-                <EmptyState
-                  icon={Trophy}
-                  title="Aucun participant déjà classé disponible"
-                  description="Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici."
-                />
+        {/* Gros bouton vert intelligent en bas de l'écran des pistes : affiché uniquement lorsqu'utile */}
+        {showStickyPrimaryBar && (
+          <div className="shrink-0 pt-1">
+            {isRegisterExpanded && registerPanelMode === 'new' ? (
+              contactStepState.isFinalStep ? (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  type="submit"
+                  form="juge-inline-register-form"
+                  data-primary-action
+                  className="w-full shadow-md court:min-h-10 clavier:min-h-10"
+                >
+                  <span>Inscrire et placer devant moi</span>
+                </Button>
               ) : (
-                <div className="space-y-2">
-                  {replayCandidates.map((p) => {
-                    const rank = liveRankMap.get(p.id);
-                    return (
-                      <div
-                        key={p.id}
-                        className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>}
-                            <span className="font-display font-bold text-sm text-app-text truncate">
-                              {p.name}
-                            </span>
-                          </div>
-                          <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
-                            Meilleur temps : {formatTime(p.timeMs!)}
-                          </span>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => handleSelectReplayParticipant(p)}
-                          aria-label={`Rejouer avec ${p.name}`}
-                        >
-                          <RotateCcw size={14} aria-hidden="true" />
-                          <span>Rejouer</span>
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </Modal>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => contactFormRef.current?.nextStep()}
+                  data-primary-action
+                  className="w-full shadow-md court:min-h-10 clavier:min-h-10"
+                >
+                  <span>Suivant</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleStartBatch}
+                data-primary-action
+                className="w-full shadow-md court:min-h-10"
+              >
+                <Play size={18} fill="currentColor" aria-hidden="true" />
+                <span>Démarrer le chronomètre commun ({totalCompetitorsToStart} joueurs)</span>
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
 
       <ParticipantTimeModal
         participant={editingParticipant}
