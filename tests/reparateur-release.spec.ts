@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -41,7 +41,7 @@ test('Réparateur : Remettre en file un appareil pris par erreur puis en prendre
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   // Prendre l'appareil de Sophie Côté par erreur
   const carteSophie = page.getByTestId('appareil-en-attente').filter({ hasText: 'Sophie Côté' });
@@ -112,11 +112,11 @@ test('Réparothon : Premier arrivé, premier servi et remise en fin de file pour
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   // Premier arrivé, premier servi : la tablette d'Alice reste avant le portable compatible de Bruno (et Bruno est avant le 2e appareil d'Alice)
   const cartes = page.getByTestId('appareil-en-attente');
-  await expect(cartes).toHaveCount(4); // 1 démo + 2 Alice + 1 Bruno
+  await expect(cartes).toHaveCount(3); // 2 Alice + 1 Bruno
   const nomsAvant = (await cartes.allInnerTexts()).map((t) => t.toLowerCase());
   const idxAliceTab = nomsAvant.findIndex((t) => t.includes('alice premier') && t.includes('galaxy tab s'));
   const idxBruno = nomsAvant.findIndex((t) => t.includes('bruno second'));
@@ -130,7 +130,7 @@ test('Réparothon : Premier arrivé, premier servi et remise en fin de file pour
   await page.getByRole('button', { name: /Terminer la réparation/i }).click();
   await page.getByRole('button', { name: /Valider rapidement/i }).click();
 
-  await expect(cartes).toHaveCount(3);
+  await expect(cartes).toHaveCount(2);
   const nomsApres = (await cartes.allInnerTexts()).map((t) => t.toLowerCase());
   const idxBrunoApres = nomsApres.findIndex((t) => t.includes('bruno second'));
   const idxAliceLaptopApres = nomsApres.findIndex((t) => t.includes('alice premier') && t.includes('thinkpad'));

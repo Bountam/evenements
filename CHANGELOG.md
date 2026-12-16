@@ -4,6 +4,15 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.11.1] — 2026-12-16
+
+### Ajouté & Corrigé
+- **Démarrage sans données démo (`src/App.tsx`) :** suppression de l'appel automatique à `seedDemoData` lors de la création d'un événement ; chaque nouvel événement démarre avec 0 participant, 0 ticket et 0 technicien pré-enregistré.
+- **Suppression de participant par l'Administrateur (`src/components/admin/AdminDirectView.tsx`, `src/components/shared/ParticipantTimeModal.tsx`, `tests/concours-temps-tirage.spec.ts`) :** ajout de la suppression confirmée d'un participant (en attente, classé ou depuis la modale d'édition) avec libération automatique de sa piste et réplication P2P (toujours interdite côté Animateur Juge).
+- **Mise en page `640×360` du cockpit Réparateur (`src/components/matrices/reparothon/ReparateurCockpit.tsx`) :** ajustement de la grille `court:` (`court:grid-rows-[minmax(0,1fr)_auto_auto]`) pour prévenir toute collision sur petit écran paysage lorsque les compteurs de file sont à `0`.
+
+---
+
 ## [1.11.0] — 2026-12-16
 
 ### Ajouté

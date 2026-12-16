@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Clock, MinusCircle, PlusCircle, RotateCcw } from 'lucide-react';
+import { Check, Clock, MinusCircle, PlusCircle, RotateCcw, Trash2 } from 'lucide-react';
 import type { Participant } from '../../types';
 import { hasValidTime } from '../../utils/ranking';
 import {
@@ -23,6 +23,7 @@ interface ParticipantTimeModalProps {
   onClose: () => void;
   onSave: (participantId: string, newTimeMs: number, nextPenaltyMs: number) => Promise<void>;
   onClear?: (participantId: string) => Promise<void>;
+  onDelete?: (participantId: string) => Promise<void>;
 }
 
 /** Modale partagée Admin & Juge pour modifier manuellement un chrono et appliquer ±10 s. */
@@ -30,7 +31,8 @@ export default function ParticipantTimeModal({
   participant,
   onClose,
   onSave,
-  onClear
+  onClear,
+  onDelete
 }: ParticipantTimeModalProps) {
   const [value, setValue] = useState('');
   const [penaltyMs, setPenaltyMs] = useState(0);
@@ -99,6 +101,24 @@ export default function ParticipantTimeModal({
     }
   };
 
+  const handleDelete = async () => {
+    if (!participant || !onDelete || saving) return;
+    const confirmed = await confirmDialog({
+      title: 'Supprimer ce participant ?',
+      message: `${participant.name} sera retiré définitivement du concours (temps et inscription supprimés).`,
+      confirmLabel: 'Supprimer',
+      tone: 'destructive'
+    });
+    if (!confirmed) return;
+    setSaving(true);
+    try {
+      await onDelete(participant.id);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Modal
       isOpen={Boolean(participant)}
@@ -107,10 +127,21 @@ export default function ParticipantTimeModal({
       icon={Clock}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-          <div>
-            {participant && onClear && hasValidTime(participant) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {participant && onDelete && (
               <Button
                 variant="danger"
+                size="md"
+                onClick={() => void handleDelete()}
+                disabled={saving}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>Supprimer</span>
+              </Button>
+            )}
+            {participant && onClear && hasValidTime(participant) && (
+              <Button
+                variant="subtle"
                 size="md"
                 onClick={() => void handleClear()}
                 disabled={saving}

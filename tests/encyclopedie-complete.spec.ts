@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurReglages, allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 import { deflateSync } from 'node:zlib';
 import { GUIDES_LOCAUX } from '../src/data/guidesLocaux';
 import { BIOS_KEYS_CATALOG, ERROR_CODES_CATALOG, QUICK_COMMANDS_CATALOG } from '../src/data/boiteAOutils';
@@ -116,7 +116,7 @@ test('Cockpit Réparateur complet : diagnostic multi-choix, pont, boîte à outi
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   await page
     .getByTestId('appareil-en-attente')

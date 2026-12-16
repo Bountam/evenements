@@ -81,10 +81,9 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   const summaryRows = sheets[0].data;
   const newsletterRow = summaryRows.find((r) => String(r[0] || '').includes('Inscriptions infolettre'));
   expect(newsletterRow?.[1]).toBe(1);
-  // Les données démo créées avec l'événement contiennent un appareil « Réparé » de 1.6 kg ;
-  // aucun poids des appareils en attente de Sophie n'est ajouté prématurément.
+  // Aucun appareil n'est encore réparé (pas de données démo automatiques et les 2 appareils de Sophie sont en attente).
   const weightRow = summaryRows.find((r) => String(r[0] || '').includes('Poids détourné'));
-  expect(weightRow?.[1]).toBe(1.6);
+  expect(weightRow?.[1]).toBe(0);
 
   const detailRows = sheets[1].data;
   const headers = detailRows[0] as string[];

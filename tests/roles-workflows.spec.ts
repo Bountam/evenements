@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -42,8 +42,8 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
 
-  // Étape 3 Réparateur : choisir Alexandre Tremblay (créé par seedDemoData)
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  // Étape 3 Réparateur : créer ou sélectionner Alexandre Tremblay
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   // Un Réparateur ne doit JAMAIS avoir le bouton Devenir bénévole dans son en-tête ni dans son menu Plus
   await expect(page.getByRole('button', { name: /Devenir bénévole/i })).toHaveCount(0);
@@ -83,7 +83,7 @@ test('Workflows par rôle sur mobile : Réparateur (Piste + Lexique + sans bén�
   await page.getByRole('button', { name: 'Plus', exact: true }).click();
   await page.getByRole('button', { name: /Changer de rôle/i }).click();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
   await page.getByRole('button', { name: /Terminer la réparation/i }).click();
   await page.getByRole('button', { name: 'Réparé !' }).click();
   await page.getByRole('button', { name: 'Nettoyage poussière interne' }).click();

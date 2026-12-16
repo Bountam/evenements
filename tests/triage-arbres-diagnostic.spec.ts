@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -66,7 +66,7 @@ test('Pré-triage & arbres stricts : Cellulaire et PC Tour ne voient jamais de c
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   // Prendre l'iPhone : vérifier badges de pré-triage, filtrage strict des pistes et saut automatique
   await page
@@ -169,7 +169,7 @@ test('Portable : Clavier cible la piste Clavier/Charnière (jamais HDMI) & Insta
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   // Prendre le HP ProBook (Clavier) -> piste conseillée doit être Clavier / Pavé / Charnière et poser question clavier USB
   await page

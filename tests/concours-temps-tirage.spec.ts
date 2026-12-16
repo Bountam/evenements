@@ -18,6 +18,16 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   await page.goto(URL);
   await creerEvenement(page, /Kiosque-concours/, 'Concours Admin Temps');
 
+  // Aucun participant démo au démarrage d'un nouvel événement
+  const initTabs = page.getByRole('tablist', { name: 'Filtrer la vue en direct' }).getByRole('tab');
+  await expect(initTabs.nth(0)).toContainText('0');
+  await expect(initTabs.nth(1)).toContainText('0');
+  await expect(initTabs.nth(2)).toContainText('0');
+  await expect(initTabs.nth(3)).toContainText('0');
+  await expect(page.getByText('Aucun joueur en attente')).toBeVisible();
+  await expect(page.getByText('Sébastien Lavoie')).toHaveCount(0);
+  await expect(page.getByText('Camille Roy')).toHaveCount(0);
+
   // Inscrire 2 participants via Animateur d'Accueil (restent en attente)
   await allerSurRole(page, /Animateur d'Accueil/i);
   await page.getByRole('tab', { name: 'Participants' }).click();
@@ -66,6 +76,12 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   await expect(page.getByText('Chloé Kiosque inscrit en attente !')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modifier le temps de Chloé Kiosque' })).toBeVisible();
 
+  // Admin peut supprimer un participant en attente (confirmation requise)
+  await page.getByRole('button', { name: 'Supprimer Chloé Kiosque' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.getByText('Chloé Kiosque supprimé du concours.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifier le temps de Chloé Kiosque' })).toHaveCount(0);
+
   const initialRankedText = await page.getByRole('tab', { name: /Joueurs classés/i }).innerText();
   const initialRanked = parseInt(initialRankedText, 10) || 0;
 
@@ -109,6 +125,15 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   await expect(page.getByText('+10 s')).toHaveCount(0);
   await expect(page.getByText('-10 s')).toHaveCount(0);
 
+  // 5. Retour Admin Direct -> onglet Joueurs classés -> supprimer un participant classé
+  await page.getByRole('tab', { name: 'Direct' }).click();
+  await page.getByRole('tab', { name: /Joueurs classés/i }).click();
+  await page.getByRole('button', { name: 'Supprimer Alice Roy' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.getByText('Alice Roy supprimé du concours.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifier le temps de Alice Roy' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /Joueurs classés/i })).toContainText(String(initialRanked + 1));
+
   expect(errors).toEqual([]);
 });
 
@@ -122,6 +147,47 @@ test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregis
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
   await creerEvenement(page, /Kiosque-concours/, 'Concours Juge Temps');
+
+  // Préparer 1 joueur en attente et 1 joueur classé dans l'événement (aucun seed démo auto)
+  await page.evaluate(async () => {
+    const req = indexedDB.open('insertech_events_db');
+    await new Promise<void>((resolve, reject) => {
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const idb = req.result;
+        const evTx = idb.transaction('events', 'readonly');
+        const getAll = evTx.objectStore('events').getAll();
+        getAll.onsuccess = () => {
+          const ev = getAll.result[0];
+          const tx = idb.transaction('participants', 'readwrite');
+          const store = tx.objectStore('participants');
+          store.put({
+            id: 'p-juge-wait',
+            eventId: ev.id,
+            name: 'Camille Roy',
+            email: 'camille.roy@videotron.ca',
+            postalCode: 'H3C 1P8',
+            timeMs: null,
+            registeredAt: Date.now() - 2000
+          });
+          store.put({
+            id: 'p-juge-ranked',
+            eventId: ev.id,
+            name: 'Sébastien Lavoie',
+            email: 'seb@lavoie.net',
+            postalCode: 'H2W 1Y4',
+            timeMs: 142350,
+            registeredAt: Date.now() - 4000
+          });
+          tx.oncomplete = () => {
+            idb.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      };
+    });
+  });
 
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
@@ -200,6 +266,7 @@ test('Animateur Juge : bassin en attente, rejouer record, pause/reprise, enregis
 
   // Basculer sur l'onglet Participants pour modifier n'importe quel participant (sans Effacer le temps ni Supprimer)
   await page.getByRole('tab', { name: /Participants/i }).click();
+  await expect(page.getByRole('button', { name: /Supprimer/i })).toHaveCount(0);
   await page.locator('#juge-search-participants').fill('Claire');
   await page.getByRole('button', { name: 'Modifier le temps de Claire Morin' }).click();
   await expect(page.getByRole('button', { name: 'Effacer le temps' })).toHaveCount(0);
@@ -294,6 +361,36 @@ test('Animateur Juge : 2 cases fixes, assignation 1-tap du bassin et cartes lect
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(URL);
   await creerEvenement(page, /Kiosque-concours/, 'Concours Cases Fixes');
+
+  await page.evaluate(async () => {
+    const req = indexedDB.open('insertech_events_db');
+    await new Promise<void>((resolve, reject) => {
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const idb = req.result;
+        const evTx = idb.transaction('events', 'readonly');
+        const getAll = evTx.objectStore('events').getAll();
+        getAll.onsuccess = () => {
+          const ev = (getAll.result || []).find((e: any) => e.name === 'Concours Cases Fixes') || getAll.result?.[0];
+          const tx = idb.transaction('participants', 'readwrite');
+          tx.objectStore('participants').put({
+            id: 'p-cases-wait',
+            eventId: ev.id,
+            name: 'Camille Roy',
+            email: 'camille.roy@videotron.ca',
+            postalCode: 'H3C 1P8',
+            timeMs: null,
+            registeredAt: Date.now() - 2000
+          });
+          tx.oncomplete = () => {
+            idb.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      };
+    });
+  });
 
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();

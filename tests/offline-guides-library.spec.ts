@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurReglages, allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -117,7 +117,7 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   await page
     .getByTestId('appareil-en-attente')

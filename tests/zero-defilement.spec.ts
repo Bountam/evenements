@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ECRANS, mesurer, SIMULATE_ANDROID, URL, type Mesure } from './helpers/ecrans';
-import { creerEvenement } from './helpers/adminNav';
+import { choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 // Plan v1.9, étape 7 : pour chaque écran et chaque taille, la page ne défile pas, rien ne défile en dehors
 // d'une ScrollZone, la zone « page » de l'écran tient sans défiler, et le bouton principal est visible.
@@ -126,8 +126,8 @@ test('Stabilité du défilement en tablette paysage (14 appareils en attente, sa
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
-  await expect(page.getByTestId('appareil-en-attente')).toHaveCount(15);
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
+  await expect(page.getByTestId('appareil-en-attente')).toHaveCount(14);
 
   for (const vp of [
     { width: 1024, height: 600 },
@@ -166,7 +166,7 @@ test('En-tête mobile : réserve l’espace de la barre d’état Android (--saf
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {

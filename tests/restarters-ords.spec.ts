@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { allerSurReglages, allerSurRole } from './helpers/adminNav';
+import { allerSurReglages, allerSurRole, choisirOuCreerReparateur } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -140,7 +140,7 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   // 3. Passer en Réparateur et clôturer cet appareil en « Irréparable » avec obstacle + âge ORDS
   await page.getByRole('button', { name: 'Retour Admin' }).click();
   await allerSurRole(page, /Animateur Réparateur/i);
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
   await page
     .getByTestId('appareil-en-attente')
     .filter({ hasText: 'Jean Tremblay' })

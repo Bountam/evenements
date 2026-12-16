@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EventSettings, EventStatus, EventType, WorkRole } from './types';
-import { db, notifySync, registerSyncListener, clearAllData, seedDemoData, saveAutoSnapshot } from './db';
+import { db, notifySync, registerSyncListener, clearAllData, saveAutoSnapshot } from './db';
 import { SqliteBackupStatus, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, startSqliteBackup } from './utils/sqliteBackup';
 import { FileBackupState, buildEventBackup, enableFileBackup, getFileBackupName, getFileBackupState, requestPersistentStorage, writeFileBackup } from './utils/backupFile';
 import {
@@ -846,19 +846,11 @@ export default function App() {
         await db.events.add(newEvent);
       }
 
-      // 2. Pré-remplir avec des données de démonstration pour montrer un état vivant.
-      // Facultatif : un échec ici ne doit pas empêcher d'ouvrir l'activité qui vient d'être enregistrée.
-      try {
-        await seedDemoData(newEvent.id, newEvent.type);
-      } catch (seedError) {
-        console.warn('Données de démonstration non ajoutées :', seedError);
-      }
-
-      // 3. Définir comme actif
+      // 2. Définir comme actif (aucun participant ou ticket démo n'est ajouté)
       localStorage.setItem('insertech_active_event_id', newEvent.id);
       setActiveEvent(newEvent);
 
-      // 4. Ouvrir directement le tableau de bord Direct en mode Admin
+      // 3. Ouvrir directement le tableau de bord Direct en mode Admin
       if (isAdminSession && effectiveWorkRole === 'admin') {
         setCurrentTab('direct');
       } else if (newEvent.type === 'reparothon' || newEvent.type === 'install_fest_linux') {

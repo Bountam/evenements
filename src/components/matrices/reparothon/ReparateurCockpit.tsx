@@ -767,38 +767,40 @@ export default function ReparateurCockpit({
   );
 
   return (
-    <div className="w-full max-w-4xl mx-auto h-full min-h-0 flex flex-col gap-2.5 court:max-w-none court:grid court:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] court:grid-rows-[auto_auto_minmax(0,1fr)] court:gap-2">
-      {/* Multi-appareils assignés */}
-      {myActiveTickets.length > 1 && (
-        <ScrollZone
-          horizontal
-          aria-label="Mes appareils"
-          className="shrink-0 flex gap-2 court:col-start-1"
-        >
-          {myActiveTickets.map((t, idx) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTicketId(t.id)}
-              className={`shrink-0 min-h-10 px-3.5 py-1.5 rounded-xl font-bold text-xs cursor-pointer border ${
-                t.id === activeTicket.id
-                  ? 'bg-primary text-secondary border-primary'
-                  : 'bg-app-card text-app-text border-app-card-border'
-              }`}
-            >
-              Appareil #{idx + 1} : {t.objectName}
-            </button>
-          ))}
-        </ScrollZone>
-      )}
+    <div className="w-full max-w-4xl mx-auto h-full min-h-0 flex flex-col gap-2.5 court:max-w-none court:grid court:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] court:grid-rows-[minmax(0,1fr)_auto_auto] court:gap-1.5">
+      <div className="shrink-0 court:min-h-0 court:col-start-1 flex flex-col gap-2 court:gap-1.5">
+        {/* Multi-appareils assignés */}
+        {myActiveTickets.length > 1 && (
+          <ScrollZone
+            horizontal
+            aria-label="Mes appareils"
+            className="shrink-0 flex gap-2"
+          >
+            {myActiveTickets.map((t, idx) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTicketId(t.id)}
+                className={`shrink-0 min-h-10 px-3.5 py-1.5 rounded-xl font-bold text-xs cursor-pointer border ${
+                  t.id === activeTicket.id
+                    ? 'bg-primary text-secondary border-primary'
+                    : 'bg-app-card text-app-text border-app-card-border'
+                }`}
+              >
+                Appareil #{idx + 1} : {t.objectName}
+              </button>
+            ))}
+          </ScrollZone>
+        )}
 
-      {/* BANDEAU CONTEXTUEL COMPACT 2 LIGNES + TIROIR PRÉ-TRIAGE */}
-      <section
-        aria-label="Fiche technique de l'appareil"
-        className="shrink-0 court:col-start-1 bg-app-card border border-app-card-border p-2.5 sm:p-3.5 court:p-2 [--radius-outer:1rem] [--radius-pad:0.625rem] sm:[--radius-pad:0.875rem] court:[--radius-pad:0.5rem] rounded-2xl shadow-sm space-y-2"
-      >
-        {/* Ligne 1 : Nom appareil + chrono + file + actions compactes */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* BANDEAU CONTEXTUEL COMPACT 2 LIGNES + TIROIR PRÉ-TRIAGE */}
+        <ScrollZone className="court:flex-1 court:min-h-0">
+          <section
+            aria-label="Fiche technique de l'appareil"
+            className="bg-app-card border border-app-card-border p-2.5 sm:p-3.5 court:p-2 [--radius-outer:1rem] [--radius-pad:0.625rem] sm:[--radius-pad:0.875rem] court:[--radius-pad:0.5rem] rounded-2xl shadow-sm space-y-2 court:space-y-1"
+          >
+            {/* Ligne 1 : Nom appareil + chrono + file + actions compactes */}
+            <div className="flex flex-wrap items-center justify-between gap-2 court:gap-1.5">
           <div className="min-w-0 flex flex-wrap items-center gap-2">
             <h3 className="text-base sm:text-lg court:text-sm font-extrabold text-app-text truncate">
               {activeTicket.objectName}
@@ -946,6 +948,8 @@ export default function ReparateurCockpit({
           </div>
         )}
       </section>
+      </ScrollZone>
+      </div>
 
       {!showReportWizard ? (
         <>
@@ -1034,14 +1038,14 @@ export default function ReparateurCockpit({
           </div>
 
           {/* CLÔTURE : 1 bouton primaire clair toujours accessible */}
-          <div className="shrink-0 flex justify-end court:col-start-1 court:self-end">
+          <div className="shrink-0 flex justify-end court:col-start-1">
             <Button
               variant="primary"
               size="lg"
               onClick={handleOpenReportWizard}
               data-primary-action
               aria-label="Terminer la réparation"
-              className="w-full sm:w-auto shadow-md"
+              className="w-full sm:w-auto court:min-h-10 court:py-1.5 shadow-md"
             >
               <CheckCircle size={18} aria-hidden="true" />
               <span>Terminer la réparation</span>

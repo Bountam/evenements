@@ -21,3 +21,24 @@ export async function allerSurReglages(page: Page, section: RegExp) {
   await page.getByRole('tab', { name: 'Réglages' }).click();
   await page.getByRole('button', { name: section }).click();
 }
+
+/** Sélectionne un profil Réparateur existant ou le crée rapidement s'il n'existe pas encore. */
+export async function choisirOuCreerReparateur(page: Page, nom = 'Alexandre Tremblay') {
+  const existingBtn = page.getByRole('button', { name: new RegExp(nom, 'i') }).first();
+  const wizardInput = page.locator('#mob-tech-name');
+  const cockpitInput = page.getByPlaceholder('Votre prénom');
+
+  await expect(existingBtn.or(wizardInput).or(cockpitInput).first()).toBeVisible({ timeout: 10_000 });
+
+  if (await existingBtn.isVisible().catch(() => false)) {
+    await existingBtn.click();
+    return;
+  }
+  if (await wizardInput.isVisible().catch(() => false)) {
+    await wizardInput.fill(nom);
+    await page.getByRole('button', { name: /Démarrer en tant que Réparateur/i }).click();
+    return;
+  }
+  await cockpitInput.fill(nom);
+  await page.getByRole('button', { name: 'Rejoindre', exact: true }).click();
+}

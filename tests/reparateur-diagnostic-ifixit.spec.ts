@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allerSurReglages, allerSurRole, creerEvenement } from './helpers/adminNav';
+import { allerSurReglages, allerSurRole, choisirOuCreerReparateur, creerEvenement } from './helpers/adminNav';
 
 const URL = 'http://localhost:4173/';
 
@@ -169,7 +169,7 @@ test('ReparateurCockpit tablette : diagnostic multi-choix, encyclopédie locale 
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 
   const ifixit = { offline: false, frAuth: [] as Array<string | undefined>, calls: [] as string[] };
   await installIfixitMocks(page, ifixit);
@@ -258,7 +258,7 @@ test('Guides : aucun flicker ni perte de défilement ou de fiche ouverte lors d�
   await page.addInitScript(SIMULATE_ANDROID);
   await page.reload();
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
   await page
     .getByTestId('appareil-en-attente')
     .filter({ hasText: 'Camille Gagné' })

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { allerSurRole, creerEvenement } from './adminNav';
+import { allerSurRole, choisirOuCreerReparateur, creerEvenement } from './adminNav';
 
 // Écrans du plan v1.9 (§ 6.5) et façon d'y arriver, pour le test « zéro défilement » et la galerie de captures.
 export const URL = 'http://localhost:4173/';
@@ -81,7 +81,7 @@ async function reparateurSurTablette(page: Page) {
   await page.route('https://*.ifixit.com/**', (route) => route.abort());
   await versTablette(page);
   await page.getByRole('button', { name: /Animateur Réparateur/i }).click();
-  await page.getByRole('button', { name: /Alexandre Tremblay/i }).click();
+  await choisirOuCreerReparateur(page, 'Alexandre Tremblay');
 }
 
 export const ECRANS: Ecran[] = [

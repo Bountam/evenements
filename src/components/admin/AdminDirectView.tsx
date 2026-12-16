@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Ticket,
   Timer,
+  Trash2,
   Trophy,
   UserCheck,
   UserPlus,
@@ -78,6 +79,7 @@ import {
   validateContact
 } from '../../utils/contact';
 import ScrollZone from '../shared/ScrollZone';
+import { confirmDialog } from '../shared/ConfirmDialog';
 import { HolidaySnowCap } from '../shared/HolidayDecorations';
 import { useHolidayMode } from '../../utils/holidayTheme';
 import { showToast } from '../shared/Toast';
@@ -701,6 +703,34 @@ export default function AdminDirectView({
     await loadData();
   };
 
+  const handleDeleteParticipant = async (participant: Participant, skipConfirm = false) => {
+    if (!skipConfirm) {
+      const confirmed = await confirmDialog({
+        title: 'Supprimer ce participant ?',
+        message: `${participant.name} sera retiré définitivement du concours (temps et inscription supprimés).`,
+        confirmLabel: 'Supprimer',
+        tone: 'destructive'
+      });
+      if (!confirmed) return;
+    }
+    const occupiedTrack = Object.values(tracks).find((tr) => tr.participantId === participant.id);
+    if (occupiedTrack) {
+      networkManager.sendChronoAction({ type: 'TRACK_RELEASE', trackId: occupiedTrack.trackId, eventId: event.id });
+      networkManager.sendChronoAction({
+        type: 'TRACK_ASSIGN',
+        trackId: occupiedTrack.trackId,
+        participantId: null,
+        participantName: null,
+        eventId: event.id
+      });
+    }
+    await networkManager.writeToDatabase('participants', 'delete', participant.id);
+    setParticipants((prev) => prev.filter((p) => p.id !== participant.id));
+    if (editingParticipant?.id === participant.id) setEditingParticipant(null);
+    showToast(`${participant.name} supprimé du concours.`, 'info');
+    await loadData();
+  };
+
   // --- Actions Install Fest ---
   const handleInstallStatus = async (ticket: RepairTicket, nextStatus: RepairTicket['status']) => {
     await networkManager.writeToDatabase('tickets', 'put', {
@@ -1203,6 +1233,16 @@ export default function AdminDirectView({
                     <Edit3 size={14} aria-hidden="true" />
                   </Button>
                   <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => void handleDeleteParticipant(p)}
+                    aria-label={`Supprimer ${p.name}`}
+                    title="Supprimer ce participant"
+                    className="text-app-text-muted hover:text-danger"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </Button>
+                  <Button
                     size="sm"
                     variant="primary"
                     onClick={() => {
@@ -1285,6 +1325,16 @@ export default function AdminDirectView({
                     title="Modifier le temps"
                   >
                     <Edit3 size={14} aria-hidden="true" />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => void handleDeleteParticipant(p)}
+                    aria-label={`Supprimer ${p.name}`}
+                    title="Supprimer ce participant"
+                    className="text-app-text-muted hover:text-danger"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
                   </Button>
                 </div>
               </Card>
@@ -1421,6 +1471,10 @@ export default function AdminDirectView({
           onClose={() => setEditingParticipant(null)}
           onSave={handleSaveParticipantTime}
           onClear={handleClearParticipantTime}
+          onDelete={(participantId) => {
+            const target = participants.find((p) => p.id === participantId);
+            return target ? handleDeleteParticipant(target, true) : Promise.resolve();
+          }}
         />
       </div>
     );
