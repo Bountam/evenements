@@ -143,7 +143,7 @@ export default function TeardownMatrix({
     ...networkManager.getTracksForEvent(event.id)
   }));
 
-  const prizes = getContestPrizes(event);
+  const prizes = useMemo(() => getContestPrizes(event), [event]);
   const publicMediaConfig = useMemo(
     () => resolvePublicMediaConfig(event),
     [event?.extraData?.publicMediaConfig]
@@ -1137,73 +1137,15 @@ export default function TeardownMatrix({
       <div className="min-h-full lg:h-full flex flex-col justify-between overflow-visible gap-2.5 sm:gap-3.5 kiosk-auto-scroll">
         {/* Corps central adaptatif occupant tout l'écran */}
         <div className="flex-1 min-h-0">
-          {activeTracks.length === 0 ? (
-            /* ================================================================ */
-            /* ÉTAT REPOS : TABLEAU DES CHAMPIONS PRIORITAIRE + VITRINE DES PRIX */
-            /* ================================================================ */
-            <div className="lg:h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
-              {/* Colonne Principale (65% largeur) : Tableau des Champions & Podium Olympique */}
+          {/* Grille unifiée : conserve <PublicEngagementShowcase> monté au départ ou à l'arrêt d'une course */}
+          <div className="lg:h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
+            {activeTracks.length === 0 ? (
+              /* ÉTAT REPOS — Colonne Principale (65% largeur) : Tableau des Champions & Podium Olympique */
               <div className="col-span-12 lg:col-span-7 xl:col-span-8 min-h-[380px] lg:h-full flex flex-col min-h-0">
                 <Leaderboard participants={participants} highlightId={lastSavedParticipantId} />
               </div>
-
-              {/* Colonne Droite (35% largeur) : Appel au Défi & Vitrine des 2 Prix */}
-              <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[380px] lg:h-full flex flex-col gap-2.5 2xl:gap-3 min-h-0">
-                {/* Carte Appel au Défi avec compteur d'inscriptions intégré */}
-                <div className="relative holiday-frosted-card bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-3 sm:p-3.5 2xl:p-4 rounded-2xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
-                  {holidayEnabled && (
-                    <span
-                      aria-hidden="true"
-                      className="holiday-sway absolute top-2.5 right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-app-card/85 border border-app-card-border shadow-xs pointer-events-none"
-                      style={{ color: 'var(--holiday-ice)' }}
-                    >
-                      <Snowflake size={13} />
-                    </span>
-                  )}
-                  <div className="w-9 h-9 2xl:w-12 2xl:h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-1 2xl:mb-2 shadow-md shadow-primary/20">
-                    <Timer size={20} className="animate-pulse 2xl:scale-125" />
-                  </div>
-                  <h3 className="text-lg sm:text-xl 2xl:text-2xl font-display font-black text-app-text tracking-tight text-balance">
-                    Prêt pour le prochain départ{'\u00A0'}?
-                  </h3>
-                  <p className="text-xs 2xl:text-kiosk-body text-app-text-muted font-sans mt-0.5 max-w-md leading-snug 2xl:leading-relaxed">
-                    Présentez-vous à la table d'assemblage pour tenter d'établir le meilleur chrono !
-                  </p>
-
-                  {/* Badge Record du moment */}
-                  {bestParticipant && (
-                    <RecordChip label="Record" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} className="mt-1.5 2xl:mt-2.5 w-full justify-center" />
-                  )}
-
-                  {/* Compteur intégré : Inscriptions du jour */}
-                  <div className="mt-1.5 2xl:mt-2.5 w-full py-1 2xl:py-1.5 px-3 rounded-xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-xs 2xl:text-kiosk-caption shadow-sm">
-                    <span className="flex items-center gap-1.5 font-bold text-app-text">
-                      <Users size={14} className="text-app-primary-ink" />
-                      <span>Inscriptions du jour</span>
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-primary/40 font-mono font-black text-kiosk-caption shadow-sm">
-                      {participants.length}
-                    </span>
-                  </div>
-                  {holidayEnabled && <HolidaySnowCap variant="medium" borderWidth={2} />}
-                </div>
-
-                {/* Vitrine dynamique : Prix, 2 vidéos locales et capsules de sensibilisation */}
-                <PublicEngagementShowcase
-                  eventId={event.id}
-                  prizes={prizes}
-                  config={publicMediaConfig}
-                  holidayMode={holidayEnabled}
-                  isPreview={isPublicPreview}
-                />
-              </div>
-            </div>
-          ) : (
-            /* ================================================================ */
-            /* ÉTAT EN COURSE : PISTES EN DIRECT (65%) + PODIUM & PRIX (35%)   */
-            /* ================================================================ */
-            <div className="lg:h-full grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
-              {/* Colonne Gauche (65%) : Bannière Live + Grille Dynamique + Prochains Départs */}
+            ) : (
+              /* ÉTAT EN COURSE — Colonne Gauche (65%) : Bannière Live + Grille Dynamique + Prochains Départs */
               <div className="col-span-12 lg:col-span-7 xl:col-span-8 min-h-[360px] lg:h-full flex flex-col justify-between gap-2.5 min-h-0">
                 {/* 1. Bannière d'en-tête Live */}
                 <div className="relative bg-app-card border border-app-card-border px-3.5 py-2 rounded-2xl shadow-sm flex items-center justify-between gap-3 shrink-0">
@@ -1341,26 +1283,71 @@ export default function TeardownMatrix({
                   </div>
                 )}
               </div>
+            )}
 
-              {/* Colonne Droite (35%) : Tableau des Champions + Vitrine permanente des 2 Prix */}
-              <div className="col-span-12 lg:col-span-5 xl:col-span-4 min-h-[360px] lg:h-full flex flex-col gap-2.5 min-h-0">
-                {/* Tableau des Champions (Podium compacté pour cohabiter harmonieusement avec la vitrine agrandie) */}
+            {/* Colonne Droite (35% largeur) : Appel au Défi (repos) ou Podium compact (en course) + Vitrine persistante */}
+            <div
+              className={`col-span-12 lg:col-span-5 xl:col-span-4 ${
+                activeTracks.length === 0 ? 'min-h-[380px] gap-2.5 2xl:gap-3' : 'min-h-[360px] gap-2.5'
+              } lg:h-full flex flex-col min-h-0`}
+            >
+              {activeTracks.length === 0 ? (
+                /* Carte Appel au Défi avec compteur d'inscriptions intégré */
+                <div className="relative holiday-frosted-card bg-gradient-to-br from-primary/15 via-app-card to-app-card border-2 border-primary/50 p-3 sm:p-3.5 2xl:p-4 rounded-2xl shadow-xl text-center flex flex-col items-center justify-center shrink-0">
+                  {holidayEnabled && (
+                    <span
+                      aria-hidden="true"
+                      className="holiday-sway absolute top-2.5 right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-app-card/85 border border-app-card-border shadow-xs pointer-events-none"
+                      style={{ color: 'var(--holiday-ice)' }}
+                    >
+                      <Snowflake size={13} />
+                    </span>
+                  )}
+                  <div className="w-9 h-9 2xl:w-12 2xl:h-12 rounded-2xl bg-app-primary-soft border border-primary/40 text-app-primary-ink flex items-center justify-center mb-1 2xl:mb-2 shadow-md shadow-primary/20">
+                    <Timer size={20} className="animate-pulse 2xl:scale-125" />
+                  </div>
+                  <h3 className="text-lg sm:text-xl 2xl:text-2xl font-display font-black text-app-text tracking-tight text-balance">
+                    Prêt pour le prochain départ{'\u00A0'}?
+                  </h3>
+                  <p className="text-xs 2xl:text-kiosk-body text-app-text-muted font-sans mt-0.5 max-w-md leading-snug 2xl:leading-relaxed">
+                    Présentez-vous à la table d'assemblage pour tenter d'établir le meilleur chrono !
+                  </p>
+
+                  {/* Badge Record du moment */}
+                  {bestParticipant && (
+                    <RecordChip label="Record" timeMs={bestParticipant.timeMs!} name={bestParticipant.name} className="mt-1.5 2xl:mt-2.5 w-full justify-center" />
+                  )}
+
+                  {/* Compteur intégré : Inscriptions du jour */}
+                  <div className="mt-1.5 2xl:mt-2.5 w-full py-1 2xl:py-1.5 px-3 rounded-xl bg-app-card/80 border border-app-card-border flex items-center justify-between text-xs 2xl:text-kiosk-caption shadow-sm">
+                    <span className="flex items-center gap-1.5 font-bold text-app-text">
+                      <Users size={14} className="text-app-primary-ink" />
+                      <span>Inscriptions du jour</span>
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-app-primary-soft text-app-primary-ink border border-primary/40 font-mono font-black text-kiosk-caption shadow-sm">
+                      {participants.length}
+                    </span>
+                  </div>
+                  {holidayEnabled && <HolidaySnowCap variant="medium" borderWidth={2} />}
+                </div>
+              ) : (
+                /* Tableau des Champions (Podium compacté pour cohabiter harmonieusement avec la vitrine agrandie) */
                 <div className="flex-[0.8] min-h-[180px] flex flex-col">
                   <Leaderboard participants={participants} highlightId={lastSavedParticipantId} compact={true} />
                 </div>
+              )}
 
-                {/* Vitrine dynamique : Prix, vidéos et capsules d'impact */}
-                <PublicEngagementShowcase
-                  eventId={event.id}
-                  prizes={prizes}
-                  config={publicMediaConfig}
-                  holidayMode={holidayEnabled}
-                  compact={true}
-                  isPreview={isPublicPreview}
-                />
-              </div>
+              {/* Vitrine dynamique : Prix, 2 vidéos locales et capsules de sensibilisation */}
+              <PublicEngagementShowcase
+                eventId={event.id}
+                prizes={prizes}
+                config={publicMediaConfig}
+                holidayMode={holidayEnabled}
+                compact={activeTracks.length > 0}
+                isPreview={isPublicPreview}
+              />
             </div>
-          )}
+          </div>
         </div>
 
         {/* Ruban Défilant Continu (Participants du jour et prix du concours) */}

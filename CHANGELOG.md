@@ -4,6 +4,18 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.11.3] — 2026-12-16
+
+### Amélioré & Corrigé
+- **Fluidité et stabilité des vidéos sur l'Écran Public (`src/components/shared/PublicEngagementShowcase.tsx`, `src/index.css`, `src/components/shared/HolidayDecorations.tsx`, `tests/tablette-ecran-public.spec.ts`) :**
+  - Remplacement de `holiday-frosted-card` (`backdrop-filter: blur(8px)`) par une surface GPU dédiée `.public-video-surface` sans `backdrop-filter` et ajout de `.public-video-element` (`transform: translateZ(0)`), transition par opacité seule sans `scale(...)` et isolation `contain: strict` sur la couche des flocons afin de préserver le décodage matériel vidéo.
+  - Capture de vignette différée hors fil principal via `requestIdleCallback` (`maxW = 320`, JPEG `0.6`), cadence de synchro réduite à `2000 ms` (seuil miroir à `10 s`), libération explicite du décodeur matériel au changement de diapositive et suppression du retour à `currentTime = 0` lors de la bascule audio.
+  - Moniteur continu de reprise automatique après gel (`visibilitychange`, micro-avance `currentTime`, rechargement à la position courante puis passage de diapositive si le fichier reste bloqué) et composant enveloppé dans `React.memo`.
+- **Maintien du lecteur vidéo lors des courses (`src/components/matrices/TeardownMatrix.tsx`) :** unification de la grille 12 colonnes de l'Écran Public et mémoïsation de `prizes` pour conserver la même instance de `<PublicEngagementShowcase>` lors du départ ou de l'arrêt d'une course.
+- **Lanceur PC Windows & Linux (`launcher/Program.cs`) :** ajout des drapeaux Chromium `--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows` pour éviter le bridage de la fenêtre Projecteur non focalisée.
+
+---
+
 ## [1.11.2] — 2026-12-16
 
 ### Ajouté & Amélioré

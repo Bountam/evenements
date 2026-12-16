@@ -258,6 +258,7 @@ export function HolidaySnowLayer({ density = 'subtle' }: HolidaySnowLayerProps) 
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0"
+        style={{ contain: 'strict' }}
       >
         {flakes.map((flake, idx) => (
           <svg

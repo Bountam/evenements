@@ -605,6 +605,20 @@ button:disabled {
   backdrop-filter: blur(8px) saturate(1.12);
 }
 
+/* Surface vidéo dédiée sur l'Écran Public : opaque, sans backdrop-filter pour préserver le décodage matériel */
+.public-video-surface {
+  background: var(--app-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+  contain: layout paint style;
+}
+
+.public-video-element {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
 /* --- ZONES DE DÉFILEMENT (ScrollZone) : natif fluide --- */
 .scroll-zone {
   scrollbar-width: thin;

@@ -216,7 +216,7 @@ namespace InsertechEvenements
             if (!string.IsNullOrEmpty(browserPath))
             {
                 string args = string.Format(
-                    "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1360,860 --start-maximized --allow-file-access-from-files --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check",
+                    "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1360,860 --start-maximized --allow-file-access-from-files --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --no-first-run --no-default-browser-check",
                     fileUri,
                     profileDir
                 );
@@ -243,7 +243,7 @@ namespace InsertechEvenements
             if (!string.IsNullOrEmpty(chromiumBrowser))
             {
                 string args = string.Format(
-                    "--app=\"{0}\" --user-data-dir=\"{1}\" --class=InsertechEvenements --window-size=1360,860 --start-maximized --allow-file-access-from-files --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check",
+                    "--app=\"{0}\" --user-data-dir=\"{1}\" --class=InsertechEvenements --window-size=1360,860 --start-maximized --allow-file-access-from-files --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --no-first-run --no-default-browser-check",
                     fileUri,
                     profileDir
                 );

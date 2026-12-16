@@ -314,3 +314,153 @@ test('Écran public vidéo : lecture avec son par défaut, aperçu muet, bascule
   await projectorPage.close();
   expect(erreurs).toEqual([]);
 });
+
+test('Écran public vidéo : aucune couche backdrop-filter, aucun démontage au départ d’une course et reprise auto après gel', async ({
+  page
+}) => {
+  test.setTimeout(45_000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://localhost:4173/');
+  await creerEvenement(page, /Kiosque-concours/, 'Écran public Fluidité CI');
+
+  const eventId = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('insertech_events_db');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction(['publicMedia', 'events'], 'readwrite');
+    tx.objectStore('publicMedia').put({
+      id: 'video-1',
+      title: 'Clip Fluidité 4K',
+      fileName: 'fluidite-4k.mp4',
+      mimeType: 'video/mp4',
+      size: 16,
+      blob: new Blob([new Uint8Array(16)], { type: 'video/mp4' }),
+      updatedAt: Date.now()
+    });
+    const eventsStore = tx.objectStore('events');
+    const allEvents = await new Promise<any[]>((resolve) => {
+      const req = eventsStore.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+    });
+    const ev = allEvents.find((e) => e.name === 'Écran public Fluidité CI') || allEvents[0];
+    if (ev) {
+      eventsStore.put({
+        ...ev,
+        extraData: {
+          ...(ev.extraData || {}),
+          holidayMode: true,
+          publicMediaConfig: {
+            enabled: true,
+            slideDurationSec: 12,
+            slideOrder: ['video-1'],
+            showPrizes: false,
+            videoMuted: false,
+            capsules: {
+              capsule_economie_sociale: { enabled: false },
+              capsule_economie_circulaire: { enabled: false },
+              capsule_insertion: { enabled: false },
+              capsule_techno_engage: { enabled: false }
+            }
+          }
+        }
+      });
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return ev?.id as string;
+  });
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Public' }).click();
+  await page.getByTestId('btn-admin-public-fullscreen').click();
+
+  const videoFrame = page.getByTestId('public-video-frame');
+  const publicVideo = page.locator('main video');
+  await expect(videoFrame).toBeVisible();
+  await expect(publicVideo).toBeVisible();
+
+  // 1. Aucun backdrop-filter sur la carte vidéo même en Mode Temps des Fêtes
+  const backdrop = await videoFrame.evaluate((el) => getComputedStyle(el).backdropFilter);
+  expect(backdrop).toBe('none');
+
+  // 2. Enregistrer la référence DOM exacte de <video> puis démarrer une course (0 -> 1 piste active)
+  await page.evaluate(() => {
+    (window as any).__trackedVideoEl = document.querySelector('main video');
+  });
+
+  const helperPage = await page.context().newPage();
+  await helperPage.goto('http://localhost:4173/');
+  await helperPage.evaluate((targetEventId) => {
+    const bc = new BroadcastChannel('insertech_chrono_sync_channel');
+    bc.postMessage({
+      type: 'LOCAL_CHRONO_ACTION',
+      action: {
+        type: 'TRACK_ASSIGN',
+        eventId: targetEventId,
+        trackId: 1,
+        participantId: 'p-fluidite-1',
+        participantName: 'Alex Fluidité'
+      }
+    });
+    bc.postMessage({
+      type: 'LOCAL_CHRONO_ACTION',
+      action: {
+        type: 'TIMER_START',
+        eventId: targetEventId,
+        trackId: 1,
+        startTime: Date.now(),
+        elapsedBeforeStart: 0
+      }
+    });
+    bc.close();
+  }, eventId);
+
+  await expect(page.getByText('Course en direct')).toBeVisible();
+  const isSameVideoElement = await page.evaluate(
+    () => Boolean((window as any).__trackedVideoEl) && document.querySelector('main video') === (window as any).__trackedVideoEl
+  );
+  expect(isSameVideoElement).toBe(true);
+  await helperPage.close();
+
+  // 3. Simuler un gel en milieu de lecture (?vue=public) et vérifier la relance automatique du décodeur
+  const stallPage = await page.context().newPage();
+  stallPage.on('pageerror', (e) => erreurs.push(e.message));
+  await stallPage.addInitScript(() => {
+    let fakeTime = 0;
+    (window as any).__nudgedTimes = [];
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => 4 });
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 30 });
+    Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get: () => false });
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      configurable: true,
+      get: () => fakeTime,
+      set: (val: number) => {
+        fakeTime = val;
+        if (val > 0.05) {
+          (window as any).__nudgedTimes.push(val);
+        }
+      }
+    });
+    HTMLMediaElement.prototype.play = function () {
+      return Promise.resolve();
+    };
+  });
+  await stallPage.setViewportSize({ width: 1280, height: 720 });
+  await stallPage.goto('http://localhost:4173/?vue=public&publicSlide=video-1');
+  await expect(stallPage.locator('main video')).toBeVisible({ timeout: 15_000 });
+
+  await expect
+    .poll(async () => stallPage.evaluate(() => ((window as any).__nudgedTimes as number[]).length), { timeout: 9_000 })
+    .toBeGreaterThan(0);
+
+  await stallPage.close();
+  expect(erreurs).toEqual([]);
+});
