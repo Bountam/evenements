@@ -31,7 +31,7 @@ import {
 } from './net/miseAJour';
 import { isPcApkCompanionAvailable, loadCachedApkForLanPush, syncGithubApkOnPc } from './utils/apkCache';
 import { getNatifMaj } from './native/android';
-import { getDeviceRole, matchesPin, PinAttemptTracker, readEventPinLock, readLocked } from './utils/modeLock';
+import { getDeviceRole, matchesPin, PinAttemptTracker, readEventPinLock, readLocked, resetMobileSessionStorage } from './utils/modeLock';
 import { sauvegarderMaintenant } from './utils/sqliteBackup';
 import {
   applyRemotePublicShowcaseState,
@@ -180,6 +180,7 @@ class P2PNetworkManager {
   onClientVersionsChange: ((mismatchedVersions: string[]) => void) | null = null;
   onActivityStateChange: (() => void) | null = null;
   onActiveEventsSync: ((events: any[]) => void) | null = null;
+  onNewMobileSession: ((code: string) => void) | null = null;
   // Tablette : messages à afficher pendant une mise à jour envoyée par le PC
   onMajTablette: ((texte: string) => void) | null = null;
   private diffusionMaj: DiffusionMaj | null = null;
@@ -750,7 +751,16 @@ class P2PNetworkManager {
     const key = opts.cle || localStorage.getItem(SESSION_KEY_KEY);
     const name = opts.nom || localStorage.getItem(TABLET_NAME_KEY) || 'Tablette';
     if (!key) throw new Error('Clé de session manquante');
-    if (this.joinCode && this.joinCode !== code) {
+    const isNewSession = Boolean(opts.cle);
+    if (isNewSession) {
+      this.outbox = [];
+      this.persistOutbox();
+      this.availableHostEvents = [];
+      if (this.onActiveEventsSync) this.onActiveEventsSync([]);
+      localStorage.removeItem(TABLET_EVENT_KEY);
+      localStorage.removeItem('insertech_active_event_id');
+      resetMobileSessionStorage();
+    } else if (this.joinCode && this.joinCode !== code) {
       // Nouvelle session : les envois en attente visaient l'ancien PC principal
       this.outbox = [];
       this.persistOutbox();
@@ -768,6 +778,9 @@ class P2PNetworkManager {
     localStorage.setItem('insertech_net_event_id', eventId);
     localStorage.setItem(SESSION_KEY_KEY, key);
     localStorage.setItem(TABLET_NAME_KEY, name);
+    if (isNewSession && this.onNewMobileSession) {
+      this.onNewMobileSession(code);
+    }
 
     this.updateStatus('En attente du PC hôte');
     await demarrerServeurTablette({ code, cle: key, nom: name }, (lien) => this.attachHostLien(lien));
@@ -964,6 +977,8 @@ class P2PNetworkManager {
     // Les données restent sur cet appareil ; elles ne sont plus destinées à une session
     this.outbox = [];
     this.persistOutbox();
+    this.availableHostEvents = [];
+    if (this.onActiveEventsSync) this.onActiveEventsSync([]);
 
     // Nettoyer les paramètres de reconnexion
     localStorage.removeItem('insertech_net_role');
@@ -971,6 +986,7 @@ class P2PNetworkManager {
     localStorage.removeItem('insertech_net_event_id');
     localStorage.removeItem(SESSION_KEY_KEY);
     localStorage.removeItem(EVENT_NAME_KEY);
+    localStorage.removeItem(TABLET_EVENT_KEY);
 
     this.updateStatus('Local uniquement');
   }

@@ -39,7 +39,8 @@ Deux listes : la **première fois** qu'on installe une nouvelle version (une seu
 
 ### Rôles, onboarding et verrouillage Kiosque
 
-- [ ] Après le scan QR, le parcours guidé demande l'événement (sauté s'il n'y en a qu'un seul), le rôle, puis **1 seul champ** `Nom, prénom ou surnom *` (ou Nom + Table + Spécialités pour **Animateur Réparateur**).
+- [ ] Après le scan QR (ou l'entrée d'une nouvelle session code+clé), l'ancienne identité mémorisée est automatiquement effacée et le parcours guidé redémarre : **Événement en cours** *(sauté s'il n'y en a qu'un seul)* → **Rôle** → **Nom, Surnom \*** en 1 seul champ (ou fiche technique pour **Animateur Réparateur**), sans jamais afficher un ancien événement local pendant l'attente.
+- [ ] Recharger ou rouvrir l'application sur la **même** session conserve directement l'utilisateur connecté ; en revenant sur le **menu principal**, le nom de la tablette côté PC reflète `Prénom · Rôle` (ou `Kiosque`).
 - [ ] Choisir **Kiosque d'inscription**, cliquer **Verrouiller le kiosque**, fermer puis rouvrir l'application : elle reste verrouillée dans le formulaire.
 - [ ] Maintenir le petit **cadenas (`🔒`) 2 secondes** en haut à droite ouvre la demande de code PIN (**`0000`** par défaut).
 - [ ] Le bon code déverrouille ; trois mauvais codes bloquent 30 secondes.
@@ -49,9 +50,10 @@ Deux listes : la **première fois** qu'on installe une nouvelle version (une seu
 - [ ] Le bon code déverrouille et rend la tablette à la normale (barres visibles, épinglage retiré).
 - [ ] En mode libre (Accueil, Réparateur, Assistant, Formateur, Juge), aucun bouton de verrouillage ni d'Écran Public n'apparaît ; le logo Insertech ramène au menu principal où les **sessions actives** restent accessibles en 1 tap.
 
-### Écran public (Laptop hôte)
+### Écran public (Laptop hôte & aperçu Administrateur)
 
-- [ ] L'**Écran Public** s'ouvre uniquement depuis le **PC Laptop hôte** (jamais sur tablette/cellulaire) : vérifier HDMI ou Caster vers le téléviseur (voir [ecran-public-chromecast.md](ecran-public-chromecast.md)).
+- [ ] L'onglet **Écran Public** reste masqué pour les rôles terrain (`Accueil`, `Réparateur`, `Assistant`, `Formateur`, `Juge`, `Kiosque`) ; le **PC Laptop hôte** reste le diffuseur maître recommandé vers le téléviseur/projecteur (voir [ecran-public-chromecast.md](ecran-public-chromecast.md)), notamment pour les vidéos locales jusqu'à 3 Go.
+- [ ] En mode **Administrateur (PIN)** sur cellulaire ou tablette, vérifier que l'**aperçu réduit en direct** dans l'onglet `Public` (et via l'icône d'aperçu rapide sur `Direct`) reste synchronisé avec le PC hôte sans ralentir le diffuseur.
 - [ ] Sur le téléviseur, les noms sont anonymisés (Loi 25 : ex. « Sophie C. ») et les chronos/tirages suivent en direct.
 
 ### Mise à jour envoyée par le PC

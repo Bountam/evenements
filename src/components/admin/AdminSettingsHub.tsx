@@ -1365,9 +1365,13 @@ export default function AdminSettingsHub({
               prizes={prizes}
               onClose={() => setPrizeModalOpen(false)}
               onSave={async (next) => {
+                const currentEvent = (await db.events.get(event.id)) || event;
+                const cleanExtra = { ...(currentEvent.extraData || {}) } as Record<string, any>;
+                delete cleanExtra.best;
+                delete cleanExtra.raffle;
                 await onSaveEvent({
-                  ...event,
-                  extraData: { ...(event.extraData || {}), ...serializeContestPrizes(next) }
+                  ...currentEvent,
+                  extraData: { ...cleanExtra, contestPrizes: serializeContestPrizes(next) }
                 });
                 setPrizeModalOpen(false);
                 showToast('Prix mis à jour.', 'success');

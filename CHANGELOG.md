@@ -4,6 +4,52 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.11.0] — 2026-12-16
+
+### Ajouté
+- **Initialisation mobile fiable après numérisation d'un code QR (`src/utils/modeLock.ts`, `src/network.ts`, `src/App.tsx`, `src/components/tablette/MobileOnboardingWizard.tsx`, `tests/tablette-qr.spec.ts`) :**
+  - Réinitialisation atomique de l'ancienne session/identité mobile (`mobileOnboarded`, `adminUnlocked`, rôle, nom, `TABLET_EVENT_KEY`, événement actif) avant le démarrage du serveur tablette à chaque nouveau scan QR ou saisie manuelle code+clé.
+  - Liaison de l'identification au jeton de session `code|clé` (`insertech_mobile_onboarded_session`) : recharger la page durant la même session conserve l'utilisateur connecté, mais toute nouvelle session redéclenche obligatoirement **Événement → Rôle → Nom**.
+  - Écran d'attente post-QR sans exposition des anciens événements locaux pendant la synchronisation `INITIAL_SYNC`, affichage du nom de l'événement en cours sur mobile sans troncature, numérotation dynamique (`Étape X sur 2` / `sur 3`) et renommage automatique de la fiche tablette (`Prénom · Rôle` ou `Kiosque`) vue par le PC hôte.
+- **Administration Kiosque-concours en 4 onglets ciblés (`src/components/admin/AdminDirectView.tsx`, `tests/concours-temps-tirage.spec.ts`) :**
+  - Réorganisation en `Joueurs en attente` (onglet par défaut avec inscription inline et file kiosque), `Joueurs en cours` (chronomètres actifs uniquement), `Joueurs classés` (classement complet) et `Grand Tirage` (prix de participation et tambour de tirage), sans troncature sur cellulaire.
+- **Documentation complète alignée sur `1.11.0` :** mise à jour de `README.md`, `GEMINI.md`, `CHANGELOG.md`, `docs/android-verification-tablette.md`, `docs/ecran-public-chromecast.md`, `docs/push-pull-release.md` et `.agents/skills/insertech-mobile-first-design/SKILL.md`.
+
+### Corrigé
+- **Persistance des prix du concours (`src/components/admin/AdminSettingsHub.tsx`, `tests/tablette-ecran-public.spec.ts`) :** enregistrement sous `event.extraData.contestPrizes` (avec nettoyage des clés obsolètes `best`/`raffle` à la racine) afin que toute modification reste conservée après rechargement.
+
+---
+
+## [1.10.13] – [1.10.15] — 2026-12-15
+
+### Amélioré
+- **Cockpit Animateur Juge Kiosque-concours (`src/components/matrices/concours/JudgeConcoursCockpit.tsx`, `src/network.ts`) :**
+  - Trois boutons alignés en haut (`Prêt à jouer`, `Inscrire un joueur`, `Rejouer`), 2 cases fixes devant le juge et affichage en lecture seule des joueurs assignés à un autre juge juste en dessous.
+  - Attribution dynamique des pistes à la demande (`autoAllocate: true`), isolation multi-événements (`tracksByEvent`) et suppression des pré-réservations vides `JUDGE_CLAIM`.
+- **Écran Public instance maître unique & miroir léger (`src/utils/publicShowcaseSync.ts`, `src/network.ts`, `src/App.tsx`, `src/components/matrices/TeardownMatrix.tsx`, `src/components/shared/PublicEngagementShowcase.tsx`) :**
+  - Une seule instance maître diffuse la vitrine (notamment pour les vidéos locales et l'aperçu réduit Admin sur cellulaire/PC) avec illustrations de capsules agrandies et centrées.
+
+---
+
+## [1.10.10] – [1.10.12] — 2026-12-14
+
+### Ajouté & Amélioré
+- **Parcours Juge terrain refondu (`JudgeConcoursCockpit.tsx`, `ContactForm.tsx`) :**
+  - Bassin de départ commun filtré aux joueurs en attente, reprise d'un chronomètre arrêté par erreur, bouton explicite **Enregistrer le temps**, réessai pour battre son record personnel, podium lecture seule en fin de manche, inscription inline animée sans modale, bouton vert contextuel et validation du courriel obligatoire pour l'infolettre.
+  - Réservation résiliente des pistes et suppression de participants/temps réservée exclusivement à `admin`.
+- **Vitrine Écran Public haute lisibilité :** cartes Grand prix / Prix de participation et capsules illustrées grand format lisibles à distance même lorsqu'un chronomètre est actif.
+
+---
+
+## [1.10.5] – [1.10.9] — 2026-12-10 à 2026-12-12
+
+### Ajouté & Corrigé
+- **Mode Administrateur complet sur cellulaire & APK (`src/App.tsx`, `src/components/admin/AdminPublicControlView.tsx`, `src/components/admin/AdminSettingsHub.tsx`) :** accès mobile complet aux réglages, rôles, Écran Public (télécommande + plein écran) et **aperçu en direct de l'Écran Public** dans la console d'administration sur tous les formats.
+- **Médias Écran Public sans contrainte 4K :** correction de tout débordement vertical dans la vitrine, augmentation de la limite vidéo locale à **3 Go**, lecture complète des MP4 4K jusqu'à `onEnded` et retrait du fond violet autour des vidéos.
+- **Ambiance Temps des Fêtes 60 FPS (`src/components/shared/HolidayDecorations.tsx`) :** transparence givrée renforcée, neige accumulée sur toutes les cartes (incluant la Tour de contrôle), flocons plus contrastés et poursuite animée **Grinch & Père Noël** au bas de l'Écran Public.
+
+---
+
 ## [1.10.4] — 2026-12-08
 
 ### Ajouté

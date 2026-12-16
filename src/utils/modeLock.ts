@@ -281,6 +281,7 @@ export function formatWait(ms: number): string {
 
 export const WORK_ROLE_STORAGE_KEY = 'insertech_work_role';
 export const MOBILE_ONBOARDED_KEY = 'insertech_mobile_onboarded';
+export const MOBILE_ONBOARDED_SESSION_KEY = 'insertech_mobile_onboarded_session';
 export const MOBILE_VOLUNTEER_NAME_KEY = 'insertech_mobile_volunteer_name';
 export const MOBILE_TECH_ID_KEY = 'insertech_mobile_tech_id';
 export const JUDGE_DEVICE_ID_KEY = 'insertech_judge_device_id';
@@ -360,6 +361,59 @@ export function readMobileOnboarded(): boolean {
 
 export function saveMobileOnboarded(done: boolean) {
   writeStorage(MOBILE_ONBOARDED_KEY, done ? 'true' : null);
+}
+
+export function buildMobileSessionToken(
+  sessionCode: string | null | undefined,
+  sessionKey: string | null | undefined
+): string {
+  const code = (sessionCode || '').trim();
+  const key = (sessionKey || '').trim();
+  return code ? `${code}|${key}` : 'local';
+}
+
+export function readMobileOnboardedSession(): string {
+  return readStorage(MOBILE_ONBOARDED_SESSION_KEY) || '';
+}
+
+export function saveMobileOnboardedSession(token: string | null) {
+  writeStorage(MOBILE_ONBOARDED_SESSION_KEY, token?.trim() || null);
+}
+
+export function readInitialMobileOnboarded(): boolean {
+  if (getDeviceRole() !== 'tablette') return true;
+  if (!readMobileOnboarded()) return false;
+  const savedRole = readStorage('insertech_net_role');
+  const savedCode = (readStorage('insertech_net_session_code') || '').trim();
+  if (savedRole === 'client' && savedCode) {
+    return (
+      readMobileOnboardedSession() ===
+      buildMobileSessionToken(savedCode, readStorage('insertech_net_session_key'))
+    );
+  }
+  return true;
+}
+
+export function readInitialAdminUnlocked(): boolean {
+  if (getDeviceRole() !== 'tablette') return true;
+  if (!readAdminUnlocked()) return false;
+  const savedRole = readStorage('insertech_net_role');
+  const savedCode = (readStorage('insertech_net_session_code') || '').trim();
+  if (savedRole === 'client' && savedCode) {
+    return readInitialMobileOnboarded();
+  }
+  return true;
+}
+
+export function resetMobileSessionStorage(): void {
+  writeStorage(MOBILE_ONBOARDED_KEY, null);
+  writeStorage(MOBILE_ONBOARDED_SESSION_KEY, null);
+  writeStorage(ADMIN_UNLOCKED_SESSION_KEY, null);
+  writeStorage(WORK_ROLE_STORAGE_KEY, null);
+  writeStorage(MODE_STORAGE_KEY, null);
+  writeStorage(LOCK_STORAGE_KEY, null);
+  writeStorage(MOBILE_VOLUNTEER_NAME_KEY, null);
+  writeStorage(MOBILE_TECH_ID_KEY, null);
 }
 
 export function readSavedWorkRole(defaultRole: WorkRole = 'admin'): WorkRole {

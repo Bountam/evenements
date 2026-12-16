@@ -41,6 +41,7 @@ import Badge from './components/shared/Badge';
 import SectionHeader from './components/shared/SectionHeader';
 import BrandLogo from './components/shared/BrandLogo';
 import { getEventTypeLabel } from './utils/eventLabels';
+import { resolveEventStatus } from './utils/eventStatus';
 import { HolidayGarlandBar, HolidaySnowLayer } from './components/shared/HolidayDecorations';
 import { useHolidayMode } from './utils/holidayTheme';
 import { downloadAllContactsXlsx } from './utils/contactExport';
@@ -51,10 +52,12 @@ import {
 } from './native/android';
 import { confirmDialog } from './components/shared/ConfirmDialog';
 import {
-  canLockWorkRole, createDefaultPinLock, getDeviceRole, getEffectivePinLock, getOrCreateJudgeDeviceId,
-  readAdminUnlocked, readEventPinLock, readLandscapeLock, readLocked, readMobileOnboarded, readMobileTechId,
-  readMobileVolunteerName, readSavedMode, readSavedWorkRole, saveAdminUnlocked, saveLandscapeLock, saveLocked,
-  saveMobileOnboarded, saveMode, saveWorkRole, storePinCopy, tabForMode, type ModeUsage
+  WORK_ROLE_LABELS, buildMobileSessionToken, canLockWorkRole, createDefaultPinLock, getDeviceRole,
+  getEffectivePinLock, getOrCreateJudgeDeviceId, readEventPinLock, readInitialAdminUnlocked,
+  readInitialMobileOnboarded, readLandscapeLock, readLocked, readMobileTechId, readMobileVolunteerName,
+  readSavedMode, readSavedWorkRole, resetMobileSessionStorage, saveAdminUnlocked, saveLandscapeLock,
+  saveLocked, saveMobileOnboarded, saveMobileOnboardedSession, saveMode, saveWorkRole, storePinCopy,
+  tabForMode, type ModeUsage
 } from './utils/modeLock';
 import { otherActiveAlertsCount, useAllEventsLiveSummaries } from './utils/adminMetrics';
 import AdminControlTower from './components/admin/AdminControlTower';
@@ -122,10 +125,10 @@ export default function App() {
 
   // Tablette / Mobile : onboarding 4 étapes, rôle actif et session Admin PIN
   const [tabletMode, setTabletMode] = useState<ModeUsage | null>(() => (IS_TABLET ? readSavedMode() : null));
-  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => !IS_TABLET || readAdminUnlocked());
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => !IS_TABLET || readInitialAdminUnlocked());
   const [showMobileAdminPin, setShowMobileAdminPin] = useState(false);
   const [workRole, setWorkRole] = useState<WorkRole>(() => (IS_TABLET ? readSavedWorkRole('accueil') : 'admin'));
-  const [mobileOnboarded, setMobileOnboarded] = useState<boolean>(() => !IS_TABLET || readMobileOnboarded());
+  const [mobileOnboarded, setMobileOnboarded] = useState<boolean>(() => !IS_TABLET || readInitialMobileOnboarded());
   const [showRoleWizardStep, setShowRoleWizardStep] = useState<'event' | 'role' | null>(null);
   const [mobileVolunteerName, setMobileVolunteerName] = useState<string>(() => readMobileVolunteerName());
   const [mobileTechId, setMobileTechId] = useState<string>(() => readMobileTechId());
@@ -410,6 +413,9 @@ export default function App() {
       setIsUpdateBlocked(networkManager.isUpdateBlocked());
     };
     networkManager.onActiveEventsSync = (events) => setHostActiveEvents(events);
+    networkManager.onNewMobileSession = (code) => {
+      if (IS_TABLET) resetMobileSessionUiState(code);
+    };
     networkManager.onClientVersionsChange = (versions) => setMismatchedClientVersions(versions);
     networkManager.onActivityStateChange = () => {
       setSyncColor(networkManager.getSyncIndicatorColor());
@@ -462,6 +468,8 @@ export default function App() {
 
     return () => {
       networkManager.onStatusChange = null;
+      networkManager.onActiveEventsSync = null;
+      networkManager.onNewMobileSession = null;
       networkManager.onClientVersionsChange = null;
       networkManager.onActivityStateChange = null;
     };
@@ -531,6 +539,21 @@ export default function App() {
     }
   };
 
+  const resetMobileSessionUiState = (nextSessionCode = '') => {
+    setMobileOnboarded(false);
+    setAdminUnlocked(false);
+    setWorkRole('accueil');
+    setTabletMode(null);
+    setIsModeLocked(false);
+    setMobileVolunteerName('');
+    setMobileTechId('');
+    setActiveEvent(null);
+    setHostActiveEvents([]);
+    setShowRoleWizardStep(null);
+    setShowNetModal(false);
+    setSessionCode(nextSessionCode);
+  };
+
   const handleLeaveSession = async () => {
     if (IS_TABLET) {
       // Un mode verrouillé protège aussi la session : sinon n'importe qui pourrait débrancher le kiosque
@@ -547,6 +570,12 @@ export default function App() {
       if (!ok) return;
     }
     networkManager.leaveSession();
+    if (IS_TABLET) {
+      resetMobileSessionStorage();
+      localStorage.removeItem('insertech_active_event_id');
+      resetMobileSessionUiState('');
+      return;
+    }
     setSessionCode('');
     setShowNetModal(false);
   };
@@ -1776,10 +1805,17 @@ export default function App() {
 
   // Tablette / Mobile (non-admin) : onboarding guidé en 4 étapes (1. Événement si >1, 2. Rôle, 3. Fiche bénévole/réparateur, 4. Vue)
   if (activeEvent && IS_TABLET && !isAdminSession && (!mobileOnboarded || showRoleWizardStep !== null)) {
-    const selectableEvents = hostActiveEvents.length > 0 ? hostActiveEvents : pastEvents.length > 0 ? pastEvents : [activeEvent];
+    const livePastEvents = pastEvents.filter((evt) => evt.id === activeEvent.id || resolveEventStatus(evt) === 'en_cours');
+    const selectableEvents =
+      hostActiveEvents.length > 0
+        ? hostActiveEvents
+        : livePastEvents.length > 0
+          ? livePastEvents
+          : [activeEvent];
     return (
       <>
         <MobileOnboardingWizard
+          key={`${sessionCode || 'local'}-${showRoleWizardStep || 'init'}`}
           activeEvents={selectableEvents}
           selectedEvent={activeEvent}
           onSelectEvent={(evt) => handleSelectPastEvent(evt)}
@@ -1798,9 +1834,21 @@ export default function App() {
             saveMode(nextMode);
             setTabletMode(nextMode);
             setCurrentTab(role === 'admin' ? 'direct' : role === 'kiosque_formulaire' ? 'formulaire' : defaultTabFor(chosenEvent.type));
+            const token = buildMobileSessionToken(
+              sessionCode || localStorage.getItem('insertech_net_session_code'),
+              networkManager.getSessionKey() || localStorage.getItem('insertech_net_session_key')
+            );
+            saveMobileOnboardedSession(token);
             saveMobileOnboarded(true);
             setMobileOnboarded(true);
             setShowRoleWizardStep(null);
+            if (networkManager.role === 'client') {
+              const label =
+                role === 'kiosque_formulaire'
+                  ? 'Kiosque'
+                  : `${volunteerName} · ${WORK_ROLE_LABELS[role]}`.slice(0, 40);
+              void networkManager.renommerTablette(label).catch(() => {});
+            }
           }}
           onLeaveSession={handleLeaveEvent}
         />
@@ -2069,7 +2117,12 @@ export default function App() {
 
   // Tablette / Mobile (non-admin) : l'accueil sert à rejoindre l'activité du PC hôte, ou passer en Mode Administrateur
   if (IS_TABLET && !isAdminSession) {
-    const availableEvents = hostActiveEvents.length > 0 ? hostActiveEvents : pastEvents;
+    const availableEvents = sessionCode
+      ? hostActiveEvents
+      : hostActiveEvents.length > 0
+        ? hostActiveEvents
+        : pastEvents;
+    const qrEventName = networkManager.getEventNom();
     const renderReturnToEvents = (label: string) =>
       availableEvents.length > 0 ? (
         <div className="space-y-2 text-left pt-1">
@@ -2131,6 +2184,22 @@ export default function App() {
                     ? `Connectée à la session ${sessionCode}. Choisissez une activité active pour y revenir :`
                     : `Connectée à la session ${sessionCode}. En attente de l'activité du PC hôte…`}
                 </p>
+                {availableEvents.length === 0 && (
+                  <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center gap-3 text-left">
+                    <div
+                      className="w-4 h-4 rounded-full border-2 border-app-primary-ink border-t-transparent animate-spin shrink-0"
+                      aria-hidden="true"
+                    ></div>
+                    <div className="min-w-0 space-y-0.5">
+                      {qrEventName && (
+                        <p className="text-xs font-bold text-app-text leading-snug">{qrEventName}</p>
+                      )}
+                      <p className="text-xs text-app-text-muted leading-snug">
+                        L'identification s'ouvrira automatiquement dès la connexion au PC hôte.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 {renderReturnToEvents(
                   availableEvents.length > 1 ? 'Sessions actives sur le PC hôte' : 'Session active sur le PC hôte'
                 )}

@@ -131,3 +131,52 @@ test('Admin Écran public : 1 seule fenêtre Projecteur et miroir léger sans do
   await popup.close();
   expect(erreurs).toEqual([]);
 });
+
+test('Réglages Écran public : modifier les prix du concours persiste après enregistrement et rechargement', async ({
+  page
+}) => {
+  test.setTimeout(45_000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://localhost:4173/');
+  await creerEvenement(page, /Kiosque-concours/, 'Prix Persistance CI');
+
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Prix du concours' });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#prize-best-title').fill('Clé USB Pro 256 Go');
+  await dialog.locator('#prize-best-value').fill('120$');
+  await dialog.locator('#prize-raffle-title').fill('Portable ThinkPad T14');
+  await dialog.locator('#prize-raffle-short').fill('ThinkPad T14');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect(page.getByText('Prix mis à jour.')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Rouvrir immédiatement la modale -> les nouvelles valeurs doivent être conservées
+  await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
+  await expect(dialog.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
+  await expect(dialog.locator('#prize-best-value')).toHaveValue('120$');
+  await expect(dialog.locator('#prize-raffle-title')).toHaveValue('Portable ThinkPad T14');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Recharger la page et vérifier l'Écran Public + réouverture de la modale
+  await page.reload();
+  await page.getByRole('tab', { name: 'Public' }).click();
+  const preview = page.getByTestId('admin-public-preview-frame');
+  await expect(preview.getByText('Clé USB Pro 256 Go')).toBeVisible();
+  await expect(preview.getByText('Portable ThinkPad T14')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
+  await expect(dialog.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
+  await expect(dialog.locator('#prize-raffle-short')).toHaveValue('ThinkPad T14');
+
+  expect(erreurs).toEqual([]);
+});

@@ -1,6 +1,6 @@
 # 📋 Insertech — Tableau de bords événementiel
 
-> **Documentation complète · Version 1.8.1 · Rédigée en français (Canada)**
+> **Documentation complète · Version 1.11.0 · Rédigée en français (Canada)**
 > Voir aussi [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions depuis la `1.4.0`.
 
 ---
@@ -79,31 +79,42 @@ Insertech - Tableau de bords événementiel/
 │
 ├── dist/                         → Généré par npm run build (NE PAS MODIFIER)
 ├── launcher/                     → Lanceur .NET (exe Windows, binaire Linux) : sert dist/, sauvegarde SQLite,
-│                                   liste des tablettes du réseau local (TabletDiscovery.cs)
+│                                   relais /image et /restarters/proxy, serveur Kiwix (KiwixCompanion.cs),
+│                                   découverte des tablettes du réseau local (TabletDiscovery.cs)
 ├── android/                      → Projet Android : plugins Java InsertechNatif et ServeurLocal, tests
 ├── packaging/                    → Installeurs .deb et Windows (NSIS)
-├── docs/                         → Écran public sur téléviseur, vérification des tablettes avant un événement
-├── tests/                        → Tests Playwright (interface, réseau local avec tablette simulée)
+├── docs/                         → Écran public sur téléviseur, vérification des tablettes, guide de release
+├── tests/                        → Tests Playwright (interface, réseau local, QR onboarding, zéro défilement)
 │
 └── src/
     ├── main.tsx                  → Point d'entrée React
-    ├── index.css                 → Styles globaux + variables CSS thème clair/foncé
+    ├── index.css                 → Design System « Atelier lumineux » (thème clair mat par défaut, .dark sombre,
+    │                               variantes court:/clavier:, rayons concentriques, décorations Temps des Fêtes)
     ├── types.ts                  → Types TypeScript du projet
-    ├── db.ts                     → Base de données IndexedDB (Dexie.js)
-    ├── network.ts                → networkManager : session hôte ou tablette, file d'envoi, synchronisation
-    ├── App.tsx                   → Composant racine : navigation, import/export, événements
-    ├── net/                      → Réseau local : appel des tablettes, poignée de main, chiffrement, mises à jour
-    ├── services/ifixitService.ts → Client API iFixit v2.0 + cache IndexedDB (FR prioritaire, repli EN)
+    ├── db.ts                     → Base de données IndexedDB v5 (Dexie.js, 11 tables)
+    ├── network.ts                → networkManager : session hôte/tablette, outbox, synchro pistes par événement,
+    │                               relais iFixit/Kiwix et état miroir Écran Public
+    ├── App.tsx                   → Composant racine : Tour de contrôle Admin, onboarding mobile QR, navigation, import/export
+    ├── data/encyclopedie/        → Encyclopédie hors-ligne unifiée (53 fiches, boîtes à outils BIOS/commandes/erreurs)
+    ├── net/                      → Réseau local : appel des tablettes, poignée de main, chiffrement, mises à jour APK
+    ├── services/                 → Clients iFixit v2 (ifixitService.ts), Kiwix LAN (zimService.ts) et Restarters.net v2 (restartersService.ts)
     ├── native/android.ts         → Appels aux plugins Android (plein écran, épinglage, liens, mise à jour)
-    ├── utils/                    → Contact & Loi 25 (contact.ts), accessibilité WCAG (accessibility.ts), diagnostic hors-ligne & arbres Oui/Non (repairLexicon.ts), bibliothèque & filtrage strict des guides (offlineGuideLibrary.ts), rapports d'impact (impactReport.ts), anti-veille (wakeLock.ts), exports (saveFile.ts), verrouillage/rôles (modeLock.ts), lien du QR…
+    ├── utils/                    → Contact & Loi 25, accessibilité WCAG, diagnostic Oui/Non (repairLexicon.ts),
+    │                               rapports d'impact ACV/ORDS, Excel sans SheetJS (excel.ts), Temps des Fêtes (holidayTheme.ts),
+    │                               maître/miroir Écran Public (publicShowcaseSync.ts), verrouillage/session QR (modeLock.ts)…
     │
     └── components/
-        ├── DashboardShell.tsx    → Coquille du tableau de bord (en-têtes épurés par appareil/rôle, logo = menu principal, icône synchro seule)
-        ├── MatrixSelector.tsx    → Écran de création/sélection d'un événement
-        ├── matrices/             → Modules par type d'événement : Réparothon (+ ReparateurCockpit, TicketDiagnosticPanel, IfixitGuidesPanel, IfixitGuideViewer, AssistantCockpit, AdminMapAndGodMode), Kiosque-Concours (+ JudgeConcoursCockpit 2 joueurs / 10 pistes), Install Fest, Générique (+ FormateurEvaluationPanel)
+        ├── DashboardShell.tsx    → Coquille du tableau de bord (en-têtes épurés ≤ 3 emplacements, logo permanent)
+        ├── MatrixSelector.tsx    → Gabarit de sélection/importation d'événement
+        ├── admin/                → Tour de contrôle (AdminControlTower), vue Direct (AdminDirectView), bascule de rôles,
+        │                           hub Réglages (AdminSettingsHub), régie Public (AdminPublicControlView) et assistant création
+        ├── matrices/             → Modules par type d'événement : Réparothon (+ ReparateurCockpit, TicketDiagnosticPanel,
+        │                           IfixitGuidesPanel, IfixitGuideViewer, AssistantCockpit, AdminMapAndGodMode),
+        │                           Kiosque-Concours (+ JudgeConcoursCockpit), Install Fest, Générique (+ FormateurEvaluationPanel)
         ├── reseau/               → Fenêtres Réseau local du PC et de la tablette, mise à jour des tablettes
-        ├── tablette/             → Rejoindre un événement, onboarding mobile 4 étapes (MobileOnboardingWizard), PIN & verrouillage kiosque (ModeControls, PinDialog)
-        └── shared/               → Composants réutilisables (ContactForm 1-2-3, ImpactReportModal, OfflineGuidesLibraryModal, MultiEventControlBar, VolunteerSurveyButton, graphiques, chrono, classement, tirage, QR…)
+        ├── tablette/             → Rejoindre un événement, onboarding mobile (MobileOnboardingWizard), PIN & verrouillage kiosque
+        └── shared/               → Composants canoniques (Button, Card, Badge, RoleTileButton 1:1, KpiFilterBar, ScrollZone,
+                                    PublicEngagementShowcase, HolidayDecorations, ContactForm, RaffleSpinner, Stopwatch…)
 ```
 
 ### 📝 Description de chaque fichier
@@ -112,16 +123,16 @@ Insertech - Tableau de bords événementiel/
 Le fichier HTML minimal qui charge l'application React. Il contient une `<div id="root">` dans laquelle React injecte tout le contenu. Vite s'occupe d'y injecter les scripts automatiquement lors de la compilation.
 
 #### `src/main.tsx`
-Le fichier de démarrage React. Il importe `App.tsx` et l'accroche à `<div id="root">`. Il s'assure aussi que le thème (clair/foncé) est appliqué dès le démarrage en lisant le `localStorage`.
+Le fichier de démarrage React. Il importe `App.tsx` et l'accroche à `<div id="root">`. Il s'assure aussi que le thème (clair par défaut, ou sombre) et les préférences d'accessibilité sont appliqués dès le démarrage en lisant le `localStorage`.
 
 #### `src/index.css`
-Toutes les variables CSS du thème (couleurs, typographie) et les classes utilitaires. Utilise la classe `.light` sur la balise `<html>` pour basculer entre le thème foncé (défaut) et le thème clair.
+Toutes les variables CSS du Design System *Atelier lumineux* (`DESIGN.md` v2.2) : thème clair mat par défaut (`.light`), bascule sombre (`.dark`), accessibilité (`.a11y-large-text`, `.a11y-high-contrast`), variantes `court:` et `clavier:`, `@utility rounded-concentric` et animations GPU du mode Temps des Fêtes.
 
 #### `src/types.ts`
-Le "dictionnaire" du projet. Il définit la forme exacte de toutes les données : un ticket de réparation, un technicien, un participant, etc. TypeScript utilise ces définitions pour détecter les erreurs de code avant même de lancer l'application.
+Le "dictionnaire" du projet. Il définit la forme exacte de toutes les données : un ticket de réparation, un technicien, un participant, un média public, un rôle terrain (`WorkRole`), etc. TypeScript utilise ces définitions pour détecter les erreurs de code avant même de lancer l'application.
 
 #### `src/db.ts`
-Le "cerveau de stockage". Il définit les 8 tables de la base de données locale (`events`, `tickets`, `technicians`, `participants`, `attendees`, `snapshots`, `ifixitCache`, `repairGuides`, schéma Dexie v3) et expose les fonctions pour les manipuler. Utilise **Dexie.js**, une bibliothèque qui simplifie l'utilisation d'IndexedDB.
+Le "cerveau de stockage". Il définit les **11 tables** de la base de données locale (`events`, `tickets`, `technicians`, `participants`, `attendees`, `snapshots`, `ifixitCache`, `repairGuides`, `workshopNotes`, `guideFeedback`, `publicMedia`, schéma **Dexie v5**) et expose les fonctions pour les manipuler. Utilise **Dexie.js**, une bibliothèque qui simplifie l'utilisation d'IndexedDB.
 
 #### `src/network.ts`
 Le "cerveau réseau". Gère la communication entre le PC hôte et les tablettes, uniquement sur le réseau local : le PC appelle les tablettes, qui écoutent (voir la section 6).
@@ -547,7 +558,7 @@ export type SyncMessage =
 
 IndexedDB, c'est comme une petite base de données SQL, mais elle vit **directement dans ton navigateur** ! Pas besoin de serveur. Les données survivent même si tu fermes et rouvres l'onglet. La bibliothèque **Dexie.js** est utilisée pour simplifier les requêtes, car IndexedDB brut est assez compliqué.
 
-### 5.1 Schéma Dexie — Les 8 tables (version 3)
+### 5.1 Schéma Dexie — Les 11 tables (version 5)
 
 ```typescript
 class InsertechDatabase extends Dexie {
@@ -559,39 +570,13 @@ class InsertechDatabase extends Dexie {
   snapshots!: Table<BackupSnapshot>;       // Sauvegardes de secours automatiques
   ifixitCache!: Table<IfixitCacheEntry>;   // Cache local iFixit (recherches & guides, TTL 7 jours)
   repairGuides!: Table<OfflineRepairGuide>;// Bibliothèque hors-ligne de guides (Laptop → tablettes)
+  workshopNotes!: Table<WorkshopNote>;     // Notes d'atelier partagées en direct
+  guideFeedback!: Table<GuideFeedback>;    // Votes Utile / À améliorer sur les fiches
+  publicMedia!: Table<PublicMediaItem>;    // Vidéos locales de l'Écran Public (jusqu'à 3 Go, non répliquées P2P)
 
   constructor() {
     super('insertech_events_db'); // Nom de la base IndexedDB
-
-    this.version(1).stores({
-      events:       'id, name, type, date',
-      tickets:      'id, eventId, status, visitorName, assignedTechId',
-      technicians:  'id, eventId, name, status',
-      participants: 'id, eventId, name, email, timeMs, registeredAt',
-      attendees:    'id, eventId, name, presenceConfirmed, registeredAt',
-      snapshots:    'id, eventId, timestamp'
-    });
-
-    this.version(2).stores({
-      events:       'id, name, type, date',
-      tickets:      'id, eventId, status, visitorName, assignedTechId',
-      technicians:  'id, eventId, name, status',
-      participants: 'id, eventId, name, email, timeMs, registeredAt',
-      attendees:    'id, eventId, name, presenceConfirmed, registeredAt',
-      snapshots:    'id, eventId, timestamp',
-      ifixitCache:  'key, kind, updatedAt'
-    });
-
-    this.version(3).stores({
-      events:       'id, name, type, date',
-      tickets:      'id, eventId, status, visitorName, assignedTechId',
-      technicians:  'id, eventId, name, status',
-      participants: 'id, eventId, name, email, timeMs, registeredAt',
-      attendees:    'id, eventId, name, presenceConfirmed, registeredAt',
-      snapshots:    'id, eventId, timestamp',
-      ifixitCache:  'key, kind, updatedAt',
-      repairGuides: 'id, source, lang, updatedAt'
-    });
+    // ... migrations progressives de la v1 à la v5 (11 tables)
   }
 }
 ```
@@ -608,6 +593,9 @@ class InsertechDatabase extends Dexie {
 | `snapshots` | `id` | `eventId`, `timestamp` | 3 instantanés de secours par événement |
 | `ifixitCache` | `key` | `kind`, `updatedAt` | Cache local iFixit (TTL 7 jours, exclu des mutations SQLite) |
 | `repairGuides` | `id` | `source`, `lang`, `updatedAt` | Bibliothèque hors-ligne distribuée en LAN avec les tickets |
+| `workshopNotes` | `id` | `brand`, `modelKey`, `guideId`, `updatedAt` | Notes d'atelier partagées entre techniciens |
+| `guideFeedback` | `id` | `guideId`, `vote`, `updatedAt` | Retours qualité sur les fiches locales |
+| `publicMedia` | `id` | `updatedAt` | Vidéos MP4/WebM locales de l'Écran Public (exclues du LAN et des snapshots SQLite) |
 
 ### 5.2 `notifySync()` — Le système d'alerte inter-onglets
 
@@ -1151,16 +1139,16 @@ Garde-fous :
 - `tests/zero-defilement.spec.ts` ouvre les 10 écrans prioritaires (`tests/helpers/ecrans.ts`) sur 6 tailles (360×640, 640×360, 390×844, 844×390, 800×1280, 1280×800 ; laptop 1366×768 ; TV 1920×1080 et 1280×720), plus clavier ouvert (hauteur −40 %) pour les formulaires. Il échoue si la page déborde, si quelque chose défile hors `ScrollZone`, si la zone « page » déborde ou si le bouton principal (`data-primary-action`) sort de l'écran. `RAPPORT=1` liste les écarts sans échouer.
 - Chaque capture va dans `captures/` ; `npm run galerie` en fait `captures/index.html`. La CI publie la galerie (artefact `galerie-zero-defilement`) à chaque build.
 
-### 9.2 Les onglets par type d'événement
+### 9.2 Les onglets par type d'événement et par rôle
 
-| Type d'événement | Onglets disponibles (Admin / Accueil) |
+| Contexte | Onglets disponibles |
 |---|---|
-| `reparothon` | Console d'accueil · Gestion Techniciens (ou File d'attente) · Écran Public *(Laptop)* |
-| `install_fest_linux` | Accueil et suivi · Bénévoles · Écran public *(Laptop)* |
-| `kiosque_concours` | Pistes · Participants · Tirage *(Admin)* · Écran public *(Laptop)* |
-| Tous les autres types | Présences & Inscriptions · Bilan & Évaluation · Écran Public *(Laptop)* |
+| **`admin`** (tous les types d'événements, sur PC et cellulaire/APK) | `Direct` · `Rôles` · `Réglages` · `Public` (avec aperçu réduit en direct + régie) |
+| **`juge`** (`kiosque_concours`) | `Pistes` · `Participants` (le tirage au sort reste réservé à `admin`) |
+| **`accueil`** (`reparothon`, `install_fest_linux`) | Console d'accueil · Techniciens / Bénévoles |
+| **`accueil`** (événements génériques) | Présences & Inscriptions · Bilan & Évaluation |
 
-*(En rôle `reparateur`, `assistant` ou `juge`, l'écran est plein cadre sans barre d'onglets.)*
+*(En rôle `reparateur`, `assistant`, `formateur` ou `kiosque_formulaire`, l'écran est focalisé sans barre d'onglets.)*
 
 ---
 
@@ -1447,30 +1435,33 @@ Le cockpit **Assistant** (`AssistantCockpit.tsx`) adopte également une vue guid
 
 ## 11. TeardownMatrix.tsx — Kiosque-Concours
 
-### 11.1 Onglet Admin
+### 11.1 Vue Administrateur Direct (`AdminDirectView.tsx`) & Cockpit Juge (`JudgeConcoursCockpit.tsx`)
 
-L'onglet Admin est la console de contrôle pour le personnel d'Insertech. Il contient :
+L'onglet **Direct** de l'Administrateur s'organise en **4 onglets ciblés** :
+1. **`Joueurs en attente`** *(par défaut)* : carte d'inscription inline + participants inscrits par le Kiosque prêts à être assignés sur piste.
+2. **`Joueurs en cours`** : chronomètres actifs uniquement, avec pénalités `±10 s` et édition manuelle.
+3. **`Joueurs classés`** : classement complet et édition des temps / suppressions réservées à l'Administrateur.
+4. **`Grand Tirage`** : aperçu du prix de participation et roue de tirage au sort `RaffleSpinner` synchronisée avec l'Écran Public.
 
-- **Liste des participants inscrits** : avec statut (a joué / n'a pas encore joué)
-- **5 pistes de chronométrage simultanées** : jusqu'à 5 participants peuvent être chronométrés en même temps
-- **Classement en temps réel** : mis à jour automatiquement dès qu'un temps est validé
-- **Bouton de tirage au sort** : accessible une fois l'événement terminé
+Sur tablette, l'**Animateur Juge** (`JudgeConcoursCockpit.tsx`) dispose de 3 boutons alignés en haut (`Prêt à jouer`, `Inscrire un joueur` inline animé, `Rejouer`), de 2 cases fixes chronométrées simultanément avec **attribution dynamique des pistes** isolées par événement (`tracksByEvent`, 10 pistes réseau), reprise après pause accidentelle, pénalités `±10 s`, bouton explicite **Enregistrer le temps** et podium lecture seule en fin de manche.
 
-### 11.2 Onglet Public
+### 11.2 Écran Public (`PublicEngagementShowcase.tsx`) & Régie
 
-Affiché sur un grand écran pour les visiteurs :
-- Classement avec médailles et animations
-- Animation de tirage au sort (RaffleSpinner)
+Affiché sur un grand écran pour les visiteurs depuis le **PC hôte** (instance maître unique) avec aperçu réduit synchronisé en miroir dans l'interface Administrateur (PC et cellulaire/APK, `src/utils/publicShowcaseSync.ts`) :
+- Classement avec médailles, records et chronomètres en direct lisibles à distance
+- Animation de tirage au sort (RaffleSpinner) avec confettis et décalage anti-spoiler
+- Vitrine défilante configurable par glisser-déposer (*Réglages > Configuration de l'écran public*) : **Grand prix / Prix de participation**, **2 vidéos locales MP4/WebM 4K jusqu'à 3 Go** jouées jusqu'à la fin sans texte, et **4 capsules** Insertech personnalisables
+- Ambiance **Temps des Fêtes** (décembre ou manuel) : givre transparent, accumulation de neige, guirlande lumineuse, flocons et poursuite 60 FPS **Grinch & Père Noël** au bas de l'Écran Public
 
 ### 11.2.1 Utilisation en événement (un portable + projecteur)
 
-- **Fenêtre projecteur** : **Plus** > **Ouvrir le projecteur** ouvre l'écran public dans une fenêtre séparée (`index.html?vue=public`), à glisser sur le projecteur puis passer en plein écran. Cette fenêtre reste verrouillée sur l'écran public, même après un rechargement, et suit la console du même ordinateur sans connexion Internet.
-- **Tablette en écran public** : une tablette en mode Écran public passe d'elle-même en plein écran, en paysage, sans mise en veille, et peut envoyer son écran au téléviseur avec Smart View ([docs/ecran-public-chromecast.md](docs/ecran-public-chromecast.md)).
-- **Prix configurables** : « Modifier les prix » (bloc Tirage au sort) définit le prix du meilleur chrono et celui du tirage (nom, titre court, valeur, description, image). Ils sont enregistrés dans `event.extraData.contestPrizes`, propres à chaque événement.
-- **Pistes par événement** : une piste assignée dans un autre événement s'affiche comme libre.
+- **Fenêtre projecteur** : **Plus** > **Ouvrir le projecteur** (ou bouton dédié dans l'onglet **Public**) ouvre l'écran public dans une fenêtre séparée (`index.html?vue=public`), à glisser sur le projecteur puis passer en plein écran. Cette fenêtre reste verrouillée sur l'écran public, même après un rechargement, et suit la console du même ordinateur sans connexion Internet.
+- **Pilotage & aperçu mobile Admin** : sur cellulaire/APK en mode **Administrateur (PIN)**, les onglets **Direct** et **Public** offrent un aperçu en direct synchronisé en miroir avec l'instance maître, ainsi qu'un mode plein écran sans bloquer le diffuseur principal.
+- **Prix configurables** : dans *Réglages > Configuration de l'écran public*, la carte **Prix du concours** définit le Grand prix du meilleur chrono et le Prix de participation tiré au sort (nom, titre court, valeur, description, image), enregistrés sous `event.extraData.contestPrizes`.
+- **Pistes isolées par événement** : `tracksByEvent` isole l'état des pistes par `eventId` pour le pilotage multi-événements.
 - **Doublons** : une confirmation est demandée si le nom ou le courriel est déjà inscrit.
 - **Tirage** : l'historique est conservé dans `event.extraData.raffleWinners`. Une personne déjà tirée ne peut pas l'être de nouveau ; « Absent ? Retirer un autre nom » la marque absente et relance le tirage. « Effacer l'historique » remet tout le monde éligible (utile après un essai). Le tirage en cours est mémorisé par navigateur, l'écran public le retrouve après un rechargement.
-- **Consentement (Loi 25)** : un courriel ou un code postal ne peut être enregistré que si la case de consentement est cochée (`participant.extraData.consentContact`).
+- **Consentement (Loi 25)** : un courriel ou un code postal ne peut être enregistré que si la case de consentement est cochée (`participant.extraData.consentContact`), et la case infolettre exige un courriel valide.
 - **Exports** : classement, meilleur chrono lisible, consentement et résultat du tirage. La colonne `Temps (ms)` est conservée pour la réimportation.
 
 ### 11.3 `handleRegisterParticipant()` — Inscrire un participant
@@ -1882,26 +1873,16 @@ Marc-André Fortin & iPhone XR & cellulaire & en\_cours \\
 
 Le parser LaTeX extrait les lignes entre `\hline` du premier environnement `tabular`.
 
-### 14.6 Parsing Excel (SheetJS)
+### 14.6 Parsing Excel (`src/utils/excel.ts` avec `read-excel-file`)
 
 ```typescript
-import * as XLSX from 'xlsx';
+import { readXlsxFirstSheet } from './utils/excel';
 
-function parseExcel(arrayBuffer: ArrayBuffer) {
-  const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-
-  // Lire la première feuille du classeur
-  const sheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[sheetName];
-
-  // Convertir en tableau de tableaux (JSON)
-  const rows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-  // La première ligne est les en-têtes
-  const headers = rows[0] as string[];
+async function parseExcel(arrayBuffer: ArrayBuffer) {
+  // Lire toutes les lignes (première ligne = en-têtes) de la première feuille sans SheetJS
+  const rows = await readXlsxFirstSheet(arrayBuffer);
+  const headers = rows[0].map(String);
   const dataRows = rows.slice(1);
-
-  // Mapper les colonnes aux champs attendus (avec synonymes)
   return dataRows.map(row => mapRowToObject(headers, row));
 }
 ```
@@ -2009,16 +1990,19 @@ Sophie Girard & ThinkPad T480 & laptop & repare & Alexandre Tremblay & 1.6 \\
 \end{document}
 ```
 
-### 15.5 Excel (SheetJS, feuille 'Export')
+### 15.5 Excel (`src/utils/excel.ts` & Centre de Rapport d'Impact 3 onglets)
+
+Les exports `.xlsx` utilisent `write-excel-file` via `buildXlsxBlob()` (`src/utils/excel.ts`). Le **Centre de Rapport d'Impact** (`src/utils/impactReport.ts`) produit un classeur à 3 onglets :
+1. `Sommaire d'Impact` : KPIs écologiques ($\text{CO}_2\text{e}$ ACV Fixometer 2021), opérations et mobilisation Loi 25
+2. `Données Détaillées` : tous les participants / tickets / apprenants avec progression et temps d'attente
+3. `Équipe & Tables` : bilan par technicien / bénévole et table
 
 ```typescript
-import * as XLSX from 'xlsx';
+import { buildXlsxBlob } from './utils/excel';
 
-function exportExcel(event, tickets, techTableMap) {
+async function exportExcel(event, tickets, techTableMap) {
   const rows = [
-    // En-tête
     ['ID Ticket', 'Nom Visiteur', 'Appareil', 'Catégorie', 'OS', 'Statut', 'Technicien', 'Table Tech', 'Poids (kg)'],
-    // Données
     ...tickets.map(t => [
       t.id,
       t.visitorName,
@@ -2032,92 +2016,41 @@ function exportExcel(event, tickets, techTableMap) {
     ])
   ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet(rows);
-  const workbook  = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Export'); // Nom de la feuille : 'Export'
-  XLSX.writeFile(workbook, `${event.name}_${event.date}.xlsx`);
+  const blob = await buildXlsxBlob([{ name: 'Export', rows }]);
+  await saveFile(blob, `${event.name}_${event.date}.xlsx`);
 }
 ```
 
 ---
 
-## 16. Thème clair / foncé
+## 16. Thème clair / foncé & Mode Temps des Fêtes
 
 ### 16.1 Persistance dans localStorage
 
+Le thème **clair mat (*Atelier lumineux*)** est actif par défaut (`insertech_theme_light !== 'false'`) afin d'offrir une lisibilité maximale en salle éclairée :
+
 ```typescript
-// Sauvegarder la préférence quand l'utilisateur change de thème
-function toggleTheme() {
-  const newTheme = !isLightTheme;
-  setIsLightTheme(newTheme);
-  localStorage.setItem('insertech_theme', newTheme ? 'light' : 'dark');
-
-  // Appliquer la classe CSS immédiatement
-  if (newTheme) {
-    document.documentElement.classList.add('light');
-  } else {
-    document.documentElement.classList.remove('light');
-  }
-}
-
-// Au démarrage de l'application (initApp) :
-const savedTheme = localStorage.getItem('insertech_theme');
-if (savedTheme === 'light') {
-  setIsLightTheme(true);
-  document.documentElement.classList.add('light');
-}
+const [isLightTheme, setIsLightTheme] = useState<boolean>(() => {
+  return localStorage.getItem('insertech_theme_light') !== 'false';
+});
 ```
 
-### 16.2 Classe CSS `.light` sur `<html>`
+### 16.2 Classe CSS `.light` / `.dark` sur `<html>`
 
-Le thème foncé est le **thème par défaut**. Quand la classe `.light` est ajoutée sur la balise `<html>`, les variables CSS changent de valeur.
-
-```css
-/* Thème FONCÉ (défaut) — variables sur :root */
-:root {
-  --color-app-bg:       #0f0a1e;   /* Fond principal très sombre */
-  --color-surface:      #1a1030;   /* Fond des cartes et panneaux */
-  --color-text:         #e2e8f0;   /* Texte principal (clair sur fond sombre) */
-  --color-text-secondary: #94a3b8; /* Texte secondaire (gris clair) */
-  --color-border:       #2d2050;   /* Couleur des bordures */
-  --color-brand:        #9ecd33;   /* Vert lime Insertech */
-  --color-brand-dark:   #480A94;   /* Violet Insertech */
-}
-
-/* Thème CLAIR — variables sur html.light */
-html.light {
-  --color-app-bg:       #f8fafc;   /* Fond blanc cassé */
-  --color-surface:      #ffffff;   /* Fond des cartes (blanc pur) */
-  --color-text:         #0f172a;   /* Texte principal (très sombre) */
-  --color-text-secondary: #64748b; /* Texte secondaire (gris) */
-  --color-border:       #e2e8f0;   /* Bordures légères */
-  --color-brand:        #9ecd33;   /* Même vert (identique dans les deux thèmes) */
-  --color-brand-dark:   #480A94;   /* Même violet */
-}
-```
+La bascule applique `.light` ou `.dark` sur `document.documentElement` et `document.body`, et utilise les tokens sémantiques du contrat [`DESIGN.md`](DESIGN.md) (`--color-app-bg`, `--color-app-card`, `--color-app-text`, `--color-app-primary-ink`, etc.). Les variantes `dark:` directes et les couleurs hexadécimales codées en dur sont bloquées au lint par `scripts/check-design-tokens.js`.
 
 ### 16.3 Utilisation dans les composants
 
-Les composants utilisent ces variables CSS directement, jamais de valeurs codées en dur :
-
-```css
-.card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-}
-
-.badge-repare {
-  background-color: var(--color-brand); /* Vert Insertech */
-  color: #000000;
-}
+```tsx
+<Card className="bg-app-card border border-app-card-border text-app-text">
+  <span className="text-app-primary-ink font-semibold">Statut actif</span>
+</Card>
 ```
 
-### 16.4 Options d'accessibilité WCAG (`Texte agrandi` & `Contraste élevé`)
+### 16.4 Options d'accessibilité WCAG & Mode « Temps des Fêtes »
 
-Deux boutons à bascule 1-clic dans le menu `Plus` (`src/utils/accessibility.ts`, `src/index.css`) appliquent et sauvegardent dans `localStorage` (`insertech_a11y_prefs`) :
-- **`html.a11y-large-text`** : agrandit la taille de police racine à `112.5%` sur toute l'interface.
-- **`html.a11y-high-contrast`** : renforce le contraste des textes, bordures et surfaces (dans les thèmes sombre et clair) ainsi que l'anneau clavier `:focus-visible` à `3px`.
+- **`Texte agrandi` & `Contraste élevé`** (`src/utils/accessibility.ts`, `insertech_a11y_prefs`) : bascules 1-clic dans `MoreMenu` (`html.a11y-large-text` à `112.5%` et `html.a11y-high-contrast` avec anneau `:focus-visible` `3px`).
+- **Mode « Temps des Fêtes »** (`src/utils/holidayTheme.ts`, `HolidayDecorations.tsx`) : activé automatiquement en décembre (ou manuellement dans *Réglages > Thème*), ajoutant givre transparent, accumulation de neige alignée (`HolidaySnowCap`), guirlande lumineuse, flocons GPU et la poursuite **Grinch & Père Noël** 60 FPS sur l'Écran Public.
 
 ---
 
@@ -2349,7 +2282,8 @@ Utilisé sur le Kiosque-Concours, le Cockpit Juge, l'Install Fest, les activité
 | `canvas-confetti` | ^1.9.4 | Animation de confettis lors des célébrations |
 | `lucide-react` | ^0.546.0 | Bibliothèque d'icônes SVG |
 | `motion` | ^12.23.24 | Animations fluides (Framer Motion v12) |
-| `xlsx` | ^0.18.5 | Lecture et écriture de fichiers Excel (.xlsx) |
+| `read-excel-file` | ^9.3.24 | Lecture sécurisée des fichiers Excel (.xlsx) |
+| `write-excel-file` | 4.1.1 | Génération des classeurs Excel (.xlsx) |
 
 ### 20.2 Dépendances de développement
 
@@ -2506,7 +2440,8 @@ faut désinstaller (exporter les données avant).
 
 1. Sur le PC (toujours en mode Administrateur avec anti-veille automatique) : ouvrir l'activité, puis la fenêtre **Réseau local**. Elle affiche un QR (`insertech://rejoindre?code=…&cle=…`).
 2. Sur la tablette : **Scanner le QR du PC** dans l'application, ou viser le QR avec l'appareil photo Samsung. Sans appareil photo, taper le code et la clé à la main.
-3. Suivre le parcours guidé en 4 étapes (événement → rôle → identification rapide en 1 champ ou profil Réparateur → vue du rôle). Le verrouillage (**Verrouiller le kiosque**) est réservé au rôle **Kiosque d'inscription** (maintenir le cadenas discret 2 secondes + code PIN pour déverrouiller). Le code par défaut est **`0000`** : changez-le avant l'événement dans **Synchronisation réseau → Code de déverrouillage des tablettes** sur le PC hôte. Il n'est jamais affiché sur les tablettes, et c'est le PC qui le vérifie (copie locale si le PC ne répond pas en 2 s). En revenant au menu principal (clic sur le logo Insertech), les **sessions actives** apparaissent directement pour y retourner en 1 tap.
+3. À chaque nouvelle session (scan QR ou nouvelle clé), la tablette efface automatiquement toute ancienne identité mémorisée et suit le parcours d'identification **Événement en cours → Rôle → Nom** (avec renommage automatique de la fiche tablette `Prénom · Rôle` sur le PC hôte). Recharger la page durant la même session conserve l'utilisateur connecté grâce au jeton `insertech_mobile_onboarded_session`.
+4. Le verrouillage (**Verrouiller le kiosque**) est réservé au rôle **Kiosque d'inscription** (maintenir le cadenas discret 2 secondes + code PIN pour déverrouiller). Le code par défaut est **`0000`** : changez-le avant l'événement dans **Synchronisation réseau → Code de déverrouillage des tablettes** sur le PC hôte. En choisissant **Administrateur** (avec PIN), les 4 onglets complets (`Direct`, `Rôles`, `Réglages`, `Public` avec aperçu réduit synchronisé) sont également accessibles sur cellulaire et tablette.
 
 ### Déboguer
 
@@ -2551,4 +2486,4 @@ du navigateur. L'écran allumé et le paysage passent par `@capacitor-community/
 
 ---
 
-*Tableau de bords événementiel — Insertech · Documentation à jour pour la version 1.8.0 (voir [CHANGELOG.md](CHANGELOG.md)) · Novembre 2026*
+*Tableau de bords événementiel — Insertech · Documentation à jour pour la version 1.11.0 (voir [CHANGELOG.md](CHANGELOG.md)) · Décembre 2026*

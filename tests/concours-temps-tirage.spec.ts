@@ -36,11 +36,37 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
     await expect(page.getByText(`${name} inscrit avec succès !`)).toBeVisible();
   }
 
-  // Retour Admin Direct
+  // Retour Admin Direct : vérifier les 4 onglets dans l'ordre exact et l'affichage isolé par onglet
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await expect(page.getByRole('heading', { name: 'Pistes en direct' })).toBeVisible();
+  const kpiTabList = page.getByRole('tablist', { name: 'Filtrer la vue en direct' });
+  const kpiTabs = kpiTabList.getByRole('tab');
+  await expect(kpiTabs).toHaveCount(4);
+  await expect(kpiTabs.nth(0)).toContainText('Joueurs en attente');
+  await expect(kpiTabs.nth(1)).toContainText('Joueurs en cours');
+  await expect(kpiTabs.nth(2)).toContainText('Joueurs classés');
+  await expect(kpiTabs.nth(3)).toContainText('Grand Tirage');
+  await expect(kpiTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+
+  // Onglet 1 : uniquement les joueurs en attente + carte d'inscription (aucun classement ni piste libre)
+  await expect(page.getByTestId('admin-register-waiting-card')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modifier le temps de Alice Roy' })).toBeVisible();
-  const initialRankedText = await page.getByRole('tab', { name: /Classés/i }).innerText();
+  await expect(page.getByText('Piste libre')).toHaveCount(0);
+  await expect(page.getByText('Sébastien Lavoie')).toHaveCount(0);
+
+  // Inscrire un autre joueur en attente directement depuis la carte Admin
+  const registerCard = page.getByTestId('admin-register-waiting-card');
+  await registerCard.getByRole('button', { name: 'Inscrire un joueur' }).click();
+  await registerCard.locator('#admin-waiting-displayName').fill('Chloé Kiosque');
+  await registerCard.getByRole('button', { name: 'Suivant' }).click();
+  await registerCard.locator('#admin-waiting-phone').fill('514 555-1003');
+  await registerCard.getByRole('button', { name: 'Suivant' }).click();
+  await registerCard.locator('#admin-waiting-consentActivity').check();
+  await registerCard.getByRole('button', { name: 'Suivant' }).click();
+  await registerCard.getByRole('button', { name: 'Inscrire en attente' }).click();
+  await expect(page.getByText('Chloé Kiosque inscrit en attente !')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifier le temps de Chloé Kiosque' })).toBeVisible();
+
+  const initialRankedText = await page.getByRole('tab', { name: /Joueurs classés/i }).innerText();
   const initialRanked = parseInt(initialRankedText, 10) || 0;
 
   // 1. Saisir un temps pour Alice Roy (en attente) + pénalité +10 s -> 00:55.00 (+10 s)
@@ -50,6 +76,9 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   await expect(page.locator('#participant-time-edit-input')).toHaveValue('00:55.00');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
 
+  // Basculer sur l'onglet 3 : Joueurs classés (affiche uniquement le classement complet)
+  await page.getByRole('tab', { name: /Joueurs classés/i }).click();
+  await expect(page.getByTestId('admin-register-waiting-card')).toHaveCount(0);
   await expect(page.getByText('00:55.00').first()).toBeVisible();
   await expect(page.getByText('+10 s').first()).toBeVisible();
 
@@ -59,18 +88,20 @@ test('Admin Direct : modifier le temps de chaque participant, pénalités ±10 s
   await page.getByRole('button', { name: 'Retirer 10 secondes à Alice Roy' }).click();
   await expect(page.locator('#participant-time-edit-input')).toHaveValue('01:10.00');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-
   await expect(page.getByText('01:10.00').first()).toBeVisible();
 
-  // 3. Envoyer Bob Leduc sur piste 1, démarrer, appliquer +10 s en direct, puis valider
+  // 3. Revenir sur Joueurs en attente, envoyer Bob Leduc sur piste 1, puis ouvrir Joueurs en cours (uniquement les chronos actifs)
+  await page.getByRole('tab', { name: /Joueurs en attente/i }).click();
   await page.getByRole('button', { name: /Sur piste/i }).first().click();
+  await page.getByRole('tab', { name: /Joueurs en cours/i }).click();
+  await expect(page.getByText('Piste libre')).toHaveCount(0);
   await page.getByRole('button', { name: 'Démarrer la piste 1' }).click();
   await page.waitForTimeout(150);
   await page.getByRole('button', { name: 'Ajouter 10 secondes, piste 1' }).click();
   await expect(page.getByText('+10 s').first()).toBeVisible();
-  await page.getByRole('button', { name: /Valider le temps de Bob Leduc/i }).click();
+  await page.getByRole('button', { name: /Valider le temps de/i }).first().click();
 
-  await expect(page.getByRole('tab', { name: /Classés/i })).toContainText(String(initialRanked + 2));
+  await expect(page.getByRole('tab', { name: /Joueurs classés/i })).toContainText(String(initialRanked + 2));
 
   // 4. Vérifier que l'Écran Public affiche les temps nets SANS badge +10 s / -10 s
   await page.getByRole('tab', { name: 'Public' }).click();
@@ -232,8 +263,10 @@ test('Admin Tirage : animation tambour avec suspense pendant 10 s puis révélat
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
 
-  // Ouvrir la section Tirage dans AdminDirectView
-  await page.getByRole('tab', { name: /Tirage/i }).click();
+  // Ouvrir l'onglet Grand Tirage dans AdminDirectView : carte Prix du tirage + Tirage visibles uniquement
+  await page.getByRole('tab', { name: /Grand Tirage/i }).click();
+  await expect(page.getByTestId('admin-raffle-prize-card')).toBeVisible();
+  await expect(page.getByText('Toshiba Dynabook Portégé X40-G')).toBeVisible();
   await page.getByRole('button', { name: 'Lancer le tirage' }).click();
 
   // Pendant les 10 s : tambour visible, aucun toast spoiler, aucun gagnant dans l'historique

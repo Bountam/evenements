@@ -9,7 +9,7 @@ branche de travail ──push──▶ Pull Request ──CI « Vérification de
                                          CI/CD sur main : build complet, PWA sur GitHub Pages,
                                          test Android sur émulateur
                                                                             │
-                         npm version ──▶ fusion ──▶ tag v1.9.0 ──▶ Release GitHub (exe, APK, .deb, PWA…)
+                         npm version ──▶ fusion ──▶ tag v1.11.0 ──▶ Release GitHub (exe, APK, .deb, PWA…)
                                                                             │
                          PC hôte : « Nouvelle version » ──▶ tablettes mises à jour par le PC (réseau local)
 ```
@@ -39,8 +39,8 @@ Noms de branche conseillés : `feat/…` (nouveauté), `fix/…` (correctif), `d
 
 ```bash
 npm ci                 # seulement si package-lock.json a changé
-npm run lint           # types, design system, garde-fou « zéro défilement », versions synchronisées
-npm run build          # bundle dist/ + garde-fou : aucune clé iFixit dans le bundle
+npm run lint           # types, design system (DESIGN.md v2.2), garde-fou « zéro défilement », versions synchronisées
+npm run build          # bundle dist/ + garde-fou : aucune clé iFixit ni jeton Restarters dans le bundle
 npm run test:ui        # tous les tests Playwright (le build doit être fait avant)
 npm run galerie        # facultatif : captures/index.html pour revoir chaque écran
 ```
@@ -150,7 +150,7 @@ sinon le pipeline refuse de publier.
 - `launcher/InsertechLauncher.csproj` (exe Windows et Linux) ;
 - `app.manifest` ;
 - `android/app/build.gradle` : `versionName` et `versionCode` = majeur × 10000 + mineur × 100 + correctif
-  (1.9.0 → 10900). Le `versionCode` doit toujours monter, sinon Android refuse la mise à jour.
+  (`1.11.0` → `11100`). Le `versionCode` doit toujours monter, sinon Android refuse la mise à jour.
 
 ### 3.2 Façon A : depuis une Pull Request (recommandée)
 

@@ -102,6 +102,9 @@ export default function MobileOnboardingWizard({
     if (initialStep) return initialStep;
     return hasMultipleEvents ? 'event' : 'role';
   });
+  const [eventConfirmed, setEventConfirmed] = useState<boolean>(
+    Boolean(initialStep && initialStep !== 'event')
+  );
   const [pendingRole, setPendingRole] = useState<WorkRole>('accueil');
   const [showAdminPin, setShowAdminPin] = useState(false);
 
@@ -118,8 +121,14 @@ export default function MobileOnboardingWizard({
   useEffect(() => {
     if (!hasMultipleEvents && step === 'event') {
       setStep('role');
+    } else if (!initialStep && !eventConfirmed && hasMultipleEvents && step === 'role') {
+      setStep('event');
     }
-  }, [hasMultipleEvents, step]);
+  }, [hasMultipleEvents, step, initialStep, eventConfirmed]);
+
+  const totalSteps = hasMultipleEvents ? 3 : 2;
+  const stepNumber = step === 'event' ? 1 : step === 'role' ? (hasMultipleEvents ? 2 : 1) : (hasMultipleEvents ? 3 : 2);
+  const stepLabel = step === 'event' ? 'Événement' : step === 'role' ? 'Votre rôle' : 'Votre nom';
 
   useEffect(() => {
     if (pendingRole === 'reparateur') {
@@ -223,13 +232,13 @@ export default function MobileOnboardingWizard({
           <div className="min-w-0">
             <p className="text-micro font-semibold text-app-primary-ink">
               <span className="sm:hidden">
-                {step === 'event' ? 'Étape 1 sur 3' : step === 'role' ? 'Étape 2 sur 3' : 'Étape 3 sur 3'}
+                Étape {stepNumber} sur {totalSteps}
               </span>
               <span className="hidden sm:inline">
-                {step === 'event' ? 'Étape 1 • Événement' : step === 'role' ? 'Étape 2 • Votre rôle' : 'Étape 3 • Identification'}
+                Étape {stepNumber} sur {totalSteps} • {stepLabel}
               </span>
             </p>
-            <h1 className="max-sm:hidden font-display font-bold text-base sm:text-lg truncate text-app-text">
+            <h1 className="max-sm:hidden font-display font-bold text-base sm:text-lg text-balance leading-tight text-app-text">
               {selectedEvent.name}
             </h1>
           </div>
@@ -266,6 +275,7 @@ export default function MobileOnboardingWizard({
                     key={evt.id}
                     type="button"
                     onClick={() => {
+                      setEventConfirmed(true);
                       onSelectEvent(evt);
                       setStep('role');
                     }}
@@ -299,7 +309,13 @@ export default function MobileOnboardingWizard({
         {/* ÉTAPE 2 : CHOIX DU RÔLE */}
         {step === 'role' && (
           <section className="space-y-4 court:space-y-2.5">
-            <div className="text-center space-y-1">
+            <div className="text-center space-y-1.5">
+              <div className="sm:hidden court:hidden clavier:hidden flex justify-center">
+                <Badge tone="primary">
+                  <Calendar size={12} aria-hidden="true" />
+                  <span>{selectedEvent.name}</span>
+                </Badge>
+              </div>
               <h2 className="font-display font-bold text-lg sm:text-xl court:text-base text-balance">
                 Quel est votre rôle aujourd'hui{'\u00A0'}?
               </h2>
@@ -458,6 +474,12 @@ export default function MobileOnboardingWizard({
           <section className="relative max-w-lg w-full mx-auto surface-card p-4 sm:p-6 court:p-3 clavier:p-3 rounded-2xl space-y-4 court:space-y-2 clavier:space-y-2">
             {holidayEnabled && <HolidaySnowCap variant="medium" />}
             <div>
+              <div className="sm:hidden court:hidden clavier:hidden mb-2 flex flex-wrap items-center gap-1.5">
+                <Badge tone="primary">
+                  <Calendar size={12} aria-hidden="true" />
+                  <span>{selectedEvent.name}</span>
+                </Badge>
+              </div>
               <span className="text-xs font-semibold text-app-primary-ink block court:hidden clavier:hidden">
                 Identification rapide • {WORK_ROLE_LABELS[pendingRole]}
               </span>

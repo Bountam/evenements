@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Gift,
   GraduationCap,
   MapPin,
   MinusCircle,
@@ -19,8 +20,10 @@ import {
   Timer,
   Trophy,
   UserCheck,
+  UserPlus,
   Users,
   Wrench,
+  X,
   XCircle,
   Zap
 } from 'lucide-react';
@@ -62,6 +65,18 @@ import Modal from '../shared/Modal';
 import EmptyState from '../shared/EmptyState';
 import ParticipantTimeModal from '../shared/ParticipantTimeModal';
 import RaffleSpinner from '../shared/RaffleSpinner';
+import ContactForm from '../shared/ContactForm';
+import { PrizeImage } from '../shared/PrizeEditorModal';
+import { getContestPrizes } from '../../utils/prizes';
+import {
+  ContactDraft,
+  ContactErrors,
+  buildContactInfo,
+  emptyContactDraft,
+  firstContactError,
+  fullName,
+  validateContact
+} from '../../utils/contact';
 import ScrollZone from '../shared/ScrollZone';
 import { HolidaySnowCap } from '../shared/HolidayDecorations';
 import { useHolidayMode } from '../../utils/holidayTheme';
@@ -104,7 +119,7 @@ function TrackLiveCard({
   track: TrackState;
   onStartPause: (track: TrackState) => void;
   onRelease: (trackId: number) => void;
-  onOpenAssign: (trackId: number) => void;
+  onOpenAssign?: (trackId: number) => void;
   onAdjustTime: (track: TrackState, deltaMs: number) => void;
   onSaveTrack: (track: TrackState) => void;
 }) {
@@ -203,10 +218,12 @@ function TrackLiveCard({
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-app-text-muted">Piste libre</span>
-          <Button size="sm" variant="subtle" onClick={() => onOpenAssign(track.trackId)}>
-            <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
-            <span>Assigner</span>
-          </Button>
+          {onOpenAssign && (
+            <Button size="sm" variant="subtle" onClick={() => onOpenAssign(track.trackId)}>
+              <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Assigner</span>
+            </Button>
+          )}
         </div>
       )}
     </Card>
@@ -234,21 +251,12 @@ export default function AdminDirectView({
   const [assignTargetTech, setAssignTargetTech] = useState<Technician | null>(null);
   const [moveTicket, setMoveTicket] = useState<RepairTicket | null>(null);
   const [assignTicket, setAssignTicket] = useState<RepairTicket | null>(null);
-  const [assignTrackId, setAssignTrackId] = useState<number | null>(null);
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [raffle, setRaffle] = useState<RaffleState>(() => readStoredRaffle(event.id));
-  const [isMdUp, setIsMdUp] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const sync = () => setIsMdUp(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
+  const [isAdminRegisterOpen, setIsAdminRegisterOpen] = useState(false);
+  const [adminContactDraft, setAdminContactDraft] = useState<ContactDraft>(() => emptyContactDraft('contest'));
+  const [adminContactErrors, setAdminContactErrors] = useState<ContactErrors>({});
+  const [adminFormResetKey, setAdminFormResetKey] = useState(0);
 
   useEffect(() => {
     storeRaffle(event.id, raffle);
@@ -331,6 +339,19 @@ export default function AdminDirectView({
   );
 
   // Onglets / Filtres KPI selon le type d'événement
+  const concoursLiveLists = useMemo(() => {
+    if (event.type !== 'kiosque_concours') return null;
+    const activeTrackList = Object.values(rawTracks).filter(
+      (tr) => Boolean(tr.participantId && tr.participantId !== 'autre-evenement')
+    );
+    const onTrackIds = new Set(activeTrackList.map((tr) => tr.participantId).filter(Boolean));
+    const waitingCount = participants.filter((p) => !hasValidTime(p) && !onTrackIds.has(p.id)).length;
+    const activeTrackCount = activeTrackList.length;
+    const rankedCount = getRankedParticipants(participants).length;
+    const eligibleCount = getEligibleParticipants(participants, getRaffleDraws(event)).length;
+    return { waitingCount, activeTrackCount, rankedCount, eligibleCount };
+  }, [event, participants, rawTracks]);
+
   const filterTabs = useMemo(() => {
     if (event.type === 'reparothon') {
       return [
@@ -340,10 +361,12 @@ export default function AdminDirectView({
         ...summary.kpis
       ];
     }
-    if (event.type === 'kiosque_concours') {
+    if (event.type === 'kiosque_concours' && concoursLiveLists) {
       return [
-        ...summary.kpis,
-        { id: 'tirage', label: 'Tirage', value: getEligibleParticipants(participants, getRaffleDraws(event)).length, tone: 'info' as const }
+        { id: 'queue', label: 'Joueurs en attente', value: concoursLiveLists.waitingCount, tone: 'neutral' as const },
+        { id: 'tracks', label: 'Joueurs en cours', value: concoursLiveLists.activeTrackCount, tone: 'primary' as const },
+        { id: 'ranked', label: 'Joueurs classés', value: concoursLiveLists.rankedCount, tone: 'success' as const },
+        { id: 'tirage', label: 'Grand Tirage', value: concoursLiveLists.eligibleCount, tone: 'info' as const }
       ];
     }
     if (event.type === 'install_fest_linux') {
@@ -357,7 +380,7 @@ export default function AdminDirectView({
       ...summary.kpis,
       { id: 'help', label: 'À aider', value: attendees.filter((a) => a.extraData?.progression?.coachStatus === 'a_aider').length, tone: 'warning' as const }
     ];
-  }, [event, summary, participants, technicians.length, attendees]);
+  }, [event.type, summary, concoursLiveLists, technicians.length, attendees]);
 
   const defaultTab =
     event.type === 'reparothon'
@@ -365,7 +388,7 @@ export default function AdminDirectView({
         ? 'alerts'
         : 'tables'
       : event.type === 'kiosque_concours'
-        ? 'tracks'
+        ? 'queue'
         : event.type === 'install_fest_linux'
           ? 'active'
           : 'present';
@@ -483,10 +506,45 @@ export default function AdminDirectView({
       eventId: event.id,
       autoAllocate
     });
-    setAssignTrackId(null);
     if (res.ok && res.trackId) {
       showToast(`${participant.name} placé sur la piste ${res.trackId}.`, 'success');
     }
+  };
+
+  const handleRegisterWaitingParticipant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors = validateContact(adminContactDraft, 'contest');
+    setAdminContactErrors(errors);
+    const firstErr = firstContactError(errors);
+    if (firstErr) {
+      document.getElementById(`admin-waiting-${firstErr === 'contact' ? 'phone' : firstErr}`)?.focus();
+      return;
+    }
+    const nowTs = Date.now();
+    const contact = buildContactInfo(adminContactDraft, 'contest', 'kiosque_concours', nowTs);
+    const name = fullName(contact);
+
+    const newParticipant: Participant = {
+      id: 'part-' + Math.random().toString(36).substring(2, 11),
+      eventId: event.id,
+      name,
+      email: contact.email,
+      postalCode: contact.postalCode || undefined,
+      timeMs: null,
+      registeredAt: nowTs,
+      extraData: {
+        contact,
+        ...(contact.consent.activity ? { consentContact: true, consentAt: contact.consent.activity } : {})
+      }
+    };
+
+    await networkManager.writeToDatabase('participants', 'put', newParticipant);
+    setAdminContactDraft(emptyContactDraft('contest'));
+    setAdminContactErrors({});
+    setAdminFormResetKey((k) => k + 1);
+    setIsAdminRegisterOpen(false);
+    await loadData();
+    showToast(`${name} inscrit en attente !`, 'success');
   };
 
   const handleLaunchRaffle = async (markLastAbsent = false) => {
@@ -687,7 +745,7 @@ export default function AdminDirectView({
             <div className="font-display font-bold text-lg sm:text-xl leading-none tabular-nums">
               {item.value}
             </div>
-            <div className="text-micro font-semibold truncate mt-0.5">{item.label}</div>
+            <div className="text-micro font-semibold leading-tight text-balance mt-0.5">{item.label}</div>
           </button>
         );
       })}
@@ -1026,86 +1084,179 @@ export default function AdminDirectView({
   // 2. KIOSQUE-CONCOURS DIRECT
   // ============================================================================
   if (event.type === 'kiosque_concours') {
-    const visibleTracks = [1, 2, 3, 4, 5].map((id) => tracks[id]).filter(Boolean);
-    const onTrackIds = new Set(Object.values(tracks).map((tr) => tr.participantId).filter(Boolean));
+    const allTracksList = Object.values(tracks).sort((a, b) => a.trackId - b.trackId);
+    const activeTracks = allTracksList.filter(
+      (tr) => Boolean(tr.participantId && tr.participantId !== 'autre-evenement')
+    );
+    const onTrackIds = new Set(activeTracks.map((tr) => tr.participantId).filter(Boolean));
     const waitingParticipants = participants.filter((p) => !hasValidTime(p) && !onTrackIds.has(p.id));
     const rankedParticipants = getRankedParticipants(participants);
+    const prizes = getContestPrizes(event);
     const draws = getRaffleDraws(event);
     const visibleDraws = getVisibleRaffleDraws(draws, raffle);
     const eligible = getEligibleParticipants(participants, draws);
 
-    const renderTracksPanel = () => (
-      <div className="space-y-3">
-        {visibleTracks.map((tr) => (
-          <TrackLiveCard
-            key={tr.trackId}
-            track={tr}
-            onStartPause={handleTrackStartPause}
-            onRelease={handleTrackRelease}
-            onOpenAssign={(id) => setAssignTrackId(id)}
-            onAdjustTime={handleTrackAdjustTime}
-            onSaveTrack={(t) => void handleSaveTrackScore(t)}
-          />
-        ))}
-      </div>
-    );
-
     const renderWaitingPanel = () => (
       <div className="space-y-3">
+        <Card padding="md" className="space-y-3" data-testid="admin-register-waiting-card">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <UserPlus size={17} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+              <h3 className="font-display font-bold text-sm sm:text-base text-app-text">
+                Inscrire un joueur en attente
+              </h3>
+            </div>
+            {isAdminRegisterOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminContactErrors({});
+                  setIsAdminRegisterOpen(false);
+                }}
+                aria-label="Fermer le formulaire d'inscription"
+                className="w-8 h-8 rounded-full bg-app-surface-subtle border border-app-card-border text-app-text-muted hover:text-app-text flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setAdminContactErrors({});
+                  setIsAdminRegisterOpen(true);
+                }}
+              >
+                <UserPlus size={14} aria-hidden="true" />
+                <span>Inscrire un joueur</span>
+              </Button>
+            )}
+          </div>
+
+          {!isAdminRegisterOpen && (
+            <p className="text-xs text-app-text-muted">
+              Ajoutez un participant directement dans la file d&apos;attente depuis la console ou utilisez une tablette Kiosque.
+            </p>
+          )}
+
+          {isAdminRegisterOpen && (
+            <form
+              id="admin-waiting-register-form"
+              onSubmit={handleRegisterWaitingParticipant}
+              className="pt-2 border-t border-app-card-border space-y-3"
+              noValidate
+            >
+              <ContactForm
+                idPrefix="admin-waiting"
+                mode="contest"
+                stepped
+                resetKey={adminFormResetKey}
+                value={adminContactDraft}
+                onChange={(next) => {
+                  setAdminContactDraft(next);
+                  setAdminContactErrors({});
+                }}
+                errors={adminContactErrors}
+                onStepBackFromFirst={() => {
+                  setAdminContactErrors({});
+                  setIsAdminRegisterOpen(false);
+                }}
+                firstStepBackLabel="Annuler"
+                renderSubmitActions={() => (
+                  <Button variant="primary" size="md" type="submit">
+                    <UserPlus size={15} aria-hidden="true" />
+                    <span>Inscrire en attente</span>
+                  </Button>
+                )}
+              />
+            </form>
+          )}
+        </Card>
+
         {waitingParticipants.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="Aucun participant en file"
-            description="Inscrivez un joueur depuis le rôle Juge ou Accueil."
-            actionLabel="Ouvrir Juge"
-            onAction={() => onSwitchRole('juge')}
+            title="Aucun joueur en attente"
+            description="Les joueurs inscrits par la tablette kiosque ou la carte ci-dessus apparaîtront ici."
           />
         ) : (
-          waitingParticipants.map((p) => (
-            <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="font-display font-bold text-sm text-app-text block truncate">{p.name}</span>
-                <span className="text-micro text-app-text-muted">{p.postalCode || p.email || 'Inscrit'}</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  size="icon-sm"
-                  variant="subtle"
-                  onClick={() => setEditingParticipant(p)}
-                  aria-label={`Modifier le temps de ${p.name}`}
-                  title="Saisir un temps"
-                >
-                  <Edit3 size={14} aria-hidden="true" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    const free = visibleTracks.find((tr) => !tr.participantId && !tr.ownerJudgeId);
-                    if (!free) {
-                      showToast('Toutes les pistes sont occupées.', 'warning');
-                      return;
-                    }
-                    handleAssignToTrack(free.trackId, p, true);
-                  }}
-                >
-                  <Timer size={14} aria-hidden="true" />
-                  <span>Sur piste</span>
-                </Button>
-              </div>
-            </Card>
+          <div className="space-y-2">
+            {waitingParticipants.map((p) => (
+              <Card key={p.id} padding="sm" className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Badge tone="neutral">En attente</Badge>
+                    <span className="font-display font-bold text-sm text-app-text truncate">{p.name}</span>
+                  </div>
+                  <span className="text-micro text-app-text-muted block mt-0.5">
+                    {p.postalCode || p.email || 'Inscrit au kiosque'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="icon-sm"
+                    variant="subtle"
+                    onClick={() => setEditingParticipant(p)}
+                    aria-label={`Modifier le temps de ${p.name}`}
+                    title="Saisir un temps"
+                  >
+                    <Edit3 size={14} aria-hidden="true" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      const free = allTracksList.find((tr) => !tr.participantId && !tr.ownerJudgeId);
+                      if (!free) {
+                        showToast('Toutes les pistes sont occupées.', 'warning');
+                        return;
+                      }
+                      handleAssignToTrack(free.trackId, p, true);
+                    }}
+                  >
+                    <Timer size={14} aria-hidden="true" />
+                    <span>Sur piste</span>
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+
+    const renderTracksPanel = () => (
+      <div className="space-y-3">
+        {activeTracks.length === 0 ? (
+          <EmptyState
+            icon={Timer}
+            title="Aucun joueur en cours"
+            description="Placez un joueur en attente sur une piste ou démarrez un défi depuis le poste Juge."
+            actionLabel="Voir les joueurs en attente"
+            onAction={() => setActiveFilter('queue')}
+          />
+        ) : (
+          activeTracks.map((tr) => (
+            <TrackLiveCard
+              key={tr.trackId}
+              track={tr}
+              onStartPause={handleTrackStartPause}
+              onRelease={handleTrackRelease}
+              onAdjustTime={handleTrackAdjustTime}
+              onSaveTrack={(t) => void handleSaveTrackScore(t)}
+            />
           ))
         )}
       </div>
     );
 
     const renderRankedPanel = () => (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {rankedParticipants.length === 0 ? (
           <EmptyState
             icon={Trophy}
             title="Aucun chrono enregistré"
-            description="Le classement s'affichera ici dès le premier passage."
+            description="Le classement complet s'affichera ici dès le premier passage."
           />
         ) : (
           rankedParticipants.map((p, idx) => {
@@ -1144,148 +1295,126 @@ export default function AdminDirectView({
     );
 
     const renderRafflePanel = () => (
-      <Card padding="md" className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="font-display font-bold text-base text-app-text">Tirage au sort</h3>
-            <p className="text-xs text-app-text-muted">
-              {eligible.length} participant{eligible.length > 1 ? 's' : ''} éligible{eligible.length > 1 ? 's' : ''}
-            </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <Card padding="md" className="lg:col-span-5 space-y-3" data-testid="admin-raffle-prize-card">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-app-primary-ink">
+              <Gift size={16} aria-hidden="true" />
+              <span>Prix du tirage au sort</span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Badge tone="primary">Prix de participation</Badge>
+              {prizes.raffle.value && <Badge tone="success">{prizes.raffle.value}</Badge>}
+            </div>
           </div>
-          {raffle.status === 'idle' && (
-            <Button
-              variant="primary"
-              size="md"
-              disabled={eligible.length === 0}
-              onClick={() => void handleLaunchRaffle(false)}
-            >
-              <Ticket size={15} aria-hidden="true" />
-              <span>Lancer le tirage</span>
-            </Button>
-          )}
-        </div>
 
-        {raffle.status !== 'idle' && (
-          <div className="space-y-3">
-            <RaffleSpinner
-              compact
-              readOnly
-              state={raffle}
-              participants={participants}
-              candidates={eligible}
-              onStartRaffle={() => void handleLaunchRaffle(false)}
-              onResetRaffle={handleResetRaffle}
-            />
-            {raffle.status === 'celebrating' ? (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={eligible.length === 0}
-                  onClick={() => void handleLaunchRaffle(true)}
-                >
-                  Absent ? Retirer un autre nom
-                </Button>
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  onClick={handleResetRaffle}
-                >
-                  Fermer le tirage
-                </Button>
-              </div>
-            ) : (
-              <div className="flex justify-end">
-                <Button variant="ghost" size="sm" onClick={handleResetRaffle}>
-                  Fermer le tirage
-                </Button>
-              </div>
+          <div className="flex items-center gap-3.5">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-app-surface-subtle border border-app-card-border p-2 flex items-center justify-center shrink-0 overflow-hidden">
+              <PrizeImage src={prizes.raffle.image} alt={prizes.raffle.title} kind="raffle" />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <h3 className="font-display font-bold text-base sm:text-lg text-app-text leading-snug">
+                {prizes.raffle.title}
+              </h3>
+              {prizes.raffle.description && (
+                <p className="text-xs text-app-text-muted leading-relaxed">
+                  {prizes.raffle.description}
+                </p>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="md" className="lg:col-span-7 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display font-bold text-base text-app-text">Grand Tirage</h3>
+              <p className="text-xs text-app-text-muted">
+                {eligible.length} participant{eligible.length > 1 ? 's' : ''} éligible{eligible.length > 1 ? 's' : ''}
+              </p>
+            </div>
+            {raffle.status === 'idle' && (
+              <Button
+                variant="primary"
+                size="md"
+                disabled={eligible.length === 0}
+                onClick={() => void handleLaunchRaffle(false)}
+              >
+                <Ticket size={15} aria-hidden="true" />
+                <span>Lancer le tirage</span>
+              </Button>
             )}
           </div>
-        )}
 
-        {visibleDraws.length > 0 && (
-          <div className="space-y-1.5 pt-2 border-t border-app-card-border">
-            <span className="text-xs font-semibold text-app-text-muted">Gagnants récents</span>
-            {[...visibleDraws].reverse().map((d, i) => (
-              <div
-                key={`${d.participantId}-${d.at}-${i}`}
-                className="px-3 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
-              >
-                <span className="font-display font-bold text-sm text-app-text truncate">{d.name}</span>
-                <Badge tone={d.status === 'gagnant' ? 'success' : 'neutral'}>{d.status}</Badge>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+          {raffle.status !== 'idle' && (
+            <div className="space-y-3">
+              <RaffleSpinner
+                compact
+                readOnly
+                state={raffle}
+                participants={participants}
+                candidates={eligible}
+                onStartRaffle={() => void handleLaunchRaffle(false)}
+                onResetRaffle={handleResetRaffle}
+              />
+              {raffle.status === 'celebrating' ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={eligible.length === 0}
+                    onClick={() => void handleLaunchRaffle(true)}
+                  >
+                    Absent ? Retirer un autre nom
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={handleResetRaffle}
+                  >
+                    Fermer le tirage
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex justify-end">
+                  <Button variant="ghost" size="sm" onClick={handleResetRaffle}>
+                    Fermer le tirage
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {visibleDraws.length > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-app-card-border">
+              <span className="text-xs font-semibold text-app-text-muted">Gagnants récents</span>
+              {[...visibleDraws].reverse().map((d, i) => (
+                <div
+                  key={`${d.participantId}-${d.at}-${i}`}
+                  className="px-3 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                >
+                  <span className="font-display font-bold text-sm text-app-text truncate">{d.name}</span>
+                  <Badge tone={d.status === 'gagnant' ? 'success' : 'neutral'}>{d.status}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
     );
 
     return (
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         {renderKpiBar()}
 
-        {!isMdUp ? (
-          <ScrollZone className="flex-1 min-h-0 pt-3">
-            {activeFilter === 'tracks' && renderTracksPanel()}
+        <ScrollZone className="flex-1 min-h-0 pt-3">
+          <div className="w-full max-w-4xl mx-auto pb-2">
             {activeFilter === 'queue' && renderWaitingPanel()}
+            {activeFilter === 'tracks' && renderTracksPanel()}
             {activeFilter === 'ranked' && renderRankedPanel()}
             {activeFilter === 'tirage' && renderRafflePanel()}
-          </ScrollZone>
-        ) : (
-          <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
-            <div className="col-span-7 flex flex-col min-h-0 gap-2">
-              <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">Pistes en direct</h2>
-              <ScrollZone className="flex-1 min-h-0 pt-3">{renderTracksPanel()}</ScrollZone>
-            </div>
-            <div className="col-span-5 flex flex-col min-h-0 gap-2">
-              <h2 className="font-display font-bold text-sm text-app-text-muted shrink-0">
-                {activeFilter === 'tirage' ? 'Tirage au sort' : activeFilter === 'ranked' ? 'Classement' : 'File & Classement'}
-              </h2>
-              <ScrollZone className="flex-1 min-h-0 pt-3">
-                {activeFilter === 'tirage' ? (
-                  renderRafflePanel()
-                ) : activeFilter === 'ranked' ? (
-                  renderRankedPanel()
-                ) : (
-                  <div className="space-y-4">
-                    {renderWaitingPanel()}
-                    {rankedParticipants.length > 0 && (
-                      <div className="space-y-2 pt-2 border-t border-app-card-border">
-                        <p className="text-xs font-semibold text-app-text-muted">Top classement</p>
-                        {renderRankedPanel()}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </ScrollZone>
-            </div>
           </div>
-        )}
-
-        <Modal
-          isOpen={assignTrackId !== null}
-          onClose={() => setAssignTrackId(null)}
-          title={`Placer un joueur sur la piste ${assignTrackId ?? ''}`}
-          icon={Timer}
-        >
-          {waitingParticipants.length === 0 ? (
-            <p className="text-xs text-app-text-muted">Aucun joueur en file d’attente.</p>
-          ) : (
-            <div className="space-y-2">
-              {waitingParticipants.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => assignTrackId !== null && handleAssignToTrack(assignTrackId, p)}
-                  className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left font-display font-bold text-sm text-app-text cursor-pointer"
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </Modal>
+        </ScrollZone>
 
         <ParticipantTimeModal
           participant={editingParticipant}
