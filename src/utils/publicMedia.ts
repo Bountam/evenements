@@ -71,7 +71,8 @@ export const DEFAULT_PUBLIC_MEDIA_CONFIG: PublicMediaShowcaseConfig = {
   enabled: true,
   slideDurationSec: 12,
   slideOrder: DEFAULT_PUBLIC_SLIDE_ORDER,
-  showPrizes: true
+  showPrizes: true,
+  videoMuted: false
 };
 
 /**
@@ -89,6 +90,7 @@ export function resolvePublicMediaConfig(event?: EventSettings | null): PublicMe
     slideDurationSec: validDuration,
     slideOrder: normalizePublicSlideOrder(raw.slideOrder),
     showPrizes: typeof raw.showPrizes === 'boolean' ? raw.showPrizes : true,
+    videoMuted: typeof raw.videoMuted === 'boolean' ? raw.videoMuted : false,
     capsules: raw.capsules && typeof raw.capsules === 'object' ? raw.capsules : undefined,
     showAwareness: typeof raw.showAwareness === 'boolean' ? raw.showAwareness : undefined
   };

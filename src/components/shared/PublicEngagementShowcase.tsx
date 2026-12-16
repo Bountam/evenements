@@ -15,6 +15,7 @@ import {
   Recycle,
   ShoppingBag,
   Users,
+  VolumeX,
   Wrench
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -109,6 +110,10 @@ export default function PublicEngagementShowcase({
   const [pinnedQuerySlide] = useState<PublicShowcaseSlideId | null>(() => readPinnedQuerySlide());
   const [slideIndex, setSlideIndex] = useState(0);
   const [videoStarted, setVideoStarted] = useState(false);
+  const shouldMuteVideo = isPreview || Boolean(config.videoMuted);
+  const [audioBlockedByBrowser, setAudioBlockedByBrowser] = useState(false);
+  const audioBlockedByBrowserRef = useRef(false);
+  const effectiveMuted = shouldMuteVideo || audioBlockedByBrowser;
   const [remoteState, setRemoteState] = useState<PublicShowcaseState | null>(() =>
     eventId ? getLatestPublicShowcaseState(eventId) : null
   );
@@ -373,19 +378,74 @@ export default function PublicEngagementShowcase({
     };
   }, [isMaster, eventId]);
 
-  const tryPlayVideo = useCallback((el: HTMLVideoElement | null) => {
-    if (!el || el.ended) return;
-    if (!el.paused && el.readyState >= 2) return;
-    const playPromise = el.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch((err: unknown) => {
-        const name = err instanceof DOMException ? err.name : (err as { name?: string })?.name;
-        // AbortError fréquent pendant le chargement d'un gros MP4 4K : onCanPlay relancera la lecture
-        if (name === 'AbortError') return;
-        console.warn('Lecture vidéo différée :', err);
-      });
+  useEffect(() => {
+    if (shouldMuteVideo) {
+      audioBlockedByBrowserRef.current = false;
+      setAudioBlockedByBrowser(false);
     }
-  }, []);
+    const el = videoRef.current;
+    if (!el) return;
+    const nextMuted = shouldMuteVideo || audioBlockedByBrowserRef.current;
+    el.muted = nextMuted;
+    if (!nextMuted) {
+      el.volume = 1;
+    }
+  }, [activeVideoUrl, currentSlide, shouldMuteVideo, audioBlockedByBrowser]);
+
+  useEffect(() => {
+    if (!audioBlockedByBrowser || shouldMuteVideo) return;
+    const unlockAudio = () => {
+      audioBlockedByBrowserRef.current = false;
+      setAudioBlockedByBrowser(false);
+      const el = videoRef.current;
+      if (el) {
+        el.muted = false;
+        el.volume = 1;
+        if (el.paused && !el.ended) {
+          void el.play().catch(() => {});
+        }
+      }
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, [audioBlockedByBrowser, shouldMuteVideo]);
+
+  const tryPlayVideo = useCallback(
+    (el: HTMLVideoElement | null) => {
+      if (!el || el.ended) return;
+      const targetMuted = shouldMuteVideo || audioBlockedByBrowserRef.current;
+      el.muted = targetMuted;
+      if (!targetMuted) {
+        el.volume = 1;
+      }
+      if (!el.paused && el.readyState >= 2) return;
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err: unknown) => {
+          const name = err instanceof DOMException ? err.name : (err as { name?: string })?.name;
+          // AbortError fréquent pendant le chargement d'un gros MP4 4K : onCanPlay relancera la lecture
+          if (name === 'AbortError') return;
+          if (name === 'NotAllowedError' && !el.muted) {
+            // Repli immédiat en muet si la fenêtre n'a pas encore reçu d'interaction utilisateur
+            audioBlockedByBrowserRef.current = true;
+            setAudioBlockedByBrowser(true);
+            el.muted = true;
+            const fallbackPromise = el.play();
+            if (fallbackPromise && typeof fallbackPromise.catch === 'function') {
+              fallbackPromise.catch(() => {});
+            }
+            return;
+          }
+          console.warn('Lecture vidéo différée :', err);
+        });
+      }
+    },
+    [shouldMuteVideo]
+  );
 
   // Lancer la lecture explicite lorsqu'une vraie vidéo locale devient active
   useEffect(() => {
@@ -587,7 +647,7 @@ export default function PublicEngagementShowcase({
             key={url}
             src={url}
             preload="auto"
-            muted
+            muted={effectiveMuted}
             loop={slides.length <= 1 && !pinnedQuerySlide}
             playsInline
             onLoadStart={markBufferingActivity}
@@ -624,6 +684,15 @@ export default function PublicEngagementShowcase({
             aria-label={slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2'}
           />
         </div>
+        {audioBlockedByBrowser && !shouldMuteVideo && !isPreview && (
+          <div
+            data-testid="public-video-audio-unlock-hint"
+            className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-app-card/90 border border-app-card-border text-app-text text-xs font-semibold shadow-sm"
+          >
+            <VolumeX size={14} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+            <span>Touchez ou cliquez l’écran pour activer le son</span>
+          </div>
+        )}
         {holidayMode && !compact && <HolidaySnowCap variant="compact" borderWidth={2} />}
       </div>
     );

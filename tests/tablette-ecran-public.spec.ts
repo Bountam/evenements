@@ -180,3 +180,137 @@ test('Réglages Écran public : modifier les prix du concours persiste après en
 
   expect(erreurs).toEqual([]);
 });
+
+test('Écran public vidéo : lecture avec son par défaut, aperçu muet, bascule Admin et repli autoplay', async ({
+  page
+}) => {
+  test.setTimeout(45_000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://localhost:4173/');
+  await creerEvenement(page, /Kiosque-concours/, 'Écran public Son CI');
+
+  // Injecter une vidéo locale de test et n'afficher que cette diapositive pour vérifier l'état audio du <video>
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('insertech_events_db');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction(['publicMedia', 'events'], 'readwrite');
+    tx.objectStore('publicMedia').put({
+      id: 'video-1',
+      title: 'Clip Noël Test',
+      fileName: 'clip-noel.mp4',
+      mimeType: 'video/mp4',
+      size: 16,
+      blob: new Blob([new Uint8Array(16)], { type: 'video/mp4' }),
+      updatedAt: Date.now()
+    });
+    const eventsStore = tx.objectStore('events');
+    const allEvents = await new Promise<any[]>((resolve) => {
+      const req = eventsStore.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+    });
+    const ev = allEvents.find((e) => e.name === 'Écran public Son CI') || allEvents[0];
+    if (ev) {
+      eventsStore.put({
+        ...ev,
+        extraData: {
+          ...(ev.extraData || {}),
+          publicMediaConfig: {
+            enabled: true,
+            slideDurationSec: 12,
+            slideOrder: ['video-1'],
+            showPrizes: false,
+            videoMuted: false,
+            capsules: {
+              capsule_economie_sociale: { enabled: false },
+              capsule_economie_circulaire: { enabled: false },
+              capsule_insertion: { enabled: false },
+              capsule_techno_engage: { enabled: false }
+            }
+          }
+        }
+      });
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Public' }).click();
+
+  // 1. Dans l'aperçu Admin (isPreview), la vidéo reste muette pour éviter tout double son
+  const previewVideo = page.getByTestId('admin-public-preview-frame').locator('video');
+  await expect(previewVideo).toBeVisible();
+  await expect.poll(async () => previewVideo.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+
+  const soundToggle = page.getByTestId('btn-admin-public-video-sound');
+  await expect(soundToggle).toBeVisible();
+  await expect(soundToggle).toHaveText(/Son activé/);
+
+  // 2. Sur le vrai Écran Public plein écran, la vidéo démarre avec le son (muted === false) et 0 bouton dans <main>
+  await page.getByTestId('btn-admin-public-fullscreen').click();
+  const publicVideo = page.locator('main video');
+  await expect(publicVideo).toBeVisible();
+  await expect
+    .poll(async () => publicVideo.evaluate((el: HTMLVideoElement) => ({ muted: el.muted, volume: el.volume })))
+    .toEqual({ muted: false, volume: 1 });
+  await expect(page.locator('main').locator('button, input, select, textarea, [contenteditable="true"]')).toHaveCount(0);
+
+  // 3. L'administrateur peut couper le son depuis la régie, puis le réactiver
+  await page.mouse.move(640, 400);
+  await page.getByRole('button', { name: /console d'administration/i }).click();
+  await soundToggle.click();
+  await expect(soundToggle).toHaveText(/Son coupé/);
+
+  await page.getByTestId('btn-admin-public-fullscreen').click();
+  await expect(publicVideo).toBeVisible();
+  await expect.poll(async () => publicVideo.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+
+  await page.mouse.move(640, 400);
+  await page.getByRole('button', { name: /console d'administration/i }).click();
+  await soundToggle.click();
+  await expect(soundToggle).toHaveText(/Son activé/);
+
+  // 4. Simulation NotAllowedError dans la fenêtre Projecteur : repli muet sans blocage puis déverrouillage au clic
+  const projectorPage = await page.context().newPage();
+  projectorPage.on('pageerror', (e) => erreurs.push(e.message));
+  await projectorPage.addInitScript(() => {
+    let blockedOnce = false;
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted && !blockedOnce) {
+        blockedOnce = true;
+        return Promise.reject(new DOMException('Autoplay avec son bloqué', 'NotAllowedError'));
+      }
+      return Promise.resolve();
+    };
+  });
+  await projectorPage.setViewportSize({ width: 1280, height: 720 });
+  await projectorPage.goto('http://localhost:4173/?vue=public&publicSlide=video-1');
+
+  const projectorVideo = projectorPage.locator('main video');
+  await expect(projectorVideo).toBeVisible({ timeout: 15_000 });
+  await projectorVideo.evaluate((el: HTMLVideoElement) => {
+    el.dispatchEvent(new Event('loadedmetadata'));
+  });
+
+  await expect(projectorPage.getByTestId('public-video-audio-unlock-hint')).toBeVisible();
+  await expect.poll(async () => projectorVideo.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+  await expect(
+    projectorPage.locator('main').locator('button, input, select, textarea, [contenteditable="true"]')
+  ).toHaveCount(0);
+
+  await projectorPage.mouse.click(40, 40);
+  await expect(projectorPage.getByTestId('public-video-audio-unlock-hint')).toHaveCount(0);
+  await expect.poll(async () => projectorVideo.evaluate((el: HTMLVideoElement) => el.muted)).toBe(false);
+
+  await projectorPage.close();
+  expect(erreurs).toEqual([]);
+});

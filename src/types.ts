@@ -606,6 +606,7 @@ export interface PublicMediaShowcaseConfig {
   slideDurationSec: 8 | 12 | 16;
   slideOrder?: PublicShowcaseSlideId[];
   showPrizes?: boolean;
+  videoMuted?: boolean;
   capsules?: Partial<Record<PublicCapsuleId, PublicCapsuleOverride>>;
   /** @deprecated Conservé en lecture seule pour compatibilité rétroactive. */
   showAwareness?: boolean;

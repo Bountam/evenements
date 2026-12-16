@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Maximize2, Megaphone, Monitor, MonitorUp, Moon, Pause, Play, Trash2, Sun, Target } from 'lucide-react';
+import { Maximize2, Megaphone, Monitor, MonitorUp, Moon, Pause, Play, Trash2, Sun, Target, Volume2, VolumeX } from 'lucide-react';
 import type { EventSettings, PublicDisplayConfig, PublicDisplaySlideId } from '../../types';
 import { networkManager } from '../../network';
+import { resolvePublicMediaConfig } from '../../utils/publicMedia';
 import {
   PUBLIC_SLIDE_ORDER,
   resolvePublicDisplayConfig
@@ -73,7 +74,27 @@ export default function AdminPublicControlView({
 
   const supportsEngagementControls =
     event.type === 'reparothon' || event.type === 'install_fest_linux';
+  const supportsShowcaseVideoSound = event.type === 'kiosque_concours';
+  const mediaConfig = resolvePublicMediaConfig(event);
+  const isVideoMuted = Boolean(mediaConfig.videoMuted);
   const displayConfig = resolvePublicDisplayConfig(event);
+
+  const toggleVideoAudio = async () => {
+    const nextMuted = !isVideoMuted;
+    await networkManager.writeToDatabase('events', 'put', {
+      ...event,
+      extraData: {
+        ...(event.extraData || {}),
+        publicMediaConfig: { ...mediaConfig, videoMuted: nextMuted }
+      }
+    });
+    showToast(
+      nextMuted
+        ? 'Son des vidéos coupé sur l’Écran Public.'
+        : 'Son des vidéos activé sur l’Écran Public.',
+      'info'
+    );
+  };
 
   const updateDisplayConfig = async (patch: Partial<PublicDisplayConfig>) => {
     const next: PublicDisplayConfig = { ...displayConfig, ...patch };
@@ -114,6 +135,18 @@ export default function AdminPublicControlView({
         </form>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {supportsShowcaseVideoSound && (
+            <Button
+              size="md"
+              variant="secondary"
+              data-testid="btn-admin-public-video-sound"
+              aria-pressed={!isVideoMuted}
+              onClick={() => void toggleVideoAudio()}
+            >
+              {isVideoMuted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+              <span>{isVideoMuted ? 'Son coupé' : 'Son activé'}</span>
+            </Button>
+          )}
           <Button size="md" variant="secondary" onClick={onToggleTheme}>
             {isLightTheme ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
             <span>{isLightTheme ? 'Sombre' : 'Clair'}</span>

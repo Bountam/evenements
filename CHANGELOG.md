@@ -4,6 +4,17 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.11.2] — 2026-12-16
+
+### Ajouté & Amélioré
+- **Son activé par défaut sur les vidéos de l'Écran Public (`src/components/shared/PublicEngagementShowcase.tsx`, `src/types.ts`, `src/utils/publicMedia.ts`, `tests/tablette-ecran-public.spec.ts`) :**
+  - Les vidéos locales diffusées sur l'Écran Public réel (`!isPreview`, fenêtre Projecteur `?vue=public` et mode plein écran) démarrent désormais avec le son activé (`muted === false`, `volume = 1`), tandis que l'aperçu réduit en console d'administration reste muet pour éviter tout double son.
+  - Repli automatique en muet sans blocage si un navigateur refuse l'autoplay sonore (`NotAllowedError`), avec indicateur passif sans élément interactif dans `<main>` et déverrouillage automatique du son dès le premier clic ou touche.
+- **Bascule rapide Son activé / Son coupé en régie Admin (`src/components/admin/AdminPublicControlView.tsx`) :** ajout du bouton `Son activé` / `Son coupé` (`videoMuted` persisté dans `event.extraData.publicMediaConfig`) pour les événements `kiosque_concours`.
+- **Lanceur PC Windows & Linux (`launcher/Program.cs`) :** ajout du paramètre Chromium `--autoplay-policy=no-user-gesture-required` afin d'autoriser directement la lecture vidéo avec son dès le démarrage de l'application et dans la fenêtre Projecteur.
+
+---
+
 ## [1.11.1] — 2026-12-16
 
 ### Ajouté & Corrigé
