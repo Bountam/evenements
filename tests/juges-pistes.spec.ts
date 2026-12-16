@@ -131,7 +131,7 @@ test("Animateur Juge : aucune erreur « Réservation de vos pistes en cours » m
 
   // Inscrire un joueur immédiatement : ne doit JAMAIS afficher « Réservation de vos pistes en cours »
   const inlineCard = page.getByTestId('judge-inline-register-card');
-  await inlineCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await inlineCard.getByRole('button', { name: /Inscrire un joueur/i }).click();
   await page.locator('#juge-displayName').fill('Julie Gagné');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-8899');

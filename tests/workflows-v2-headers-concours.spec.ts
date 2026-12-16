@@ -58,7 +58,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   // 4. Inscrire 2 joueurs directement dans l'écran des pistes (sans modale)
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const registerCard = page.getByTestId('judge-inline-register-card');
-  await registerCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await registerCard.getByRole('button', { name: /Inscrire un joueur/i }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('#juge-displayName').fill('Alice Roy');
   await page.getByRole('button', { name: 'Suivant' }).click();
@@ -71,7 +71,7 @@ test('Kiosque-Concours Animateur Juge (2 joueurs max, départ commun, 2 arrêts 
   // 1 seul joueur devant le juge : pas de bouton commun tant qu'un 2e joueur n'est pas inscrit
   await expect(page.getByRole('button', { name: /Démarrer le chronomètre commun/i })).toHaveCount(0);
 
-  await registerCard.getByRole('button', { name: /Nouveau joueur/i }).click();
+  await registerCard.getByRole('button', { name: /Inscrire un joueur/i }).click();
   await page.locator('#juge-displayName').fill('Bob Leduc');
   await page.getByRole('button', { name: 'Suivant' }).click();
   await page.locator('#juge-phone').fill('514 555-2222');

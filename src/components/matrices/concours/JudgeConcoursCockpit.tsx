@@ -302,7 +302,7 @@ export default function JudgeConcoursCockpit({
   onSaveTimeForParticipant,
   onUpdateParticipantTime
 }: JudgeConcoursCockpitProps) {
-  const [registerPanelMode, setRegisterPanelMode] = useState<'new' | 'replay' | null>(null);
+  const [registerPanelMode, setRegisterPanelMode] = useState<'waiting' | 'new' | 'replay' | null>(null);
   const [registerTargetSlot, setRegisterTargetSlot] = useState<0 | 1 | null>(null);
   const [slotIds, setSlotIds] = useState<[number | null, number | null]>([null, null]);
   const [replaySearch, setReplaySearch] = useState('');
@@ -438,24 +438,36 @@ export default function JudgeConcoursCockpit({
       .sort((a, b) => a.trackId - b.trackId);
   }, [tracks, joinedTrackIds, watchedOtherTrackIds, event.id, judgeId]);
 
-  // Participants déjà inscrits (en attente en haut de liste, puis déjà classés disponibles pour rejouer)
+  // Participants déjà inscrits séparés en 2 files : Prêt à jouer (sans temps) et Rejouer (déjà classés)
   const activeTrackParticipantIds = useMemo(
     () => new Set(Object.values(tracks).map((t) => t.participantId).filter(Boolean) as string[]),
     [tracks]
   );
 
-  const existingCandidates = useMemo(() => {
+  const totalWaitingCount = useMemo(
+    () => participants.filter((p) => !activeTrackParticipantIds.has(p.id) && !hasValidTime(p)).length,
+    [participants, activeTrackParticipantIds]
+  );
+
+  const totalReplayCount = useMemo(
+    () => participants.filter((p) => !activeTrackParticipantIds.has(p.id) && hasValidTime(p)).length,
+    [participants, activeTrackParticipantIds]
+  );
+
+  const waitingCandidates = useMemo(() => {
     const q = replaySearch.trim().toLowerCase();
     return participants
-      .filter((p) => !activeTrackParticipantIds.has(p.id))
+      .filter((p) => !activeTrackParticipantIds.has(p.id) && !hasValidTime(p))
       .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.postalCode || '').toLowerCase().includes(q))
-      .sort((a, b) => {
-        const aRanked = hasValidTime(a);
-        const bRanked = hasValidTime(b);
-        if (aRanked !== bRanked) return aRanked ? 1 : -1;
-        if (!aRanked && !bRanked) return (a.registeredAt || 0) - (b.registeredAt || 0);
-        return compareByRank(a, b);
-      });
+      .sort((a, b) => (a.registeredAt || 0) - (b.registeredAt || 0));
+  }, [participants, activeTrackParticipantIds, replaySearch]);
+
+  const replayCandidates = useMemo(() => {
+    const q = replaySearch.trim().toLowerCase();
+    return participants
+      .filter((p) => !activeTrackParticipantIds.has(p.id) && hasValidTime(p))
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.postalCode || '').toLowerCase().includes(q))
+      .sort(compareByRank);
   }, [participants, activeTrackParticipantIds, replaySearch]);
 
   const myReadyTracks = myTracks.filter((t) => !t.isRunning && t.elapsedBeforeStart === 0 && !savedTrackIds.includes(t.trackId));
@@ -518,7 +530,7 @@ export default function JudgeConcoursCockpit({
     return true;
   };
 
-  const openRegisterPanel = (mode: 'new' | 'replay' = 'new', targetSlot?: 0 | 1) => {
+  const openRegisterPanel = (mode: 'waiting' | 'new' | 'replay' = 'new', targetSlot?: 0 | 1) => {
     setReplaySearch('');
     setContactErrors({});
     setRegisterTargetSlot(targetSlot ?? (slot0Track === null ? 0 : 1));
@@ -940,24 +952,53 @@ export default function JudgeConcoursCockpit({
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-app-surface-subtle border border-app-card-border">
           <Button
             size="sm"
-            variant={!isRegisterExpanded || registerPanelMode === 'new' ? 'primary' : 'ghost'}
-            onClick={() => openRegisterPanel('new', targetSlot)}
-            className="px-2 min-h-10 h-auto py-1.5 leading-tight"
+            variant={
+              isRegisterExpanded
+                ? registerPanelMode === 'waiting'
+                  ? 'primary'
+                  : 'ghost'
+                : totalWaitingCount > 0
+                  ? 'primary'
+                  : 'ghost'
+            }
+            onClick={() => openRegisterPanel('waiting', targetSlot)}
+            className="flex-col items-center justify-start text-center gap-1 px-1.5 py-2.5 min-h-16 h-auto leading-tight text-xs"
           >
-            <UserPlus size={14} className="shrink-0" aria-hidden="true" />
-            <span>Nouveau joueur</span>
+            <Users size={15} className="shrink-0" aria-hidden="true" />
+            <span className="text-balance">
+              Prêt à jouer{totalWaitingCount > 0 ? ` (${totalWaitingCount})` : ''}
+            </span>
+          </Button>
+          <Button
+            size="sm"
+            variant={
+              isRegisterExpanded
+                ? registerPanelMode === 'new'
+                  ? 'primary'
+                  : 'ghost'
+                : totalWaitingCount === 0
+                  ? 'primary'
+                  : 'ghost'
+            }
+            onClick={() => openRegisterPanel('new', targetSlot)}
+            className="flex-col items-center justify-start text-center gap-1 px-1.5 py-2.5 min-h-16 h-auto leading-tight text-xs"
+          >
+            <UserPlus size={15} className="shrink-0" aria-hidden="true" />
+            <span className="text-balance">Inscrire un joueur</span>
           </Button>
           <Button
             size="sm"
             variant={isRegisterExpanded && registerPanelMode === 'replay' ? 'primary' : 'ghost'}
             onClick={() => openRegisterPanel('replay', targetSlot)}
-            className="px-2 min-h-10 h-auto py-1.5 leading-tight"
+            className="flex-col items-center justify-start text-center gap-1 px-1.5 py-2.5 min-h-16 h-auto leading-tight text-xs"
           >
-            <RotateCcw size={14} className="shrink-0" aria-hidden="true" />
-            <span>Déjà inscrit / Rejouer ({existingCandidates.length})</span>
+            <RotateCcw size={15} className="shrink-0" aria-hidden="true" />
+            <span className="text-balance">
+              Rejouer{totalReplayCount > 0 ? ` (${totalReplayCount})` : ''}
+            </span>
           </Button>
         </div>
       </div>
@@ -993,86 +1034,100 @@ export default function JudgeConcoursCockpit({
                   />
                 </form>
               ) : (
-                <div className="space-y-3">
-                  <div className="relative">
-                    <label htmlFor="juge-replay-search" className="sr-only">
-                      Rechercher un participant déjà inscrit
-                    </label>
-                    <Search
-                      size={14}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="juge-replay-search"
-                      type="text"
-                      value={replaySearch}
-                      onChange={(e) => setReplaySearch(e.target.value)}
-                      placeholder="Rechercher un participant"
-                      className={`${fieldInputClass} pl-9`}
-                    />
-                  </div>
+                (() => {
+                  const isWaitingMode = registerPanelMode === 'waiting';
+                  const list = isWaitingMode ? waitingCandidates : replayCandidates;
+                  return (
+                    <div className="space-y-3">
+                      <div className="relative">
+                        <label
+                          htmlFor={isWaitingMode ? 'juge-waiting-search' : 'juge-replay-search'}
+                          className="sr-only"
+                        >
+                          {isWaitingMode ? 'Rechercher un joueur prêt à jouer' : 'Rechercher un joueur classé'}
+                        </label>
+                        <Search
+                          size={14}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id={isWaitingMode ? 'juge-waiting-search' : 'juge-replay-search'}
+                          type="text"
+                          value={replaySearch}
+                          onChange={(e) => setReplaySearch(e.target.value)}
+                          placeholder={isWaitingMode ? 'Rechercher un joueur' : 'Rechercher un joueur classé'}
+                          className={`${fieldInputClass} pl-9`}
+                        />
+                      </div>
 
-                  <p className="text-xs text-app-text-muted">
-                    Les participants inscrits au kiosque apparaissent en haut (En attente), suivis des joueurs déjà classés qui souhaitent rejouer.
-                  </p>
+                      <p className="text-xs text-app-text-muted">
+                        {isWaitingMode
+                          ? 'Sélectionnez un joueur déjà inscrit au kiosque pour le placer immédiatement devant vous.'
+                          : 'Choisissez un joueur ayant déjà participé pour tenter de battre son meilleur temps personnel (son record reste protégé).'}
+                      </p>
 
-                  {existingCandidates.length === 0 ? (
-                    <EmptyState
-                      icon={Trophy}
-                      title="Aucun participant disponible"
-                      description="Les participants inscrits au kiosque et ceux ayant déjà enregistré un temps qui ne sont pas sur une piste apparaîtront ici."
-                    />
-                  ) : (
-                    <div className="space-y-2">
-                      {existingCandidates.map((p) => {
-                        const isRanked = hasValidTime(p);
-                        const rank = liveRankMap.get(p.id);
-                        return (
-                          <div
-                            key={p.id}
-                            className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                {isRanked ? (
-                                  rank ? <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge> : null
-                                ) : (
-                                  <Badge tone="primary">En attente</Badge>
-                                )}
-                                <span className="font-display font-bold text-sm text-app-text truncate">
-                                  {p.name}
-                                </span>
+                      {list.length === 0 ? (
+                        <EmptyState
+                          icon={isWaitingMode ? Users : Trophy}
+                          title={isWaitingMode ? 'Aucun joueur prêt à jouer' : 'Aucun joueur classé disponible'}
+                          description={
+                            isWaitingMode
+                              ? "Les participants inscrits au kiosque qui n'ont pas encore de temps apparaîtront ici."
+                              : 'Les participants ayant déjà enregistré un temps et qui ne sont pas sur une piste apparaîtront ici.'
+                          }
+                        />
+                      ) : (
+                        <div className="space-y-2">
+                          {list.map((p) => {
+                            const rank = isWaitingMode ? null : liveRankMap.get(p.id);
+                            return (
+                              <div
+                                key={p.id}
+                                className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {isWaitingMode ? (
+                                      <Badge tone="primary">En attente</Badge>
+                                    ) : (
+                                      rank && <Badge tone={rank === 1 ? 'primary' : 'neutral'}>#{rank}</Badge>
+                                    )}
+                                    <span className="font-display font-bold text-sm text-app-text truncate">
+                                      {p.name}
+                                    </span>
+                                  </div>
+                                  {isWaitingMode ? (
+                                    <span className="text-xs text-app-text-muted block mt-0.5">
+                                      Inscrit • pas encore de temps
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
+                                      Meilleur temps : {formatTime(p.timeMs!)}
+                                    </span>
+                                  )}
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => handleSelectReplayParticipant(p)}
+                                  aria-label={isWaitingMode ? `Placer ${p.name} devant vous` : `Rejouer avec ${p.name}`}
+                                >
+                                  {isWaitingMode ? (
+                                    <UserPlus size={14} aria-hidden="true" />
+                                  ) : (
+                                    <RotateCcw size={14} aria-hidden="true" />
+                                  )}
+                                  <span>{isWaitingMode ? 'Placer' : 'Rejouer'}</span>
+                                </Button>
                               </div>
-                              {isRanked ? (
-                                <span className="text-xs font-mono font-bold text-app-primary-ink block mt-0.5 tabular-nums">
-                                  Meilleur temps : {formatTime(p.timeMs!)}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-app-text-muted block mt-0.5">
-                                  Inscrit • pas encore de temps
-                                </span>
-                              )}
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              onClick={() => handleSelectReplayParticipant(p)}
-                              aria-label={isRanked ? `Rejouer avec ${p.name}` : `Placer ${p.name} devant vous`}
-                            >
-                              {isRanked ? (
-                                <RotateCcw size={14} aria-hidden="true" />
-                              ) : (
-                                <UserPlus size={14} aria-hidden="true" />
-                              )}
-                              <span>{isRanked ? 'Rejouer' : 'Placer'}</span>
-                            </Button>
-                          </div>
-                        );
-                      })}
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()
               )}
             </div>
           )}
