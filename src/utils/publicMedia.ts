@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { getCompanionEndpoint } from './sqliteBackup';
 import type {
   EventSettings,
   PublicMediaItem,
@@ -7,6 +8,22 @@ import type {
   PublicMediaSlotId,
   PublicShowcaseSlideId
 } from '../types';
+
+export interface PublicMediaUploadProgress {
+  phase: 'uploading' | 'converting' | 'saving';
+  percent: number;
+  label: string;
+}
+
+export interface ResolvedPublicMediaSource {
+  meta: PublicMediaMeta;
+  streamUrl?: string;
+  blob?: Blob;
+}
+
+const COMPANION_CHUNK_BYTES = 8 * 1024 * 1024; // 8 Mo par morceau HTTP
+const COMPANION_STATUS_POLL_MS = 500;
+const COMPANION_MAX_CONVERT_POLLS = 7200; // 1 heure max pour les très longues vidéos 4K
 
 const PUBLIC_MEDIA_CHANNEL_NAME = 'insertech_public_media_channel';
 const mediaChannel =
@@ -155,24 +172,202 @@ function stripBlob(item: PublicMediaItem): PublicMediaMeta {
     fileName: item.fileName,
     mimeType: item.mimeType,
     size: item.size,
-    updatedAt: item.updatedAt
+    updatedAt: item.updatedAt,
+    storageBackend: 'indexeddb'
   };
 }
 
-export async function getAllPublicMediaMeta(): Promise<Record<PublicMediaSlotId, PublicMediaMeta | null>> {
-  const items = await getAllPublicMediaItems();
+function buildCompanionStreamUrl(slot: PublicMediaSlotId, updatedAt: number): string | undefined {
+  const endpoint = getCompanionEndpoint();
+  if (!endpoint) return undefined;
+  return `${endpoint.base}/public-media/stream?slot=${encodeURIComponent(slot)}&cle=${encodeURIComponent(endpoint.key)}&v=${updatedAt}`;
+}
+
+function normalizeCompanionMeta(raw: any): PublicMediaMeta | null {
+  if (!raw || (raw.id !== 'video-1' && raw.id !== 'video-2')) return null;
+  const updatedAt = typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now();
   return {
-    'video-1': items['video-1'] ? stripBlob(items['video-1']) : null,
-    'video-2': items['video-2'] ? stripBlob(items['video-2']) : null
+    id: raw.id,
+    title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : raw.id === 'video-1' ? 'Vidéo 1' : 'Vidéo 2',
+    fileName: typeof raw.fileName === 'string' && raw.fileName.trim() ? raw.fileName : `${raw.id}.mp4`,
+    mimeType: typeof raw.mimeType === 'string' && raw.mimeType.trim() ? raw.mimeType : 'video/mp4',
+    size: typeof raw.size === 'number' && Number.isFinite(raw.size) ? raw.size : 0,
+    updatedAt,
+    originalSize: typeof raw.originalSize === 'number' && Number.isFinite(raw.originalSize) ? raw.originalSize : undefined,
+    durationSec: typeof raw.durationSec === 'number' && Number.isFinite(raw.durationSec) ? raw.durationSec : null,
+    optimized: raw.optimized === true,
+    storageBackend: 'companion',
+    streamUrl: buildCompanionStreamUrl(raw.id, updatedAt)
   };
+}
+
+async function fetchCompanionMediaList(): Promise<Record<PublicMediaSlotId, PublicMediaMeta | null> | null> {
+  const endpoint = getCompanionEndpoint();
+  if (!endpoint) return null;
+  try {
+    const res = await fetch(`${endpoint.base}/public-media/list?cle=${encodeURIComponent(endpoint.key)}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !data?.items) return null;
+    return {
+      'video-1': normalizeCompanionMeta(data.items['video-1']),
+      'video-2': normalizeCompanionMeta(data.items['video-2'])
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Enregistre une vidéo locale (MP4 4K/HD, WebM, QuickTime jusqu'à 3 Go) dans IndexedDB sur le poste hôte.
+ * Résout la source vidéo optimale pour chaque emplacement :
+ * streaming disque HTTP 206 du compagnon PC si disponible, sinon repli Blob IndexedDB.
+ */
+export async function getAllPublicMediaSources(): Promise<Record<PublicMediaSlotId, ResolvedPublicMediaSource | null>> {
+  const [companionItems, idbItems] = await Promise.all([fetchCompanionMediaList(), getAllPublicMediaItems()]);
+  const result: Record<PublicMediaSlotId, ResolvedPublicMediaSource | null> = {
+    'video-1': null,
+    'video-2': null
+  };
+
+  for (const slot of ['video-1', 'video-2'] as PublicMediaSlotId[]) {
+    const comp = companionItems?.[slot];
+    if (comp && comp.streamUrl) {
+      result[slot] = { meta: comp, streamUrl: comp.streamUrl };
+      continue;
+    }
+    const idbItem = idbItems[slot];
+    if (idbItem) {
+      result[slot] = { meta: stripBlob(idbItem), blob: idbItem.blob };
+    }
+  }
+  return result;
+}
+
+export async function getAllPublicMediaMeta(): Promise<Record<PublicMediaSlotId, PublicMediaMeta | null>> {
+  const sources = await getAllPublicMediaSources();
+  return {
+    'video-1': sources['video-1']?.meta ?? null,
+    'video-2': sources['video-2']?.meta ?? null
+  };
+}
+
+async function saveViaCompanion(
+  id: PublicMediaSlotId,
+  file: File,
+  onProgress?: (progress: PublicMediaUploadProgress) => void
+): Promise<PublicMediaMeta | null> {
+  const endpoint = getCompanionEndpoint();
+  if (!endpoint) return null;
+  const cle = encodeURIComponent(endpoint.key);
+
+  let initRes: Response;
+  try {
+    initRes = await fetch(
+      `${endpoint.base}/public-media/upload-init?cle=${cle}&slot=${encodeURIComponent(id)}&fileName=${encodeURIComponent(file.name)}&totalSize=${file.size}`,
+      { method: 'POST', cache: 'no-store' }
+    );
+  } catch {
+    return null;
+  }
+
+  if (initRes.status === 404) {
+    return null;
+  }
+
+  const initJson = await initRes.json().catch(() => null);
+  if (!initRes.ok || !initJson?.ok || !initJson?.uploadId) {
+    throw new Error(initJson?.error || 'Impossible de préparer l’envoi vers le moteur local.');
+  }
+  const uploadId = String(initJson.uploadId);
+
+  onProgress?.({ phase: 'uploading', percent: 0, label: 'Envoi vers le moteur local… 0 %' });
+
+  for (let offset = 0; offset < file.size; offset += COMPANION_CHUNK_BYTES) {
+    const end = Math.min(file.size, offset + COMPANION_CHUNK_BYTES);
+    const slice = file.slice(offset, end);
+    const chunkRes = await fetch(
+      `${endpoint.base}/public-media/upload-chunk?cle=${cle}&slot=${encodeURIComponent(id)}&uploadId=${encodeURIComponent(uploadId)}&offset=${offset}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: slice,
+        cache: 'no-store'
+      }
+    );
+    const chunkJson = await chunkRes.json().catch(() => null);
+    if (!chunkRes.ok || !chunkJson?.ok) {
+      throw new Error(chunkJson?.error || 'Erreur pendant le transfert de la vidéo.');
+    }
+    const uploadPct = Math.max(1, Math.min(40, Math.round((end / file.size) * 40)));
+    onProgress?.({
+      phase: 'uploading',
+      percent: uploadPct,
+      label: `Envoi vers le moteur local… ${Math.round((end / file.size) * 100)} %`
+    });
+  }
+
+  onProgress?.({ phase: 'converting', percent: 40, label: 'Optimisation 1080p H.264…' });
+  const finishRes = await fetch(
+    `${endpoint.base}/public-media/upload-finish?cle=${cle}&slot=${encodeURIComponent(id)}&uploadId=${encodeURIComponent(uploadId)}&fileName=${encodeURIComponent(file.name)}`,
+    { method: 'POST', cache: 'no-store' }
+  );
+  const finishJson = await finishRes.json().catch(() => null);
+  if (!finishRes.ok || !finishJson?.ok) {
+    throw new Error(finishJson?.error || 'Impossible de lancer l’optimisation vidéo.');
+  }
+
+  for (let poll = 0; poll < COMPANION_MAX_CONVERT_POLLS; poll++) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, COMPANION_STATUS_POLL_MS));
+    const statusRes = await fetch(
+      `${endpoint.base}/public-media/status?cle=${cle}&slot=${encodeURIComponent(id)}`,
+      { cache: 'no-store' }
+    );
+    if (!statusRes.ok) continue;
+    const statusJson = await statusRes.json().catch(() => null);
+    const job = statusJson?.job;
+    if (!job) continue;
+
+    if (job.status === 'converting') {
+      const convPct = typeof job.progressPct === 'number' ? Math.max(0, Math.min(99, job.progressPct)) : 0;
+      const totalPct = Math.min(99, 40 + Math.round(convPct * 0.59));
+      onProgress?.({
+        phase: 'converting',
+        percent: totalPct,
+        label: convPct > 0 ? `Optimisation 1080p H.264… ${convPct} %` : 'Optimisation 1080p H.264…'
+      });
+      continue;
+    }
+
+    if (job.status === 'done') {
+      const meta = normalizeCompanionMeta(job.meta || statusJson?.meta);
+      if (!meta) {
+        throw new Error('Métadonnées vidéo optimisée manquantes.');
+      }
+      await db.publicMedia.delete(id).catch(() => {});
+      onProgress?.({ phase: 'converting', percent: 100, label: 'Vidéo prête.' });
+      notifyPublicMediaChange();
+      return meta;
+    }
+
+    if (job.status === 'error') {
+      throw new Error(job.error || 'Échec de la conversion vidéo.');
+    }
+  }
+
+  throw new Error('Délai dépassé pendant l’optimisation vidéo.');
+}
+
+/**
+ * Enregistre une vidéo locale (jusqu'à 3 Go) :
+ * via le compagnon PC + ffmpeg (1080p H.264 +faststart en streaming disque HTTP 206),
+ * avec repli IndexedDB dans le navigateur seul / PWA.
  */
 export async function savePublicMediaVideo(
   id: PublicMediaSlotId,
-  file: File
+  file: File,
+  onProgress?: (progress: PublicMediaUploadProgress) => void
 ): Promise<PublicMediaMeta> {
   const looksLikeVideo = file.type.startsWith('video/') || VIDEO_EXTENSION_RE.test(file.name);
   if (!looksLikeVideo) {
@@ -181,6 +376,13 @@ export async function savePublicMediaVideo(
   if (file.size > MAX_PUBLIC_VIDEO_BYTES) {
     throw new Error('La vidéo dépasse la limite locale de 3 Go.');
   }
+
+  const companionMeta = await saveViaCompanion(id, file, onProgress);
+  if (companionMeta) {
+    return companionMeta;
+  }
+
+  onProgress?.({ phase: 'saving', percent: 50, label: 'Enregistrement local…' });
 
   if (typeof navigator !== 'undefined' && navigator.storage) {
     if (typeof navigator.storage.persist === 'function') {
@@ -315,6 +517,17 @@ export async function probeLocalVideoFile(file: File): Promise<LocalVideoProbeRe
 }
 
 export async function deletePublicMediaVideo(id: PublicMediaSlotId): Promise<void> {
+  const endpoint = getCompanionEndpoint();
+  if (endpoint) {
+    try {
+      await fetch(
+        `${endpoint.base}/public-media/delete?cle=${encodeURIComponent(endpoint.key)}&slot=${encodeURIComponent(id)}`,
+        { method: 'POST', cache: 'no-store' }
+      );
+    } catch {
+      // Ignorer si le compagnon n'est plus joignable
+    }
+  }
   await db.publicMedia.delete(id);
   notifyPublicMediaChange();
 }

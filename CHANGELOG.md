@@ -4,6 +4,18 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.11.4] — 2026-12-17
+
+### Ajouté & Amélioré
+- **Optimisation vidéo `ffmpeg` à l'envoi & streaming disque HTTP `206` (`launcher/PublicMediaCompanion.cs`, `launcher/StorageCompanion.cs`) :**
+  - Réception des vidéos jusqu'à 3 Go par morceaux de 8 Mo (`/public-media/upload-init`, `upload-chunk`, `upload-finish`), conversion asynchrone via `ffmpeg` en **MP4 1080p H.264 30 ips (`yuv420p`), audio AAC stéréo, `-movflags +faststart`** (suivi via `/public-media/status` et `/public-media/list`) et stockage versionné sous `%LOCALAPPDATA%\InsertechEvenements\public-media\` (repli sans conversion si l'exécutable est lancé sans installeur).
+  - Diffusion directe depuis le disque en **HTTP `206 Partial Content`** (`Accept-Ranges: bytes`) via `/public-media/stream`, sans passer par IndexedDB.
+- **Empaquetage `ffmpeg` dans les installeurs PC (`.github/workflows/build.yml`, `packaging/windows/installer.nsi`, `packaging/linux/build-deb.sh`) :** téléchargement et intégration automatique de `ffmpeg.exe` / `ffmpeg` dans l'installeur Windows NSIS et le paquet `.deb` Linux.
+- **Interface Admin & lecteur Écran Public (`src/utils/publicMedia.ts`, `src/components/admin/AdminSettingsHub.tsx`, `src/components/shared/PublicEngagementShowcase.tsx`, `src/App.tsx`, `src/types.ts`, `tests/tablette-ecran-public.spec.ts`) :**
+  - Barre de progression en direct pendant l'envoi et la conversion `ffmpeg`, nettoyage automatique d'un ancien `Blob` IndexedDB une fois la vidéo prête sur disque (tout en conservant le repli IndexedDB en navigateur/PWA) et propagation des paramètres `?stockage`/`?cle` vers la fenêtre Projecteur (`?vue=public`).
+
+---
+
 ## [1.11.3] — 2026-12-16
 
 ### Amélioré & Corrigé

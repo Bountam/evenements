@@ -210,7 +210,7 @@ jobs:
     name: "Installeurs : .deb et Windows (NSIS)"
     needs: desktop
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -240,17 +240,34 @@ jobs:
             find "$RUNNER_TEMP/kiwix/win" -type f -name 'kiwix-serve.exe' -exec cp {} bin/kiwix-serve.exe \; || true
           fi
 
+      - name: Télécharger ffmpeg (optimisation vidéo 1080p H.264 pour Écran Public)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffmpeg/linux" "$RUNNER_TEMP/ffmpeg/win"
+          if curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" -o "$RUNNER_TEMP/ffmpeg/linux.tar.xz"; then
+            tar -xJf "$RUNNER_TEMP/ffmpeg/linux.tar.xz" -C "$RUNNER_TEMP/ffmpeg/linux"
+            find "$RUNNER_TEMP/ffmpeg/linux" -type f -name 'ffmpeg' -exec cp {} bin/ffmpeg \; || true
+            [ -f bin/ffmpeg ] && chmod +x bin/ffmpeg || true
+          fi
+          if curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -o "$RUNNER_TEMP/ffmpeg/win.zip"; then
+            unzip -q -o "$RUNNER_TEMP/ffmpeg/win.zip" -d "$RUNNER_TEMP/ffmpeg/win"
+            find "$RUNNER_TEMP/ffmpeg/win" -type f -name 'ffmpeg.exe' -exec cp {} bin/ffmpeg.exe \; || true
+          fi
+
       - name: Construire le .deb et l'installeur Windows
         run: |
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p installers
-          packaging/linux/build-deb.sh "$VERSION" bin/InsertechEvenements-linux-x64 installers "${PWD}/bin/kiwix-serve"
+          packaging/linux/build-deb.sh "$VERSION" bin/InsertechEvenements-linux-x64 installers "${PWD}/bin/kiwix-serve" "${PWD}/bin/ffmpeg"
           KIWIX_FLAG=""
           if [ -f "$PWD/bin/kiwix-serve.exe" ]; then
             KIWIX_FLAG="-DKIWIX=$PWD/bin/kiwix-serve.exe"
           fi
+          FFMPEG_FLAG=""
+          if [ -f "$PWD/bin/ffmpeg.exe" ]; then
+            FFMPEG_FLAG="-DFFMPEG=$PWD/bin/ffmpeg.exe"
+          fi
           makensis -V2 -DVERSION="$VERSION" -DEXE="$PWD/bin/InsertechEvenements.exe" \
-            $KIWIX_FLAG -DOUTFILE="$PWD/installers/InsertechEvenements-Setup-$VERSION.exe" packaging/windows/installer.nsi
+            $KIWIX_FLAG $FFMPEG_FLAG -DOUTFILE="$PWD/installers/InsertechEvenements-Setup-$VERSION.exe" packaging/windows/installer.nsi
           ls -la installers/
 
       - uses: actions/upload-artifact@v4

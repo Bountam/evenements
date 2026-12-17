@@ -7,6 +7,7 @@ VERSION="$1"
 BINARY="$2"
 OUT_DIR="$3"
 KIWIX_BIN="${4:-}"
+FFMPEG_BIN="${5:-}"
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 PKG="insertech-evenements"
 STAGE="$(mktemp -d)"
@@ -16,6 +17,9 @@ chmod 755 "$STAGE"
 install -Dm755 "$BINARY" "$STAGE/opt/$PKG/InsertechEvenements-linux-x64"
 if [ -n "$KIWIX_BIN" ] && [ -f "$KIWIX_BIN" ]; then
   install -Dm755 "$KIWIX_BIN" "$STAGE/opt/$PKG/kiwix-serve"
+fi
+if [ -n "$FFMPEG_BIN" ] && [ -f "$FFMPEG_BIN" ]; then
+  install -Dm755 "$FFMPEG_BIN" "$STAGE/opt/$PKG/ffmpeg"
 fi
 mkdir -p "$STAGE/usr/bin"
 ln -s "/opt/$PKG/InsertechEvenements-linux-x64" "$STAGE/usr/bin/$PKG"

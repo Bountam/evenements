@@ -464,3 +464,280 @@ test('Écran public vidéo : aucune couche backdrop-filter, aucun démontage au 
   await stallPage.close();
   expect(erreurs).toEqual([]);
 });
+
+test('Compagnon PC : upload par morceaux, conversion ffmpeg 1080p, progression et streaming HTTP 206', async ({
+  page
+}) => {
+  test.setTimeout(45_000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+
+  let storedMeta: any = null;
+  let statusPolls = 0;
+  let uploadChunksReceived = 0;
+  let totalChunkBytes = 0;
+  let deleteCalled = false;
+
+  await page.route('http://127.0.0.1:47615/**', async (route) => {
+    const req = route.request();
+    const parsedUrl = new globalThis.URL(req.url());
+    const pathname = parsedUrl.pathname;
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Range',
+      'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length'
+    };
+
+    if (req.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: cors, body: '' });
+      return;
+    }
+
+    if (pathname === '/ping') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, backend: 'sqlite' })
+      });
+      return;
+    }
+
+    if (pathname === '/snapshot') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: req.method() === 'GET' ? JSON.stringify({ tables: {} }) : JSON.stringify({ ok: true })
+      });
+      return;
+    }
+
+    if (pathname === '/tablettes') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tablettes: [] })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/list') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ok: true,
+          ffmpegAvailable: true,
+          items: { 'video-1': storedMeta, 'video-2': null },
+          jobs: { 'video-1': null, 'video-2': null }
+        })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/upload-init') {
+      statusPolls = 0;
+      uploadChunksReceived = 0;
+      totalChunkBytes = 0;
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, uploadId: 'up-test-1' })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/upload-chunk') {
+      uploadChunksReceived += 1;
+      totalChunkBytes += req.postDataBuffer()?.length ?? 0;
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, receivedBytes: totalChunkBytes })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/upload-finish') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ok: true,
+          job: { jobId: 'job-1', slot: 'video-1', status: 'converting', progressPct: 5 }
+        })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/status') {
+      statusPolls += 1;
+      if (statusPolls === 1) {
+        await route.fulfill({
+          status: 200,
+          headers: { ...cors, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ok: true,
+            slot: 'video-1',
+            ffmpegAvailable: true,
+            job: { jobId: 'job-1', slot: 'video-1', status: 'converting', progressPct: 60 },
+            meta: null
+          })
+        });
+        return;
+      }
+      storedMeta = {
+        id: 'video-1',
+        title: 'promo-noel-4k',
+        fileName: 'promo-noel-4k.mov',
+        storedFileName: 'video-1-1734400000000.mp4',
+        mimeType: 'video/mp4',
+        size: 1200,
+        originalSize: 4096,
+        durationSec: 45,
+        optimized: true,
+        updatedAt: 1734400000000
+      };
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ok: true,
+          slot: 'video-1',
+          ffmpegAvailable: true,
+          job: { jobId: 'job-1', slot: 'video-1', status: 'done', progressPct: 100, meta: storedMeta },
+          meta: storedMeta
+        })
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/stream') {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          ...cors,
+          'Content-Type': 'video/mp4',
+          'Accept-Ranges': 'bytes'
+        },
+        body: Buffer.from(new Uint8Array(64))
+      });
+      return;
+    }
+
+    if (pathname === '/public-media/delete') {
+      deleteCalled = true;
+      storedMeta = null;
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true })
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ ok: false }) });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://localhost:4173/?stockage=47615&cle=testcle');
+  await creerEvenement(page, /Kiosque-concours/, 'Compagnon Vidéo CI');
+
+  // N'afficher que video-1 dans la rotation Écran Public pour vérifier le <video src>
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('insertech_events_db');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction('events', 'readwrite');
+    const store = tx.objectStore('events');
+    const all = await new Promise<any[]>((resolve) => {
+      const r = store.getAll();
+      r.onsuccess = () => resolve(r.result || []);
+    });
+    const ev = all.find((e) => e.name === 'Compagnon Vidéo CI') || all[0];
+    if (ev) {
+      store.put({
+        ...ev,
+        extraData: {
+          ...(ev.extraData || {}),
+          publicMediaConfig: {
+            enabled: true,
+            slideDurationSec: 12,
+            slideOrder: ['video-1'],
+            showPrizes: false,
+            videoMuted: false,
+            capsules: {
+              capsule_economie_sociale: { enabled: false },
+              capsule_economie_circulaire: { enabled: false },
+              capsule_insertion: { enabled: false },
+              capsule_techno_engage: { enabled: false }
+            }
+          }
+        }
+      });
+    }
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+  });
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+
+  const slot1 = page.getByTestId('public-video-slot-video-1');
+  await slot1.locator('input[type="file"]').setInputFiles({
+    name: 'promo-noel-4k.mov',
+    mimeType: 'video/quicktime',
+    buffer: Buffer.alloc(4096, 1)
+  });
+
+  // Barre de progression pendant la phase de conversion ffmpeg
+  await expect(page.getByTestId('public-video-progress-video-1')).toBeVisible();
+  await expect(page.getByText(/Vidéo optimisée en 1080p H\.264/i)).toBeVisible({ timeout: 10_000 });
+  expect(uploadChunksReceived).toBe(1);
+  expect(totalChunkBytes).toBe(4096);
+  expect(statusPolls).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId('public-slide-row-video-1').getByText('Prête')).toBeVisible();
+
+  // Aucun blob stocké dans IndexedDB lorsque le compagnon PC prend le relais
+  const idbCount = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('insertech_events_db');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const count = await new Promise<number>((resolve) => {
+      const r = db.transaction('publicMedia', 'readonly').objectStore('publicMedia').count();
+      r.onsuccess = () => resolve(r.result);
+    });
+    db.close();
+    return count;
+  });
+  expect(idbCount).toBe(0);
+
+  // Sur l'Écran Public, <video> pointe directement vers le flux HTTP du compagnon (jamais blob:)
+  await page.getByRole('tab', { name: 'Public' }).click();
+  await page.getByTestId('btn-admin-public-fullscreen').click();
+  const publicVideo = page.locator('main video');
+  await expect(publicVideo).toBeVisible();
+  const videoSrc = await publicVideo.evaluate((el: HTMLVideoElement) => el.getAttribute('src') || '');
+  expect(videoSrc).toContain('http://127.0.0.1:47615/public-media/stream');
+  expect(videoSrc).toContain('slot=video-1');
+  expect(videoSrc).toContain('cle=testcle');
+  expect(videoSrc.startsWith('blob:')).toBe(false);
+
+  // Suppression depuis Réglages -> appelle /public-media/delete et remet le statut à Vide
+  await page.mouse.move(640, 400);
+  await page.getByRole('button', { name: /console d'administration/i }).click();
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByRole('button', { name: 'Retirer Vidéo 1' }).click();
+
+  expect(deleteCalled).toBe(true);
+  await expect(page.getByTestId('public-slide-row-video-1').getByText('Vide')).toBeVisible();
+  expect(erreurs).toEqual([]);
+});

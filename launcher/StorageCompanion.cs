@@ -48,6 +48,7 @@ namespace InsertechEvenements
         readonly TabletDiscovery discovery = new TabletDiscovery();
         readonly ApkDistributionServer apkServer = new ApkDistributionServer();
         readonly KiwixCompanion kiwix;
+        readonly PublicMediaCompanion publicMedia;
         TcpListener listener;
         public int Port { get; private set; }
         public string Token { get; private set; }
@@ -58,6 +59,7 @@ namespace InsertechEvenements
             dbPath = Path.Combine(appDataDir, "insertech.db");
             apkCacheDir = Path.Combine(appDataDir, "apk");
             kiwix = new KiwixCompanion(appDataDir);
+            publicMedia = new PublicMediaCompanion(appDataDir);
         }
 
         static HttpClient CreateGithubHttpClient()
@@ -82,6 +84,7 @@ namespace InsertechEvenements
             InitDatabase();
             BackupOnStart();
             kiwix.Start();
+            publicMedia.Start();
 
             Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             for (int port = PreferredPort; port < PreferredPort + 10 && listener == null; port++)
@@ -262,6 +265,40 @@ namespace InsertechEvenements
                         var (rStatus, rJson) = await ProxyRestartersApi(body);
                         await Write(stream, rStatus, rJson);
                     }
+                    else if (path == "/public-media/list" && method == "GET")
+                    {
+                        await Write(stream, 200, publicMedia.BuildListJson());
+                    }
+                    else if (path == "/public-media/status" && method == "GET")
+                    {
+                        await Write(stream, 200, publicMedia.BuildStatusJson(QueryParam(query, "slot")));
+                    }
+                    else if (path == "/public-media/upload-init" && method == "POST")
+                    {
+                        long.TryParse(QueryParam(query, "totalSize"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long totalSize);
+                        var (uStatus, uJson) = publicMedia.InitUpload(QueryParam(query, "slot"), QueryParam(query, "fileName"), totalSize);
+                        await Write(stream, uStatus, uJson);
+                    }
+                    else if (path == "/public-media/upload-chunk" && method == "POST")
+                    {
+                        long.TryParse(QueryParam(query, "offset"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long offset);
+                        var (cStatus, cJson) = publicMedia.AppendChunk(QueryParam(query, "slot"), QueryParam(query, "uploadId"), offset, body);
+                        await Write(stream, cStatus, cJson);
+                    }
+                    else if (path == "/public-media/upload-finish" && method == "POST")
+                    {
+                        var (fStatus, fJson) = publicMedia.FinishUpload(QueryParam(query, "slot"), QueryParam(query, "uploadId"), QueryParam(query, "fileName"));
+                        await Write(stream, fStatus, fJson);
+                    }
+                    else if (path == "/public-media/delete" && method == "POST")
+                    {
+                        var (dStatus, dJson) = publicMedia.DeleteSlot(QueryParam(query, "slot"));
+                        await Write(stream, dStatus, dJson);
+                    }
+                    else if (path == "/public-media/stream" && (method == "GET" || method == "HEAD"))
+                    {
+                        await publicMedia.StreamSlotAsync(stream, QueryParam(query, "slot"), headers, method == "HEAD");
+                    }
                     else
                         await Write(stream, 404, "{\"ok\":false}");
                 }
@@ -346,8 +383,9 @@ namespace InsertechEvenements
                 $"HTTP/1.1 {status} {reason}\r\n" +
                 $"Content-Type: {contentType}\r\n" +
                 "Access-Control-Allow-Origin: *\r\n" +
-                "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-                "Access-Control-Allow-Headers: Content-Type\r\n" +
+                "Access-Control-Allow-Methods: GET, HEAD, POST, OPTIONS\r\n" +
+                "Access-Control-Allow-Headers: Content-Type, Range\r\n" +
+                "Access-Control-Expose-Headers: Content-Range, Accept-Ranges, Content-Length\r\n" +
                 "Access-Control-Allow-Private-Network: true\r\n" +
                 "Cache-Control: no-store\r\n" +
                 $"Content-Length: {body.Length}\r\n" +
@@ -853,6 +891,7 @@ namespace InsertechEvenements
         public void Dispose()
         {
             try { listener?.Stop(); } catch { }
+            publicMedia.Dispose();
             kiwix.Dispose();
             apkServer.Dispose();
             discovery.Dispose();

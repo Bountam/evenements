@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EventSettings, EventStatus, EventType, WorkRole } from './types';
 import { db, notifySync, registerSyncListener, clearAllData, saveAutoSnapshot } from './db';
-import { SqliteBackupStatus, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, startSqliteBackup } from './utils/sqliteBackup';
+import { SqliteBackupStatus, getCompanionEndpoint, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, startSqliteBackup } from './utils/sqliteBackup';
 import { FileBackupState, buildEventBackup, enableFileBackup, getFileBackupName, getFileBackupState, requestPersistentStorage, writeFileBackup } from './utils/backupFile';
 import {
   ReleaseUpdateInfo,
@@ -338,6 +338,20 @@ export default function App() {
     }
     const url = new URL(window.location.href);
     url.searchParams.set('vue', 'public');
+    const companion = getCompanionEndpoint();
+    if (companion) {
+      try {
+        const port = new URL(companion.base).port;
+        if (port && !url.searchParams.has('stockage')) {
+          url.searchParams.set('stockage', port);
+        }
+        if (companion.key && !url.searchParams.has('cle')) {
+          url.searchParams.set('cle', companion.key);
+        }
+      } catch {
+        // URL compagnon non valide ignorée
+      }
+    }
     url.hash = '';
     const publicWindow = window.open(url.toString(), 'insertech_ecran_public', 'popup,width=1280,height=720');
     if (!publicWindow) {

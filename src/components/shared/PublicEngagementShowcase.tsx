@@ -22,7 +22,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type {
   PublicCapsuleContent,
   PublicCapsuleId,
-  PublicMediaItem,
   PublicMediaShowcaseConfig,
   PublicMediaSlotId,
   PublicShowcaseSlideId
@@ -30,9 +29,10 @@ import type {
 import type { ContestPrizes } from '../../utils/prizes';
 import {
   DEFAULT_PUBLIC_SLIDE_ORDER,
-  getAllPublicMediaItems,
+  getAllPublicMediaSources,
   normalizePublicSlideOrder,
-  onPublicMediaChange
+  onPublicMediaChange,
+  type ResolvedPublicMediaSource
 } from '../../utils/publicMedia';
 import { resolvePublicCapsules } from '../../data/insertechImpactFacts';
 import {
@@ -99,7 +99,7 @@ function PublicEngagementShowcase({
   isPreview = false
 }: PublicEngagementShowcaseProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [mediaMap, setMediaMap] = useState<Record<PublicMediaSlotId, PublicMediaItem | null>>({
+  const [mediaMap, setMediaMap] = useState<Record<PublicMediaSlotId, ResolvedPublicMediaSource | null>>({
     'video-1': null,
     'video-2': null
   });
@@ -137,17 +137,19 @@ function PublicEngagementShowcase({
   const stallRecoveryAttemptsRef = useRef(0);
   const pendingResumeTimeRef = useRef<number | null>(null);
   const tryPlayVideoRef = useRef<(el: HTMLVideoElement | null) => void>(() => {});
-  const mediaUrlCacheRef = useRef<Record<PublicMediaSlotId, { signature: string; url: string } | null>>({
+  const mediaUrlCacheRef = useRef<
+    Record<PublicMediaSlotId, { signature: string; url: string; isObjectUrl: boolean } | null>
+  >({
     'video-1': null,
     'video-2': null
   });
 
-  // Charger les vidéos locales depuis IndexedDB et écouter les mises à jour de l'admin PC
+  // Charger les sources vidéo (streaming disque HTTP 206 du compagnon PC ou repli Blob IndexedDB)
   useEffect(() => {
     let active = true;
     const load = () => {
-      void getAllPublicMediaItems().then((items) => {
-        if (active) setMediaMap(items);
+      void getAllPublicMediaSources().then((sources) => {
+        if (active) setMediaMap(sources);
       });
     };
     load();
@@ -158,30 +160,40 @@ function PublicEngagementShowcase({
     };
   }, []);
 
-  // Créer et révoquer les Object URLs uniquement lorsque le fichier d'un slot change réellement
+  // Résoudre l'URL de lecture : URL directe HTTP 206 (sans blob RAM) ou Object URL IndexedDB gérée proprement
   useEffect(() => {
     const slots: PublicMediaSlotId[] = ['video-1', 'video-2'];
     let changed = false;
     const nextUrls: Record<PublicMediaSlotId, string | null> = { 'video-1': null, 'video-2': null };
 
     for (const slot of slots) {
-      const item = mediaMap[slot];
+      const source = mediaMap[slot];
       const existing = mediaUrlCacheRef.current[slot];
-      const sig = item?.blob ? `${item.updatedAt}:${item.size}:${item.fileName}` : null;
 
-      if (sig && item?.blob) {
+      if (source?.streamUrl) {
+        const sig = `stream:${source.meta.updatedAt}:${source.streamUrl}`;
         if (existing && existing.signature === sig) {
           nextUrls[slot] = existing.url;
         } else {
-          if (existing) URL.revokeObjectURL(existing.url);
-          const url = URL.createObjectURL(item.blob);
-          mediaUrlCacheRef.current[slot] = { signature: sig, url };
+          if (existing?.isObjectUrl) URL.revokeObjectURL(existing.url);
+          mediaUrlCacheRef.current[slot] = { signature: sig, url: source.streamUrl, isObjectUrl: false };
+          nextUrls[slot] = source.streamUrl;
+          changed = true;
+        }
+      } else if (source?.blob) {
+        const sig = `blob:${source.meta.updatedAt}:${source.meta.size}:${source.meta.fileName}`;
+        if (existing && existing.signature === sig) {
+          nextUrls[slot] = existing.url;
+        } else {
+          if (existing?.isObjectUrl) URL.revokeObjectURL(existing.url);
+          const url = URL.createObjectURL(source.blob);
+          mediaUrlCacheRef.current[slot] = { signature: sig, url, isObjectUrl: true };
           nextUrls[slot] = url;
           changed = true;
         }
       } else {
         if (existing) {
-          URL.revokeObjectURL(existing.url);
+          if (existing.isObjectUrl) URL.revokeObjectURL(existing.url);
           mediaUrlCacheRef.current[slot] = null;
           changed = true;
         }
@@ -199,7 +211,9 @@ function PublicEngagementShowcase({
     return () => {
       (['video-1', 'video-2'] as PublicMediaSlotId[]).forEach((slot) => {
         if (cache[slot]) {
-          URL.revokeObjectURL(cache[slot]!.url);
+          if (cache[slot]!.isObjectUrl) {
+            URL.revokeObjectURL(cache[slot]!.url);
+          }
           cache[slot] = null;
         }
       });
@@ -293,7 +307,7 @@ function PublicEngagementShowcase({
       let videoPayload: PublicShowcaseState['video'];
       if (currentSlide === 'video-1' || currentSlide === 'video-2') {
         const slotId = currentSlide;
-        const item = mediaMap[slotId];
+        const item = mediaMap[slotId]?.meta;
         const el = videoRef.current;
         const sigKey = `${eventId}:${slotId}:${item?.updatedAt ?? 0}:${item?.fileName ?? ''}`;
         const cachedPoster = posterBySlotRef.current[slotId]?.dataUrl;
@@ -330,7 +344,7 @@ function PublicEngagementShowcase({
   const schedulePosterCapture = useCallback(
     (el: HTMLVideoElement, slotId: PublicMediaSlotId) => {
       if (!isMaster || !eventId) return;
-      const item = mediaMap[slotId];
+      const item = mediaMap[slotId]?.meta;
       const sig = `${item?.updatedAt ?? 0}:${item?.fileName ?? ''}`;
       if (posterBySlotRef.current[slotId]?.sig === sig) return;
       if (posterScheduleRef.current?.sig === sig) return;
@@ -677,7 +691,7 @@ function PublicEngagementShowcase({
     const duration = synced?.duration && Number.isFinite(synced.duration) ? synced.duration : 0;
     const currentTime = synced?.currentTime && Number.isFinite(synced.currentTime) ? synced.currentTime : 0;
     const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-    const label = synced?.fileName || mediaMap[slotId]?.fileName || (slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2');
+    const label = synced?.fileName || mediaMap[slotId]?.meta?.fileName || (slotId === 'video-1' ? 'Vidéo 1' : 'Vidéo 2');
 
     return (
       <div

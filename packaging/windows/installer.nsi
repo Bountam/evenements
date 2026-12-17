@@ -51,6 +51,8 @@ Section "Installer"
   DetailPrint "Fermeture des instances en cours de ${APP_NAME}..."
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM kiwix-serve.exe'
   Pop $0
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ffmpeg.exe'
+  Pop $0
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM InsertechEvenements.exe'
   Pop $0
   Sleep 800
@@ -59,6 +61,9 @@ Section "Installer"
   File "/oname=InsertechEvenements.exe" "${EXE}"
   !ifdef KIWIX
     File "/oname=kiwix-serve.exe" "${KIWIX}"
+  !endif
+  !ifdef FFMPEG
+    File "/oname=ffmpeg.exe" "${FFMPEG}"
   !endif
   WriteUninstaller "$INSTDIR\Desinstaller.exe"
 
@@ -81,12 +86,15 @@ Section "Uninstall"
   DetailPrint "Fermeture des instances en cours de ${APP_NAME}..."
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM kiwix-serve.exe'
   Pop $0
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ffmpeg.exe'
+  Pop $0
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM InsertechEvenements.exe'
   Pop $0
   Sleep 800
 
   Delete "$INSTDIR\InsertechEvenements.exe"
   Delete "$INSTDIR\kiwix-serve.exe"
+  Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\Desinstaller.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"

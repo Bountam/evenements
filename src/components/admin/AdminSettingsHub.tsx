@@ -58,7 +58,8 @@ import {
   onPublicMediaChange,
   probeLocalVideoFile,
   resolvePublicMediaConfig,
-  savePublicMediaVideo
+  savePublicMediaVideo,
+  type PublicMediaUploadProgress
 } from '../../utils/publicMedia';
 import { resolvePublicCapsules } from '../../data/insertechImpactFacts';
 import PublicCapsuleEditorModal from '../shared/PublicCapsuleEditorModal';
@@ -213,6 +214,7 @@ export default function AdminSettingsHub({
     'video-2': null
   });
   const [videoBusySlot, setVideoBusySlot] = useState<PublicMediaSlotId | null>(null);
+  const [videoProgress, setVideoProgress] = useState<PublicMediaUploadProgress | null>(null);
   const video1InputRef = React.useRef<HTMLInputElement | null>(null);
   const video2InputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -988,26 +990,44 @@ export default function AdminSettingsHub({
           e.target.value = '';
           if (!file) return;
           setVideoBusySlot(slotId);
+          setVideoProgress({ phase: 'uploading', percent: 0, label: 'Préparation de la vidéo…' });
           try {
-            const saved = await savePublicMediaVideo(slotId, file);
-            const probe = await probeLocalVideoFile(file);
-            if (probe.warning) {
-              showToast(probe.warning, 'warning');
+            const saved = await savePublicMediaVideo(slotId, file, (progress) => {
+              setVideoProgress(progress);
+            });
+            if (saved.optimized) {
+              const sizeSummary =
+                typeof saved.originalSize === 'number' && saved.originalSize > 0
+                  ? `${formatMediaFileSize(saved.originalSize)} → ${formatMediaFileSize(saved.size)}`
+                  : formatMediaFileSize(saved.size);
+              const durLabel = formatMediaDuration(saved.durationSec ?? null);
+              showToast(
+                durLabel
+                  ? `Vidéo optimisée en 1080p H.264 (${sizeSummary} • ${durLabel}).`
+                  : `Vidéo optimisée en 1080p H.264 (${sizeSummary}).`,
+                'success'
+              );
             } else {
-              const details = [formatMediaFileSize(saved.size)];
-              if (probe.width >= 3800 || probe.height >= 2100) {
-                details.push('4K');
-              } else if (probe.width >= 1900 && probe.height >= 1000) {
-                details.push('HD');
+              const probe = await probeLocalVideoFile(file);
+              if (probe.warning) {
+                showToast(probe.warning, 'warning');
+              } else {
+                const details = [formatMediaFileSize(saved.size)];
+                if (probe.width >= 3800 || probe.height >= 2100) {
+                  details.push('4K');
+                } else if (probe.width >= 1900 && probe.height >= 1000) {
+                  details.push('HD');
+                }
+                const durLabel = formatMediaDuration(probe.durationSec);
+                if (durLabel) details.push(durLabel);
+                showToast(`Vidéo enregistrée localement (${details.join(' • ')}).`, 'success');
               }
-              const durLabel = formatMediaDuration(probe.durationSec);
-              if (durLabel) details.push(durLabel);
-              showToast(`Vidéo enregistrée localement (${details.join(' • ')}).`, 'success');
             }
           } catch (err: any) {
             showToast(err?.message || 'Impossible de charger cette vidéo.', 'error');
           } finally {
             setVideoBusySlot(null);
+            setVideoProgress(null);
           }
         };
 
@@ -1184,7 +1204,7 @@ export default function AdminSettingsHub({
                       setDraggedSlideId(null);
                       setDragOverSlideId(null);
                     }}
-                    className={`relative rounded-xl border px-2.5 pt-3.5 pb-2 sm:px-3 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-colors ${
+                    className={`relative rounded-xl border px-2.5 pt-3.5 pb-2 sm:px-3 flex flex-col gap-2 cursor-grab active:cursor-grabbing transition-colors ${
                       isDragOver
                         ? 'border-primary bg-app-primary-soft/60 ring-2 ring-primary/30'
                         : isDragging
@@ -1199,6 +1219,7 @@ export default function AdminSettingsHub({
                       </Badge>
                     </div>
 
+                    <div className="flex items-center justify-between gap-2 w-full">
                     {/* Gauche : poignée + rang + icône + type de diapositive */}
                     <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                       <GripVertical size={15} className="text-app-text-muted shrink-0" aria-hidden="true" />
@@ -1329,6 +1350,34 @@ export default function AdminSettingsHub({
                         <ChevronDown size={14} aria-hidden="true" />
                       </Button>
                     </div>
+                    </div>
+
+                    {isBusyVideo && videoProgress && (
+                      <div
+                        data-testid={`public-video-progress-${slideId}`}
+                        className="w-full pt-1.5 border-t border-app-card-border/60 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-app-primary-ink">{videoProgress.label}</span>
+                          <span className="font-mono font-bold text-app-text-muted tabular-nums">
+                            {videoProgress.percent}%
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={videoProgress.label}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={videoProgress.percent}
+                          className="h-1.5 w-full rounded-full bg-app-card border border-app-card-border overflow-hidden"
+                        >
+                          <div
+                            className="h-full rounded-full bg-primary transition-[width] duration-200"
+                            style={{ width: `${videoProgress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -569,6 +569,11 @@ export interface PublicMediaMeta {
   mimeType: string;
   size: number;
   updatedAt: number;
+  originalSize?: number;
+  durationSec?: number | null;
+  optimized?: boolean;
+  storageBackend?: 'companion' | 'indexeddb';
+  streamUrl?: string;
 }
 
 export type PublicCapsuleId =
