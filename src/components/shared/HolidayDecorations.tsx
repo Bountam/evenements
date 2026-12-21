@@ -223,30 +223,12 @@ const SUBTLE_FLAKES: FlakeSpec[] = [
   { leftPct: 97, size: 11, durationSec: 19, delaySec: -7, opacity: 0.35, driftPx: -8 }
 ];
 
-const FESTIVE_FLAKES: FlakeSpec[] = [
-  ...SUBTLE_FLAKES.map((f) => ({
-    ...f,
-    size: Math.round(f.size * 1.32),
-    opacity: Math.min(0.72, Number((f.opacity * 1.35).toFixed(2))),
-    durationSec: Math.max(9, f.durationSec - 2)
-  })),
-  { leftPct: 5, size: 18, durationSec: 11, delaySec: -6, opacity: 0.58, driftPx: 18 },
-  { leftPct: 10, size: 15, durationSec: 14, delaySec: -1, opacity: 0.50, driftPx: -16 },
-  { leftPct: 16, size: 21, durationSec: 10, delaySec: -8, opacity: 0.64, driftPx: 20 },
-  { leftPct: 26, size: 19, durationSec: 12, delaySec: -13, opacity: 0.58, driftPx: -20 },
-  { leftPct: 31, size: 16, durationSec: 13, delaySec: -3, opacity: 0.52, driftPx: -14 },
-  { leftPct: 38, size: 20, durationSec: 12, delaySec: -10, opacity: 0.60, driftPx: 16 },
-  { leftPct: 44, size: 15, durationSec: 15, delaySec: -5, opacity: 0.48, driftPx: -18 },
-  { leftPct: 49, size: 14, durationSec: 17, delaySec: -14, opacity: 0.46, driftPx: 14 },
-  { leftPct: 55, size: 24, durationSec: 9, delaySec: -2, opacity: 0.68, driftPx: 22 },
-  { leftPct: 61, size: 17, durationSec: 13, delaySec: -9, opacity: 0.54, driftPx: -15 },
-  { leftPct: 67, size: 20, durationSec: 11, delaySec: -6, opacity: 0.62, driftPx: 17 },
-  { leftPct: 73, size: 19, durationSec: 11, delaySec: -4, opacity: 0.60, driftPx: 16 },
-  { leftPct: 79, size: 15, durationSec: 15, delaySec: -11, opacity: 0.48, driftPx: -12 },
-  { leftPct: 85, size: 22, durationSec: 10, delaySec: -7, opacity: 0.66, driftPx: 18 },
-  { leftPct: 91, size: 16, durationSec: 14, delaySec: -12, opacity: 0.52, driftPx: -16 },
-  { leftPct: 96, size: 18, durationSec: 12, delaySec: -3, opacity: 0.56, driftPx: 14 }
-];
+const FESTIVE_FLAKES: FlakeSpec[] = SUBTLE_FLAKES.map((f) => ({
+  ...f,
+  size: Math.round(f.size * 1.32),
+  opacity: Math.min(0.72, Number((f.opacity * 1.35).toFixed(2))),
+  durationSec: Math.max(9, f.durationSec - 2)
+}));
 
 /** Couche légère de flocons SVG + givre cristallin tout autour de l'écran (zéro interaction souris). */
 export function HolidaySnowLayer({ density = 'subtle' }: HolidaySnowLayerProps) {

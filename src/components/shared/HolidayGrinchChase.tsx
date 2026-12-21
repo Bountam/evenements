@@ -1175,6 +1175,8 @@ export default function HolidayGrinchChase({ eventId }: HolidayGrinchChaseProps)
       const cfg = createChaseConfig(options);
       const run = { cfg, tSec: 0, particles: [] as Particle[], lastFrameMs: performance.now() };
       activeRun = run;
+      canvas.style.display = 'block';
+      resizeCanvas();
 
       // En mode test déterministe (?testChase=1&testChaseSeek=X), rejouer la physique pas à pas jusqu'à X et figer l'image
       if (typeof options?.seekSec === 'number') {
@@ -1215,6 +1217,7 @@ export default function HolidayGrinchChase({ eventId }: HolidayGrinchChaseProps)
           rafId = requestAnimationFrame(tick);
         } else {
           ctx.clearRect(0, 0, w, h);
+          canvas.style.display = 'none';
           activeRun = null;
           rafId = null;
           scheduleNextRun(false);
@@ -1230,6 +1233,12 @@ export default function HolidayGrinchChase({ eventId }: HolidayGrinchChaseProps)
         // Un tirage au sort est en cours : reporter poliment jusqu'au retour au calme
         if (retryTimerId !== null) window.clearTimeout(retryTimerId);
         retryTimerId = window.setTimeout(() => attemptStartRun(false), 2000);
+        return;
+      }
+      if (!forceManual && document.documentElement.dataset.publicVideoPlaying === 'true') {
+        // Une vidéo est en cours de lecture : ne pas superposer de canvas plein écran pour préserver la fluidité
+        if (retryTimerId !== null) window.clearTimeout(retryTimerId);
+        retryTimerId = window.setTimeout(() => attemptStartRun(false), 3000);
         return;
       }
       startChase();
@@ -1273,6 +1282,7 @@ export default function HolidayGrinchChase({ eventId }: HolidayGrinchChaseProps)
       unsubTrigger();
       window.removeEventListener('resize', resizeCanvas);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.display = 'none';
     };
   }, [eventId]);
 
@@ -1282,6 +1292,7 @@ export default function HolidayGrinchChase({ eventId }: HolidayGrinchChaseProps)
       aria-hidden="true"
       data-testid="holiday-grinch-chase-canvas"
       className="pointer-events-none fixed inset-0 z-30"
+      style={{ display: 'none' }}
     />
   );
 }

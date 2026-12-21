@@ -10,6 +10,7 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
+  const futureDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
 
   await page.route('https://restarters.net/api/v2/**', async (route) => {
     const reqUrl = route.request().url();
@@ -22,8 +23,8 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
             {
               id: 12001,
               title: 'Réparothon Hiver Insertech',
-              start: '2026-12-20T13:00:00-05:00',
-              end: '2026-12-20T16:00:00-05:00',
+              start: `${futureDate}T13:00:00-05:00`,
+              end: `${futureDate}T16:00:00-05:00`,
               location: '4820, rue Molson, Montréal (QC)',
               timezone: 'America/Toronto',
               updated_at: '2026-12-01T10:00:00+00:00'
@@ -111,7 +112,7 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.getByTestId('btn-import-restarters-event').click();
   await page.getByTestId('restarters-event-pick-12001').click();
   await expect(page.locator('#eventName')).toHaveValue('Réparothon Hiver Insertech');
-  await expect(page.locator('#eventDate')).toHaveValue('2026-12-20');
+  await expect(page.locator('#eventDate')).toHaveValue(futureDate);
   await page.getByRole('button', { name: "Créer l'activité" }).click();
   await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
 

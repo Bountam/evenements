@@ -361,6 +361,12 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (IS_PUBLIC_WINDOW && typeof document !== 'undefined') {
+      document.title = 'Écran Public — Insertech';
+    }
+  }, []);
+
   // Sauvegarde de secours et alerte avant fermeture
   useEffect(() => {
     // La fenêtre d'écran public ne bloque pas sa fermeture (la console garde les données)
@@ -1988,6 +1994,7 @@ export default function App() {
                   onOpenNetModal={() => setShowNetModal(true)}
                   onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
                   onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
+                  onOpenPublicWindow={handleOpenPublicWindow}
                   netStatus={netStatus}
                   sessionCode={sessionCode}
                   syncColor={syncColor}

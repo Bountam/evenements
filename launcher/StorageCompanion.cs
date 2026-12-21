@@ -42,6 +42,7 @@ namespace InsertechEvenements
 
         readonly string dbPath;
         readonly string apkCacheDir;
+        readonly int preferredPort;
         readonly object dbLock = new object();
         readonly object apkLock = new object();
         // Tablettes du réseau local trouvées par balayage sortant (voir TabletDiscovery.cs)
@@ -49,17 +50,20 @@ namespace InsertechEvenements
         readonly ApkDistributionServer apkServer = new ApkDistributionServer();
         readonly KiwixCompanion kiwix;
         readonly PublicMediaCompanion publicMedia;
+        readonly SystemCompanion system;
         TcpListener listener;
         public int Port { get; private set; }
         public string Token { get; private set; }
         long lastRequestTicks = DateTime.UtcNow.Ticks;
 
-        public StorageCompanion(string appDataDir)
+        public StorageCompanion(string appDataDir, int preferredPort = PreferredPort)
         {
             dbPath = Path.Combine(appDataDir, "insertech.db");
             apkCacheDir = Path.Combine(appDataDir, "apk");
+            this.preferredPort = preferredPort > 0 && preferredPort < 65535 ? preferredPort : PreferredPort;
             kiwix = new KiwixCompanion(appDataDir);
             publicMedia = new PublicMediaCompanion(appDataDir);
+            system = new SystemCompanion();
         }
 
         static HttpClient CreateGithubHttpClient()
@@ -87,7 +91,7 @@ namespace InsertechEvenements
             publicMedia.Start();
 
             Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-            for (int port = PreferredPort; port < PreferredPort + 10 && listener == null; port++)
+            for (int port = preferredPort; port < preferredPort + 10 && listener == null; port++)
             {
                 try
                 {
@@ -165,6 +169,8 @@ namespace InsertechEvenements
                 try
                 {
                     client.ReceiveTimeout = 15000;
+                    client.NoDelay = true;
+                    client.SendBufferSize = 262144;
                     var stream = client.GetStream();
                     var (method, target, headers, body) = await ReadRequest(stream);
                     if (method == null) return;
@@ -298,6 +304,39 @@ namespace InsertechEvenements
                     else if (path == "/public-media/stream" && (method == "GET" || method == "HEAD"))
                     {
                         await publicMedia.StreamSlotAsync(stream, QueryParam(query, "slot"), headers, method == "HEAD");
+                    }
+                    else if (path == "/system/status" && method == "GET")
+                    {
+                        await Write(stream, 200, await system.BuildStatusJsonAsync());
+                    }
+                    else if (path == "/system/wifi/scan" && method == "GET")
+                    {
+                        await Write(stream, 200, await system.ScanWifiJsonAsync());
+                    }
+                    else if (path == "/system/wifi/connect" && method == "POST")
+                    {
+                        var (sStatus, sJson) = await system.ConnectWifiAsync(body);
+                        await Write(stream, sStatus, sJson);
+                    }
+                    else if (path == "/system/wifi/disconnect" && method == "POST")
+                    {
+                        var (sStatus, sJson) = await system.DisconnectWifiAsync(body);
+                        await Write(stream, sStatus, sJson);
+                    }
+                    else if (path == "/system/audio/volume" && method == "POST")
+                    {
+                        var (sStatus, sJson) = await system.SetAudioAsync(body);
+                        await Write(stream, sStatus, sJson);
+                    }
+                    else if (path == "/system/displays/apply" && method == "POST")
+                    {
+                        var (sStatus, sJson) = await system.ApplyDisplayModeAsync(body);
+                        await Write(stream, sStatus, sJson);
+                    }
+                    else if (path == "/system/power" && method == "POST")
+                    {
+                        var (sStatus, sJson) = system.SchedulePowerAction(body);
+                        await Write(stream, sStatus, sJson);
                     }
                     else
                         await Write(stream, 404, "{\"ok\":false}");

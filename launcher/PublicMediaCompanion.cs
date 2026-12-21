@@ -56,6 +56,7 @@ namespace InsertechEvenements
     sealed class PublicMediaCompanion : IDisposable
     {
         public const long MaxUploadBytes = 3L * 1024 * 1024 * 1024; // 3 Go
+        const long MaxOpenEndedRangeBytes = 4L * 1024 * 1024; // 4 Mo par tranche Range ouverte (évite les sockets Half-Open TCP)
         static readonly Regex DurationRegex = new Regex(
             @"Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)",
             RegexOptions.CultureInvariant
@@ -455,11 +456,12 @@ namespace InsertechEvenements
                     "-i", inputPath,
                     "-map", "0:v:0",
                     "-map", "0:a:0?",
-                    "-vf", "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                    "-vf", "scale='min(1280,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                     "-r", "30",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-maxrate", "8M", "-bufsize", "16M",
-                    "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.1",
-                    "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-ar", "48000",
+                    "-c:v", "libx264", "-preset", "veryfast", "-tune", "fastdecode", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M",
+                    "-g", "60", "-keyint_min", "30", "-sc_threshold", "0",
+                    "-pix_fmt", "yuv420p", "-profile:v", "main", "-level:v", "3.1",
+                    "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "48000",
                     "-movflags", "+faststart",
                     "-progress", "pipe:1",
                     outputTmpPath
@@ -704,12 +706,13 @@ namespace InsertechEvenements
             }
 
             bool hasRange = false;
+            bool isOpenEnded = false;
             long start = 0;
             long end = totalLen - 1;
 
             if (headers.TryGetValue("Range", out string rangeHeader) && !string.IsNullOrWhiteSpace(rangeHeader))
             {
-                if (!TryParseRangeHeader(rangeHeader, totalLen, out start, out end))
+                if (!TryParseRangeHeader(rangeHeader, totalLen, out start, out end, out isOpenEnded))
                 {
                     var head416 = Encoding.ASCII.GetBytes(
                         "HTTP/1.1 416 Range Not Satisfiable\r\n" +
@@ -725,6 +728,10 @@ namespace InsertechEvenements
                     return;
                 }
                 hasRange = true;
+                if (isOpenEnded && (end - start + 1) > MaxOpenEndedRangeBytes)
+                {
+                    end = start + MaxOpenEndedRangeBytes - 1;
+                }
             }
 
             long contentLength = end - start + 1;
@@ -774,10 +781,11 @@ namespace InsertechEvenements
             }
         }
 
-        static bool TryParseRangeHeader(string header, long totalLen, out long start, out long end)
+        static bool TryParseRangeHeader(string header, long totalLen, out long start, out long end, out bool isOpenEnded)
         {
             start = 0;
             end = totalLen - 1;
+            isOpenEnded = false;
             string trimmed = header.Trim();
             if (!trimmed.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)) return false;
             string spec = trimmed.Substring(6).Split(',')[0].Trim();
@@ -801,6 +809,7 @@ namespace InsertechEvenements
             if (right.Length == 0)
             {
                 end = totalLen - 1;
+                isOpenEnded = true;
                 return true;
             }
 

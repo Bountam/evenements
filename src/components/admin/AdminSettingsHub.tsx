@@ -19,6 +19,7 @@ import {
   HeartHandshake,
   ImagePlus,
   Info,
+  Laptop,
   Library,
   MonitorUp,
   PencilLine,
@@ -63,6 +64,9 @@ import {
 } from '../../utils/publicMedia';
 import { resolvePublicCapsules } from '../../data/insertechImpactFacts';
 import PublicCapsuleEditorModal from '../shared/PublicCapsuleEditorModal';
+import KioskSystemPanel from './KioskSystemPanel';
+import { fetchKioskSystemStatus } from '../../services/kioskSystemService';
+import { getCompanionEndpoint } from '../../utils/sqliteBackup';
 import {
   isDecemberNow,
   readLocalHolidayPreference,
@@ -100,7 +104,7 @@ import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
 
-type SettingsSectionId = 'infos' | 'theme' | 'equipe' | 'options' | 'reseau' | 'exports';
+type SettingsSectionId = 'infos' | 'theme' | 'equipe' | 'options' | 'reseau' | 'poste' | 'exports';
 
 interface AdminSettingsHubProps {
   event: EventSettings;
@@ -111,6 +115,7 @@ interface AdminSettingsHubProps {
   onOpenNetModal: () => void;
   onOpenGuidesLibrary?: () => void;
   onOpenMobileInstall?: () => void;
+  onOpenPublicWindow?: () => void;
   netStatus: string;
   sessionCode: string;
   syncColor: SyncIndicatorColor;
@@ -121,13 +126,21 @@ interface AdminSettingsHubProps {
   isMobileDevice?: boolean;
 }
 
-function getSectionsForEvent(eventType: EventSettings['type']): {
+function getSectionsForEvent(
+  eventType: EventSettings['type'],
+  kioskSystemAvailable = false
+): {
   id: SettingsSectionId;
   label: string;
   description: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
 }[] {
-  return [
+  const list: {
+    id: SettingsSectionId;
+    label: string;
+    description: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+  }[] = [
     { id: 'infos', label: 'Infos, État & Partenaires', description: 'Nom, date, lieu, statut et logos', icon: Info },
     { id: 'theme', label: 'Thème', description: 'Temps des Fêtes et apparence', icon: Snowflake },
     { id: 'equipe', label: 'Équipe & Tables', description: 'Techniciens, tables et spécialités', icon: Users },
@@ -137,9 +150,23 @@ function getSectionsForEvent(eventType: EventSettings['type']): {
       description: eventType === 'kiosque_concours' ? 'Ordre, prix, vidéos et capsules' : 'Prix concours, distros Linux, guides',
       icon: eventType === 'kiosque_concours' ? MonitorUp : SlidersHorizontal
     },
-    { id: 'reseau', label: 'Réseau, Appareils & PIN', description: 'Synchronisation LAN, APK et code PIN', icon: Wifi },
-    { id: 'exports', label: 'Rapports, Sauvegardes & Fin', description: 'Impact Excel, secours et suppression', icon: BarChart3 }
+    { id: 'reseau', label: 'Réseau, Appareils & PIN', description: 'Synchronisation LAN, APK et code PIN', icon: Wifi }
   ];
+  if (kioskSystemAvailable) {
+    list.push({
+      id: 'poste',
+      label: 'Poste Kiosque',
+      description: 'Wi-Fi, audio, écrans et alimentation',
+      icon: Laptop
+    });
+  }
+  list.push({
+    id: 'exports',
+    label: 'Rapports, Sauvegardes & Fin',
+    description: 'Impact Excel, secours et suppression',
+    icon: BarChart3
+  });
+  return list;
 }
 
 export default function AdminSettingsHub({
@@ -151,6 +178,7 @@ export default function AdminSettingsHub({
   onOpenNetModal,
   onOpenGuidesLibrary,
   onOpenMobileInstall,
+  onOpenPublicWindow,
   netStatus,
   sessionCode,
   syncColor,
@@ -162,9 +190,21 @@ export default function AdminSettingsHub({
 }: AdminSettingsHubProps) {
   const [desktopSection, setDesktopSection] = useState<SettingsSectionId>('infos');
   const [mobileSection, setMobileSection] = useState<SettingsSectionId | null>(null);
+  const [kioskSystemAvailable, setKioskSystemAvailable] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
   );
+
+  useEffect(() => {
+    if (!getCompanionEndpoint()) return;
+    let active = true;
+    void fetchKioskSystemStatus().then((st) => {
+      if (active) setKioskSystemAvailable(Boolean(st.available));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -175,7 +215,7 @@ export default function AdminSettingsHub({
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  const sections = getSectionsForEvent(event.type);
+  const sections = getSectionsForEvent(event.type, kioskSystemAvailable);
   const holidayEnabled = useHolidayMode(event);
   const holidayChaseEnabled = isHolidayChaseEnabled(event);
   const hasExplicitHolidaySetting =
@@ -1003,8 +1043,8 @@ export default function AdminSettingsHub({
               const durLabel = formatMediaDuration(saved.durationSec ?? null);
               showToast(
                 durLabel
-                  ? `Vidéo optimisée en 1080p H.264 (${sizeSummary} • ${durLabel}).`
-                  : `Vidéo optimisée en 1080p H.264 (${sizeSummary}).`,
+                  ? `Vidéo optimisée en HD H.264 (${sizeSummary} • ${durLabel}).`
+                  : `Vidéo optimisée en HD H.264 (${sizeSummary}).`,
                 'success'
               );
             } else {
@@ -1620,6 +1660,10 @@ export default function AdminSettingsHub({
           </Card>
         </div>
       );
+    }
+
+    if (sectionId === 'poste') {
+      return <KioskSystemPanel onOpenPublicWindow={onOpenPublicWindow} />;
     }
 
     // Section 'exports'

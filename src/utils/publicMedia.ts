@@ -308,7 +308,7 @@ async function saveViaCompanion(
     });
   }
 
-  onProgress?.({ phase: 'converting', percent: 40, label: 'Optimisation 1080p H.264…' });
+  onProgress?.({ phase: 'converting', percent: 40, label: 'Optimisation HD H.264…' });
   const finishRes = await fetch(
     `${endpoint.base}/public-media/upload-finish?cle=${cle}&slot=${encodeURIComponent(id)}&uploadId=${encodeURIComponent(uploadId)}&fileName=${encodeURIComponent(file.name)}`,
     { method: 'POST', cache: 'no-store' }
@@ -335,7 +335,7 @@ async function saveViaCompanion(
       onProgress?.({
         phase: 'converting',
         percent: totalPct,
-        label: convPct > 0 ? `Optimisation 1080p H.264… ${convPct} %` : 'Optimisation 1080p H.264…'
+        label: convPct > 0 ? `Optimisation HD H.264… ${convPct} %` : 'Optimisation HD H.264…'
       });
       continue;
     }

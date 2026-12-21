@@ -1,0 +1,21 @@
+// Permissions minimales pour le compte kiosk (sans mot de passe sudo) :
+// - Gestion du Wi-Fi via NetworkManager (sélection du réseau du lieu ou routeur dédié)
+// - Extinction et redémarrage propres depuis l'interface Admin (Poste Kiosque)
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "kiosk") {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+        return polkit.Result.YES;
+    }
+
+    if (action.id === "org.freedesktop.login1.power-off" ||
+        action.id === "org.freedesktop.login1.power-off-multiple-sessions" ||
+        action.id === "org.freedesktop.login1.reboot" ||
+        action.id === "org.freedesktop.login1.reboot-multiple-sessions") {
+        return polkit.Result.YES;
+    }
+
+    return polkit.Result.NOT_HANDLED;
+});

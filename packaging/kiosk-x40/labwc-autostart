@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export XKB_DEFAULT_LAYOUT=ca
+DATA_DIR="/home/kiosk/.local/share/InsertechEvenements"
+INFO_FILE="$DATA_DIR/stockage.txt"
+
+# Configuration double écran étendu automatique si un téléviseur HDMI est branché
+if command -v wlr-randr >/dev/null 2>&1; then
+  sleep 0.5
+  DISPLAYS_JSON="$(wlr-randr --json 2>/dev/null || true)"
+  if [ -n "$DISPLAYS_JSON" ]; then
+    INTERNAL_OUT="$(printf '%s' "$DISPLAYS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((x["name"] for x in d if x.get("name","").startswith(("eDP","LVDS"))), ""))' 2>/dev/null || true)"
+    EXTERNAL_OUT="$(printf '%s' "$DISPLAYS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((x["name"] for x in d if x.get("name","").startswith(("HDMI","DP"))), ""))' 2>/dev/null || true)"
+    INTERNAL_W="$(printf '%s' "$DISPLAYS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=next((x for x in d if x.get("name","").startswith(("eDP","LVDS"))), None); ms=(o or {}).get("modes",[]); m=next((m for m in ms if m.get("current")), next((m for m in ms if m.get("preferred")), {})); print(m.get("width",1920))' 2>/dev/null || echo 1920)"
+    if [ -n "$INTERNAL_OUT" ] && [ -n "$EXTERNAL_OUT" ]; then
+      wlr-randr --output "$INTERNAL_OUT" --on --pos 0,0 --output "$EXTERNAL_OUT" --on --pos "${INTERNAL_W},0" || true
+    elif [ -n "$INTERNAL_OUT" ]; then
+      wlr-randr --output "$INTERNAL_OUT" --on --pos 0,0 || true
+    fi
+  fi
+fi
+
+# Attendre Caddy (127.0.0.1:8080) — 10 s max
+for _ in $(seq 1 50); do
+  curl -fsS http://127.0.0.1:8080 >/dev/null 2>&1 && break
+  sleep 0.2
+done
+
+# Attendre le compagnon Linux (stockage.txt) — 10 s max
+APP_URL="http://127.0.0.1:8080/"
+for _ in $(seq 1 50); do
+  if [ -s "$INFO_FILE" ]; then
+    COMP_PORT="$(sed -n '1p' "$INFO_FILE" | tr -d '[:space:]')"
+    COMP_KEY="$(sed -n '2p' "$INFO_FILE" | tr -d '[:space:]')"
+    if [ -n "$COMP_PORT" ] && [ -n "$COMP_KEY" ]; then
+      APP_URL="http://127.0.0.1:8080/?stockage=${COMP_PORT}&cle=${COMP_KEY}"
+      break
+    fi
+  fi
+  sleep 0.2
+done
+
+exec chromium \
+  --ozone-platform=wayland \
+  --lang=fr-CA \
+  --autoplay-policy=no-user-gesture-required \
+  --ignore-gpu-blocklist \
+  --enable-features=AcceleratedVideoDecodeLinuxGL \
+  --disable-background-timer-throttling \
+  --disable-renderer-backgrounding \
+  --disable-backgrounding-occluded-windows \
+  --no-first-run \
+  --noerrdialogs \
+  --disable-infobars \
+  --disable-session-crashed-bubble \
+  --check-for-update-interval=31536000 \
+  --app="$APP_URL"

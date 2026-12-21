@@ -605,6 +605,13 @@ button:disabled {
   backdrop-filter: blur(8px) saturate(1.12);
 }
 
+/* Sur l'Écran Public, garder l'aspect translucide givré sans recalculer un flou GPU 60 FPS derrière les flocons et la vidéo */
+.public-screen-surface .surface-card,
+.public-screen-surface .holiday-frosted-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* Surface vidéo dédiée sur l'Écran Public : opaque, sans backdrop-filter pour préserver le décodage matériel */
 .public-video-surface {
   background: var(--app-card);

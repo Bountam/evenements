@@ -1,0 +1,20 @@
+[Unit]
+Description=Insertech Événements — Service compagnon local (SQLite, LAN, ffmpeg, contrôles système X40)
+After=network-online.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+User=kiosk
+Group=kiosk
+WorkingDirectory=/opt/evenements
+Environment=HOME=/home/kiosk
+Environment=XDG_RUNTIME_DIR=/run/user/1001
+Environment=PATH=/opt/evenements:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/evenements/InsertechEvenements-linux-x64 --headless --port=47615 --data-dir=/home/kiosk/.local/share/InsertechEvenements
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

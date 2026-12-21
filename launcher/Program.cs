@@ -18,8 +18,42 @@ namespace InsertechEvenements
         const uint ES_DISPLAY_REQUIRED = 0x00000002u;
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            bool headless = false;
+            string customDataDir = null;
+            int customPort = 47615;
+
+            if (args != null)
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    string a = args[i] ?? "";
+                    if (a == "--headless" || a == "--companion")
+                    {
+                        headless = true;
+                    }
+                    else if (a.StartsWith("--data-dir=", StringComparison.Ordinal))
+                    {
+                        customDataDir = a.Substring("--data-dir=".Length).Trim();
+                    }
+                    else if (a.StartsWith("--port=", StringComparison.Ordinal))
+                    {
+                        if (int.TryParse(a.Substring("--port=".Length).Trim(), out int parsedPort) &&
+                            parsedPort > 0 && parsedPort < 65535)
+                        {
+                            customPort = parsedPort;
+                        }
+                    }
+                }
+            }
+
+            if (headless)
+            {
+                RunHeadlessCompanion(customDataDir, customPort);
+                return;
+            }
+
             bool keepAwakeWindows = false;
             try
             {
@@ -29,10 +63,9 @@ namespace InsertechEvenements
                     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
                     keepAwakeWindows = true;
                 }
-                string appDataDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "InsertechEvenements"
-                );
+                string appDataDir = string.IsNullOrWhiteSpace(customDataDir)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InsertechEvenements")
+                    : Path.GetFullPath(customDataDir);
                 Directory.CreateDirectory(appDataDir);
 
                 // Sur Linux (Debian/Ubuntu/Mint), extraire l'icône et enregistrer l'entrée Freedesktop (.desktop)
@@ -91,6 +124,35 @@ namespace InsertechEvenements
                     try { SetThreadExecutionState(ES_CONTINUOUS); } catch { }
                 }
             }
+        }
+
+        static void RunHeadlessCompanion(string customDataDir, int port)
+        {
+            string appDataDir = string.IsNullOrWhiteSpace(customDataDir)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InsertechEvenements")
+                : Path.GetFullPath(customDataDir);
+            Directory.CreateDirectory(appDataDir);
+
+            using var stopEvent = new ManualResetEventSlim(false);
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                stopEvent.Set();
+            };
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => stopEvent.Set();
+
+            using var companion = new StorageCompanion(appDataDir, port);
+            companion.Start();
+
+            string infoPath = CompanionInfoPath(appDataDir);
+            string tmpPath = infoPath + ".tmp";
+            File.WriteAllText(tmpPath, companion.Port + "\n" + companion.Token, new UTF8Encoding(false));
+            File.Move(tmpPath, infoPath, true);
+
+            Console.WriteLine($"Insertech Compagnon actif sur 127.0.0.1:{companion.Port} ({appDataDir})");
+            stopEvent.Wait();
+
+            try { File.Delete(infoPath); } catch { }
         }
 
         static string CompanionInfoPath(string appDataDir) => Path.Combine(appDataDir, "stockage.txt");

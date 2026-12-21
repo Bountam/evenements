@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+  </core>
+
+  <keyboard>
+    <default />
+    <repeatRate>35</repeatRate>
+    <repeatDelay>300</repeatDelay>
+  </keyboard>
+
+  <windowRules>
+    <!-- Fenêtre Écran Public (télé HDMI) : plein écran automatique sans bordure -->
+    <windowRule title="*Écran Public — Insertech*">
+      <action name="ToggleFullscreen" />
+      <action name="ToggleDecorations" />
+    </windowRule>
+
+    <!-- Fenêtre principale Régie Admin : maximisée proprement sur le portable -->
+    <windowRule identifier="chromium">
+      <action name="ToggleMaximize" />
+    </windowRule>
+  </windowRules>
+</labwc_config>

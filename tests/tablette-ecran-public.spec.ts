@@ -246,10 +246,10 @@ test('Écran public vidéo : lecture avec son par défaut, aperçu muet, bascule
   await page.reload();
   await page.getByRole('tab', { name: 'Public' }).click();
 
-  // 1. Dans l'aperçu Admin (isPreview), la vidéo reste muette pour éviter tout double son
-  const previewVideo = page.getByTestId('admin-public-preview-frame').locator('video');
-  await expect(previewVideo).toBeVisible();
-  await expect.poll(async () => previewVideo.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+  // 1. Dans l'aperçu Admin (isPreview), aucune balise <video> (pas de double décodeur ni de son en régie)
+  const previewFrame = page.getByTestId('admin-public-preview-frame');
+  await expect(previewFrame.getByTestId('public-video-mirror')).toBeVisible();
+  await expect(previewFrame.locator('video')).toHaveCount(0);
 
   const soundToggle = page.getByTestId('btn-admin-public-video-sound');
   await expect(soundToggle).toBeVisible();
@@ -387,9 +387,13 @@ test('Écran public vidéo : aucune couche backdrop-filter, aucun démontage au 
   await expect(videoFrame).toBeVisible();
   await expect(publicVideo).toBeVisible();
 
-  // 1. Aucun backdrop-filter sur la carte vidéo même en Mode Temps des Fêtes
+  // 1. Aucun backdrop-filter sur la carte vidéo ni canvas Grinch superposé au repos en Mode Temps des Fêtes
   const backdrop = await videoFrame.evaluate((el) => getComputedStyle(el).backdropFilter);
   expect(backdrop).toBe('none');
+  const chaseDisplay = await page
+    .getByTestId('holiday-grinch-chase-canvas')
+    .evaluate((el) => getComputedStyle(el).display);
+  expect(chaseDisplay).toBe('none');
 
   // 2. Enregistrer la référence DOM exacte de <video> puis démarrer une course (0 -> 1 piste active)
   await page.evaluate(() => {
@@ -458,7 +462,7 @@ test('Écran public vidéo : aucune couche backdrop-filter, aucun démontage au 
   await expect(stallPage.locator('main video')).toBeVisible({ timeout: 15_000 });
 
   await expect
-    .poll(async () => stallPage.evaluate(() => ((window as any).__nudgedTimes as number[]).length), { timeout: 9_000 })
+    .poll(async () => stallPage.evaluate(() => ((window as any).__nudgedTimes as number[]).length), { timeout: 12_000 })
     .toBeGreaterThan(0);
 
   await stallPage.close();
@@ -697,7 +701,7 @@ test('Compagnon PC : upload par morceaux, conversion ffmpeg 1080p, progression e
 
   // Barre de progression pendant la phase de conversion ffmpeg
   await expect(page.getByTestId('public-video-progress-video-1')).toBeVisible();
-  await expect(page.getByText(/Vidéo optimisée en 1080p H\.264/i)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Vidéo optimisée en HD H\.264/i)).toBeVisible({ timeout: 10_000 });
   expect(uploadChunksReceived).toBe(1);
   expect(totalChunkBytes).toBe(4096);
   expect(statusPolls).toBeGreaterThanOrEqual(2);

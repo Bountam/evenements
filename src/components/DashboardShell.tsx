@@ -617,7 +617,7 @@ export default function DashboardShell({
       {/* EN-TÊTE ÉCRAN PUBLIC (Kiosque adaptatif clair / sombre, lisible à distance) */}
       {/* ==================================================================== */}
       {isPublicView ? (
-        <header className="relative shrink-0 bg-app-header border-b-2 border-primary/60 px-3 sm:px-5 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm backdrop-blur-xs z-40">
+        <header className="relative shrink-0 bg-app-header border-b-2 border-primary/60 px-3 sm:px-5 pb-2 pt-[calc(0.5rem+var(--app-safe-top))] flex items-center justify-between gap-4 shadow-sm z-40">
           {holidayEnabled && <HolidayGarlandBar variant="public" />}
           {/* Logo Insertech officiel + Titre & méta sur 1 ligne */}
           <div className="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
@@ -927,7 +927,7 @@ export default function DashboardShell({
         return (
           <div className="relative z-10 flex-1 min-h-0 flex flex-col court:flex-row">
             {hasInternalScroll ? (
-              <main className={`flex-1 min-h-0 overflow-hidden w-full ${mainSpacing} ${holidayEnabled ? 'holiday-glass-surface' : ''}`}>
+              <main className={`flex-1 min-h-0 overflow-hidden w-full ${mainSpacing} ${holidayEnabled ? 'holiday-glass-surface' : ''} ${isPublicView ? 'public-screen-surface' : ''}`}>
                 {innerContent}
               </main>
             ) : (

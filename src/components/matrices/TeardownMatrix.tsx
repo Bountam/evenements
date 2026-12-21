@@ -2549,7 +2549,7 @@ function PublicParticipantsTicker({ participants, prizes }: PublicParticipantsTi
 
   if (sorted.length === 0) {
     return (
-      <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header backdrop-blur-xs border border-app-card-border shadow-sm flex items-center justify-center px-4 text-kiosk-caption font-semibold text-app-text-muted">
+      <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header border border-app-card-border shadow-sm flex items-center justify-center px-4 text-kiosk-caption font-semibold text-app-text-muted">
         <Sparkles size={14} className="text-app-primary-ink mr-2 animate-pulse" />
         <span>Soyez le premier participant à relever le défi et inscrire votre nom au classement !</span>
       </div>
@@ -2560,7 +2560,7 @@ function PublicParticipantsTicker({ participants, prizes }: PublicParticipantsTi
   const displayItems = sorted.length < 8 ? [...sorted, ...sorted, ...sorted, ...sorted] : [...sorted, ...sorted];
 
   return (
-    <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header border border-app-card-border shadow-md backdrop-blur-xs flex items-center overflow-hidden">
+    <div data-public-ticker="true" className="shrink-0 h-[clamp(3rem,4.5dvh,4.5rem)] rounded-2xl bg-app-header border border-app-card-border shadow-md flex items-center overflow-hidden">
       {/* Badge fixe gauche sans fond opaque pour laisser transparaître le givre */}
       <div className="shrink-0 h-full flex items-center pl-2.5 sm:pl-3.5 pr-3 z-20 border-r border-app-card-border/50">
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-app-primary-soft border border-primary/40 text-app-primary-ink font-display font-black text-kiosk-caption shadow-sm">

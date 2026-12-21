@@ -275,7 +275,18 @@ function PublicEngagementShowcase({
   }, [pinnedQuerySlide, isMirroringLiveMaster, slides.length]);
 
   const activeVideoUrl =
-    !isMirroringLiveMaster && (currentSlide === 'video-1' || currentSlide === 'video-2') ? videoUrls[currentSlide] : null;
+    !isPreview && !isMirroringLiveMaster && (currentSlide === 'video-1' || currentSlide === 'video-2')
+      ? videoUrls[currentSlide]
+      : null;
+
+  // Signaler au thème festif qu'une vraie vidéo est active (reporte la poursuite Grinch pendant la lecture)
+  useEffect(() => {
+    if (isPreview || isMirroringLiveMaster || typeof document === 'undefined') return;
+    document.documentElement.dataset.publicVideoPlaying = activeVideoUrl ? 'true' : 'false';
+    return () => {
+      document.documentElement.dataset.publicVideoPlaying = 'false';
+    };
+  }, [activeVideoUrl, isPreview, isMirroringLiveMaster]);
 
   // Écouter l'état diffusé par l'instance maître (lorsqu'on est en mode aperçu ou mobile)
   useEffect(() => {
@@ -534,9 +545,14 @@ function PublicEngagementShowcase({
     advanceSlide
   ]);
 
-  // Moniteur de fluidité continu : détecte un gel en milieu de lecture et relance le décodeur sans bloquer l'écran
+  // Moniteur de fluidité continu et patient : n'interrompt jamais un tamponnage normal
   useEffect(() => {
     if (!activeVideoUrl || isMirroringLiveMaster || isPreview) return;
+    const STALL_RESUME_MS = 3000;
+    const STALL_NUDGE_MS = 6000;
+    const STALL_RELOAD_MS = 12000;
+    const STALL_SKIP_MS = 18000;
+
     const healthTimer = window.setInterval(() => {
       const el = videoRef.current;
       if (!el || el.ended) return;
@@ -552,6 +568,14 @@ function PublicEngagementShowcase({
       }
 
       const stuckMs = Date.now() - lastTimeAdvanceAtRef.current;
+      if (el.paused) {
+        if (stuckMs >= STALL_RESUME_MS) {
+          lastTimeAdvanceAtRef.current = Date.now();
+          tryPlayVideoRef.current(el);
+        }
+        return;
+      }
+
       if (el.readyState === 0) {
         if (stuckMs >= 20_000 && slides.length > 1 && !pinnedQuerySlide) {
           advanceSlide();
@@ -559,27 +583,55 @@ function PublicEngagementShowcase({
         return;
       }
 
-      if (stuckMs < 2500) return;
-
       const attempt = stallRecoveryAttemptsRef.current;
+
+      // En cours de tamponnage (readyState < 3), ne jamais interrompre avec un micro-seek ou reload précoce
+      if (el.readyState < 3) {
+        if (attempt === 0 && stuckMs >= STALL_RELOAD_MS) {
+          stallRecoveryAttemptsRef.current = 1;
+          lastTimeAdvanceAtRef.current = Date.now();
+          pendingResumeTimeRef.current = el.currentTime > 0.5 ? el.currentTime : null;
+          try {
+            el.load();
+          } catch {
+            // Ignorer
+          }
+          tryPlayVideoRef.current(el);
+        } else if (attempt >= 1 && stuckMs >= STALL_SKIP_MS) {
+          stallRecoveryAttemptsRef.current = 0;
+          lastTimeAdvanceAtRef.current = Date.now();
+          if (slides.length > 1 && !pinnedQuerySlide) {
+            advanceSlide();
+          } else {
+            pendingResumeTimeRef.current = null;
+            try {
+              el.currentTime = 0;
+              el.load();
+            } catch {
+              // Ignorer
+            }
+            tryPlayVideoRef.current(el);
+          }
+        }
+        return;
+      }
+
+      if (stuckMs < STALL_NUDGE_MS) return;
+
       if (attempt === 0) {
         stallRecoveryAttemptsRef.current = 1;
         lastTimeAdvanceAtRef.current = Date.now();
-        if (el.paused) {
-          tryPlayVideoRef.current(el);
-        } else {
-          const dur = el.duration;
-          const nextT =
-            Number.isFinite(dur) && dur > 0.3
-              ? Math.min(dur - 0.15, el.currentTime + 0.12)
-              : el.currentTime + 0.12;
-          try {
-            el.currentTime = nextT;
-          } catch {
-            // Seek ignoré si non cherchable
-          }
-          tryPlayVideoRef.current(el);
+        const dur = el.duration;
+        const nextT =
+          Number.isFinite(dur) && dur > 0.3
+            ? Math.min(dur - 0.15, el.currentTime + 0.1)
+            : el.currentTime + 0.1;
+        try {
+          el.currentTime = nextT;
+        } catch {
+          // Seek ignoré si non cherchable
         }
+        tryPlayVideoRef.current(el);
       } else if (attempt === 1) {
         stallRecoveryAttemptsRef.current = 2;
         lastTimeAdvanceAtRef.current = Date.now();
@@ -715,7 +767,11 @@ function PublicEngagementShowcase({
 
           <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-app-card/90 border border-app-primary-soft-border text-app-primary-ink text-xs font-bold shadow-xs">
             <Monitor size={13} aria-hidden="true" />
-            <span>Lecture en cours sur l'Écran Public</span>
+            <span>
+              {isMirroringLiveMaster
+                ? "Lecture en cours sur l'Écran Public"
+                : "Aperçu vidéo — lecture sur l'Écran Public"}
+            </span>
           </div>
 
           <div className="absolute inset-x-0 bottom-0 bg-app-card/95 border-t border-app-card-border px-3 py-2 flex flex-col gap-1.5">
@@ -745,7 +801,7 @@ function PublicEngagementShowcase({
   };
 
   const renderVideoSlide = (slotId: PublicMediaSlotId) => {
-    if (isMirroringLiveMaster) {
+    if (isPreview || isMirroringLiveMaster) {
       return renderVideoMirror(slotId);
     }
     const url = videoUrls[slotId];
@@ -798,13 +854,14 @@ function PublicEngagementShowcase({
               markVideoActive();
               tryPlayVideoRef.current(el);
             }}
-            onLoadedData={(e) => {
+            onLoadedData={() => {
               markVideoActive();
-              tryPlayVideoRef.current(e.currentTarget);
             }}
             onCanPlay={(e) => {
               markVideoActive();
-              tryPlayVideoRef.current(e.currentTarget);
+              if (e.currentTarget.paused) {
+                tryPlayVideoRef.current(e.currentTarget);
+              }
             }}
             onPlay={() => {
               markVideoActive();

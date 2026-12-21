@@ -1,0 +1,9 @@
+http://127.0.0.1:8080 {
+    root * /opt/evenements/dist
+
+    @no_cache path /index.html /sw.js
+    header @no_cache Cache-Control "no-cache"
+
+    try_files {path} /index.html
+    file_server
+}
