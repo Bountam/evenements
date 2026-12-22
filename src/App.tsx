@@ -24,12 +24,13 @@ import type { TabBadge } from './components/shared/TabSwitcher';
 import GenericMatrix from './components/matrices/GenericMatrix';
 import InstallFestMatrix from './components/matrices/InstallFestMatrix';
 import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './utils/installFest';
-import { readXlsxFirstSheet } from './utils/excel';
 import { showToast } from './components/shared/Toast';
 import MobileInstallModal from './components/shared/MobileInstallModal';
 import UpdateModal from './components/shared/UpdateModal';
 import ImpactReportModal from './components/shared/ImpactReportModal';
+import ImportPreviewModal from './components/shared/ImportPreviewModal';
 import OfflineGuidesLibraryModal from './components/shared/OfflineGuidesLibraryModal';
+import { parseImportFile, type ImportCommitResult, type ImportPreviewBundle } from './utils/universalImport';
 import ScrollZone from './components/shared/ScrollZone';
 import Modal from './components/shared/Modal';
 import { readJoinCodeFromUrl, clearJoinCodeFromUrl } from './utils/joinLink';
@@ -78,13 +79,13 @@ import PanneauHote from './components/reseau/PanneauHote';
 import PanneauTablette, { TEXTE_NAVIGATEUR } from './components/reseau/PanneauTablette';
 import RejoindreEvenement, { rejoindreAvecLien, TEXTE_QR_INCONNU } from './components/tablette/RejoindreEvenement';
 import { parseJoinLink } from './utils/joinLink';
-import { escapeCsvCell, escapeLatex, sanitizeFileName, clampNumber } from './utils/security';
+import { escapeCsvCell, escapeLatex, sanitizeFileName } from './utils/security';
 import { 
   History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, Sparkles, Wifi, Share2, AlertTriangle, Download, Smartphone, RefreshCw, HandHeart, CheckCircle2, Monitor, Maximize2
 } from 'lucide-react';
 import { formatTime } from './components/shared/Stopwatch';
 import { getRaffleDraws } from './utils/raffle';
-import { CONTACT_EXPORT_HEADER, CONTACT_IMPORT_IGNORED, contactExportCells, protectFormula, readContact } from './utils/contact';
+import { CONTACT_EXPORT_HEADER, contactExportCells, protectFormula, readContact } from './utils/contact';
 
 // Fenêtre dédiée à l'écran public (ouverte avec ?vue=public) : toujours verrouillée sur l'onglet public
 const IS_PUBLIC_WINDOW =
@@ -404,29 +405,7 @@ export default function App() {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
   const [kioskUpdaterAvailable, setKioskUpdaterAvailable] = useState<boolean>(false);
   const [isTriggeringX40Update, setIsTriggeringX40Update] = useState<boolean>(false);
-  const [importValidation, setImportValidation] = useState<{
-    fileName: string;
-    eventData: {
-      name: string;
-      type: 'reparothon' | 'kiosque_concours' | 'communaute_pratique';
-      date: string;
-      location: string;
-      partner?: string;
-      place?: string;
-      extraData?: Record<string, any>;
-      tickets: any[];
-      participants: any[];
-      attendees: any[];
-      technicians: any[];
-    };
-    conflicts: Array<{
-      row: number;
-      cell: string;
-      severity: 'error' | 'warning';
-      message: string;
-      actionTaken: string;
-    }>;
-  } | null>(null);
+  const [importBundle, setImportBundle] = useState<ImportPreviewBundle | null>(null);
 
   useEffect(() => {
     // S'abonner aux changements de statut réseau et aux versions des tablettes
@@ -1015,586 +994,36 @@ export default function App() {
     setShowImpactReportModal(true);
   };
 
-  // IMPORTER LES DONNÉES DEPUIS UN FICHIER JSON
-  const handleImportData = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // IMPORTATION UNIFIÉE (Odoo .xlsx/.csv, JSON simple & multi-événements, Excel/CSV, Markdown, LaTeX)
+  const handleUnifiedImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (eventReader) => {
-      try {
-        const data = JSON.parse(eventReader.target?.result as string);
-        if (!data.event || !data.event.id || !data.event.type) {
-          showToast('Format de fichier de sauvegarde invalide.', 'error');
-          return;
-        }
-
-        const importedEvent: EventSettings = data.event;
-
-        await db.transaction('rw', [db.events, db.tickets, db.technicians, db.participants, db.attendees], async () => {
-          // Écraser ou ajouter l'événement
-          await db.events.put(importedEvent);
-
-          // Nettoyer d'abord les anciennes données de cet eventId si existantes
-          await db.tickets.where('eventId').equals(importedEvent.id).delete();
-          await db.technicians.where('eventId').equals(importedEvent.id).delete();
-          await db.participants.where('eventId').equals(importedEvent.id).delete();
-          await db.attendees.where('eventId').equals(importedEvent.id).delete();
-
-          // Insérer les listes importées
-          if (data.tickets && data.tickets.length > 0) await db.tickets.bulkPut(data.tickets);
-          if (data.technicians && data.technicians.length > 0) await db.technicians.bulkPut(data.technicians);
-          if (data.participants && data.participants.length > 0) await db.participants.bulkPut(data.participants);
-          if (data.attendees && data.attendees.length > 0) await db.attendees.bulkPut(data.attendees);
-        });
-
-        // Définir comme actif
-        localStorage.setItem('insertech_active_event_id', importedEvent.id);
-        setActiveEvent(importedEvent);
-        
-        if (importedEvent.type === 'reparothon' || importedEvent.type === 'install_fest_linux') {
-          setCurrentTab('accueil');
-        } else if (importedEvent.type === 'kiosque_concours') {
-          setCurrentTab('pistes');
-        } else {
-          setCurrentTab('enregistrements');
-        }
-
-        await loadPastEvents();
-        notifySync();
-        showToast('Événement importé et restauré avec succès.', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast("Erreur lors de la lecture du fichier. Assurez-vous qu'il s'agit bien d'un JSON valide.", 'error');
-      }
-    };
-    reader.readAsText(file);
+    const existingEvents = await db.events.toArray();
+    const bundle = await parseImportFile(file, existingEvents);
+    setImportBundle(bundle);
   };
 
-  const handleUniversalImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const fileExtension = file.name.split('.').pop()?.toLowerCase() || '';
-    const reader = new FileReader();
-
-    reader.onload = async (evt) => {
-      let content = '';
-      let excelRows: any[][] | null = null;
-
-      if (fileExtension === 'xlsx' || fileExtension === 'xls') {
-        try {
-          const arrayBuffer = evt.target?.result as ArrayBuffer;
-          excelRows = await readXlsxFirstSheet(arrayBuffer);
-        } catch (err) {
-          showToast("Erreur lors de la lecture du fichier Excel.", "error");
-          return;
-        }
-      } else {
-        content = evt.target?.result as string;
-        if (!content) return;
-      }
-
-      let title = sanitizeFileName(file.name.replace(/\.[^/.]+$/, "")) || "Événement Importé";
-      let type: 'reparothon' | 'kiosque_concours' | 'communaute_pratique' = 'communaute_pratique';
-      let date = new Date().toISOString().split('T')[0];
-      let location = "En ligne";
-      let partner = "";
-      let place = "";
-      
-      let tickets: any[] = [];
-      let participants: any[] = [];
-      let attendees: any[] = [];
-      let technicians: any[] = [];
-      const conflicts: Array<{ row: number; cell: string; severity: 'error' | 'warning'; message: string; actionTaken: string }> = [];
-
-      const eventId = 'evt-' + Math.random().toString(36).substring(2, 11);
-
-      let rawRows: string[][] = [];
-      if (excelRows) {
-        rawRows = excelRows.map(row => row.map(cell => cell !== undefined && cell !== null ? String(cell).trim() : ''));
-      } else if (fileExtension === 'csv') {
-        const lines = content.split(/\r?\n/).filter(l => l.trim().length > 0);
-        if (lines.length > 0) {
-          const delimiter = lines[0].includes(';') ? ';' : ',';
-          rawRows = lines.map(line => {
-            const result: string[] = [];
-            let current = '';
-            let inQuotes = false;
-            for (let i = 0; i < line.length; i++) {
-              const char = line[i];
-              if (char === '"') {
-                inQuotes = !inQuotes;
-              } else if (char === delimiter && !inQuotes) {
-                result.push(current.trim());
-                current = '';
-              } else {
-                current += char;
-              }
-            }
-            result.push(current.trim());
-            return result;
-          });
-        }
-      } else if (fileExtension === 'md') {
-        const lines = content.split('\n');
-        for (const line of lines) {
-          if (line.startsWith('# ')) {
-            title = line.replace('# ', '').trim();
-          } else if (line.toLowerCase().includes('**date :**') || line.toLowerCase().includes('**date:**')) {
-            date = line.split(/:/i)[1]?.trim() || date;
-          } else if (line.toLowerCase().includes('**lieu :**') || line.toLowerCase().includes('**lieu:**')) {
-            location = line.split(/:/i)[1]?.trim() || location;
-          } else if (line.toLowerCase().includes('**type :**') || line.toLowerCase().includes('**type:**')) {
-            const rawType = line.split(/:/i)[1]?.toLowerCase() || '';
-            if (rawType.includes('repar') || rawType.includes('répar')) type = 'reparothon';
-            else if (rawType.includes('kiosque') || rawType.includes('concours')) type = 'kiosque_concours';
-          } else if (line.toLowerCase().includes('**partenaire :**') || line.toLowerCase().includes('**partenaire:**')) {
-            partner = line.split(/:/i)[1]?.trim() || '';
-          } else if (line.toLowerCase().includes('**lieu spécifique :**') || line.toLowerCase().includes('**lieu spécifique:**') || line.toLowerCase().includes('**lieu specifique :**') || line.toLowerCase().includes('**lieu specifique:**')) {
-            place = line.split(/:/i)[1]?.trim() || '';
-          }
-        }
-
-        let inTable = false;
-        for (const line of lines) {
-          if (line.includes('|') && line.trim().startsWith('|')) {
-            const cols = line.split('|').map(c => c.trim()).filter(c => c !== '');
-            if (cols.length === 0) continue;
-            if (cols[0].startsWith('---') || cols[0].startsWith(':---')) {
-              inTable = true;
-              continue;
-            }
-            if (!inTable) {
-              const h = cols.map(item => item.toLowerCase());
-              if (h.some(item => item.includes('diagnostic') || item.includes('visiteur'))) {
-                type = 'reparothon';
-              } else if (h.some(item => item.includes('postal') || item.includes('chrono') || item.includes('temps'))) {
-                type = 'kiosque_concours';
-              }
-            } else {
-              rawRows.push(cols);
-            }
-          } else {
-            inTable = false;
-          }
-        }
-      } else if (fileExtension === 'tex' || fileExtension === 'latex') {
-        const lines = content.split('\n');
-        for (const line of lines) {
-          if (line.includes('\\title')) {
-            const match = line.match(/\\title\{([^}]+)\}/);
-            if (match) title = match[1];
-          } else if (line.includes('\\date')) {
-            const match = line.match(/\\date\{([^}]+)\}/);
-            if (match) date = match[1];
-          } else if (line.includes('\\subsection') || line.includes('\\section')) {
-            const raw = line.toLowerCase();
-            if (raw.includes('repar') || raw.includes('répar')) type = 'reparothon';
-            else if (raw.includes('kiosque') || raw.includes('teardown')) type = 'kiosque_concours';
-            
-            const matchLoc = line.match(/Lieu\s*:\s*([^,}]+)/i);
-            if (matchLoc) location = matchLoc[1].trim();
-            const matchPlace = line.match(/Lieu\s+spécifique\s*:\s*([^,}]+)/i) || line.match(/Lieu\s+specifique\s*:\s*([^,}]+)/i);
-            if (matchPlace) place = matchPlace[1].trim();
-            const matchPartner = line.match(/Partenaire\s*:\s*([^,}]+)/i);
-            if (matchPartner) partner = matchPartner[1].trim();
-          }
-        }
-
-        let inTabular = false;
-        for (const line of lines) {
-          if (line.includes('\\begin{tabular}')) {
-            inTabular = true;
-            continue;
-          }
-          if (line.includes('\\end{tabular}')) {
-            inTabular = false;
-            continue;
-          }
-
-          if (inTabular) {
-            if (line.includes('&') && !line.trim().startsWith('%')) {
-              const cols = line.replace(/\\\\$/, '').split('&').map(c => c.replace(/\\hline/, '').trim());
-              if (cols[0].toLowerCase().includes('nom') || cols[0].toLowerCase().includes('visiteur') || cols[0].toLowerCase().includes('participant')) continue;
-              rawRows.push(cols);
-            }
-          }
-        }
-      }
-
-      // Détecteurs d'indices de colonnes dynamiques
-      let idxVisitorName = 0;
-      let idxVisitorEmail = -1;
-      let idxObjectName = 1;
-      let idxCategory = 2;
-      let idxOS = 3;
-      let idxDiagnosis = 4;
-      let idxTechName = 5;
-      let idxTableNumber = -1;
-      let idxStatus = 6;
-      let idxResultRemarks = -1;
-      let idxWeight = -1;
-
-      let idxFirstName = -1;
-      let idxLastName = -1;
-      const contactName = (cols: string[]) =>
-        idxFirstName !== -1 && idxLastName !== -1 ? `${cols[idxFirstName] || ''} ${cols[idxLastName] || ''}`.trim() : '';
-
-      let idxPartName = 0;
-      let idxPartEmail = 1;
-      let idxPartPostal = 2;
-      let idxPartTime = 3;
-
-      let idxAttName = 0;
-      let idxAttEmail = 1;
-      let idxAttPresence = 2;
-      let idxAttNotes = 3;
-      let idxAttFeedbackScore = -1;
-      let idxAttFeedbackText = -1;
-
-      if (rawRows.length > 0 && fileExtension !== 'md' && fileExtension !== 'tex' && fileExtension !== 'latex') {
-        const headersRaw = rawRows[0].map(h => h.toLowerCase().trim());
-        
-        const hasReparothon = headersRaw.some(h => h.includes('diagnostic') || h.includes('visiteur') || h.includes('panne') || h.includes('appareil'));
-        const hasContactColumns = headersRaw.includes('prénom');
-        const hasKiosque = headersRaw.some(h => h.includes('temps') || h.includes('chrono') || (h.includes('postal') && !hasContactColumns) || h.includes('participant'));
-        
-        if (hasReparothon) {
-          type = 'reparothon';
-        } else if (hasKiosque) {
-          type = 'kiosque_concours';
-        } else {
-          type = 'communaute_pratique';
-        }
-
-        headersRaw.forEach((h, index) => {
-          // Colonnes du formulaire de contact commun : prénom et nom sont recombinés, les autres ignorées
-          if (h === 'prénom') { idxFirstName = index; return; }
-          if (h === 'nom') { idxLastName = index; return; }
-          if (CONTACT_IMPORT_IGNORED.has(h)) return;
-          if (h.includes('nom') && (h.includes('visiteur') || h.includes('client') || h.includes('personne'))) idxVisitorName = index;
-          else if (h.includes('courriel') || h.includes('email') || h.includes('mail')) {
-            idxVisitorEmail = index;
-            idxPartEmail = index;
-            idxAttEmail = index;
-          }
-          else if (h.includes('appareil') || h.includes('objet') || h.includes('nom de l') || h.includes('modèle') || h.includes('modele')) idxObjectName = index;
-          else if (h.includes('catégorie') || h.includes('categorie') || h.includes('type d\'appareil')) idxCategory = index;
-          else if (h.includes('système') || h.includes('systeme') || h.includes('os') || h.includes('exploitation')) idxOS = index;
-          else if (h.includes('diagnostic') || h.includes('problème') || h.includes('probleme') || h.includes('panne') || h.includes('description')) idxDiagnosis = index;
-          else if (h.includes('technicien') || h.includes('tech') || h.includes('réparateur') || h.includes('reparateur')) idxTechName = index;
-          else if (h.includes('table')) idxTableNumber = index;
-          else if (h.includes('statut') || h.includes('état') || h.includes('etat') || h.includes('status')) idxStatus = index;
-          else if (h.includes('remarque') || h.includes('résolution') || h.includes('resolution') || h.includes('note de rés') || h.includes('note de res')) idxResultRemarks = index;
-          else if (h.includes('poids') || h.includes('kg') || h.includes('masse')) idxWeight = index;
-
-          if (h.includes('nom') && (h.includes('participant') || h.includes('joueur'))) idxPartName = index;
-          else if (h.includes('postal') || h.includes('code postal')) idxPartPostal = index;
-          else if (h.includes('temps') || h.includes('chrono') || h.includes('ms') || h.includes('score')) idxPartTime = index;
-
-          if (h.includes('nom') && (h.includes('inscrit') || h.includes('membre') || h.includes('présent') || h.includes('present'))) idxAttName = index;
-          else if (h.includes('présence') || h.includes('present') || h.includes('arriv') || h.includes('confirme')) idxAttPresence = index;
-          else if (h.includes('notes') || h.includes('note') || h.includes('remarque')) idxAttNotes = index;
-          else if (h.includes('satisfaction') || h.includes('evaluation') || h.includes('évaluation') || h.includes('score')) idxAttFeedbackScore = index;
-          else if (h.includes('commentaire') || h.includes('avis') || h.includes('rétroaction') || h.includes('feedback')) idxAttFeedbackText = index;
-        });
-      }
-
-      const startIdx = (fileExtension === 'md' || fileExtension === 'tex' || fileExtension === 'latex') ? 0 : 1;
-      const colsLength = rawRows.length > startIdx ? rawRows[startIdx].length : 0;
-
-      if (fileExtension === 'md' || fileExtension === 'tex' || fileExtension === 'latex') {
-        if (type === 'reparothon') {
-          if (colsLength >= 11) {
-            idxVisitorName = 0;
-            idxVisitorEmail = 1;
-            idxObjectName = 2;
-            idxCategory = 3;
-            idxOS = 4;
-            idxDiagnosis = 5;
-            idxTechName = 6;
-            idxTableNumber = 7;
-            idxStatus = 8;
-            idxResultRemarks = 9;
-            idxWeight = 10;
-          } else {
-            idxVisitorName = 0;
-            idxObjectName = 1;
-            idxCategory = 2;
-            idxOS = 3;
-            idxDiagnosis = 4;
-            idxTechName = 5;
-            idxStatus = 6;
-          }
-        } else if (type === 'kiosque_concours') {
-          idxPartName = 0;
-          idxPartEmail = 1;
-          idxPartPostal = 2;
-          idxPartTime = 3;
-        } else {
-          idxAttName = 0;
-          idxAttEmail = 1;
-          idxAttPresence = 2;
-          idxAttNotes = 3;
-          idxAttFeedbackScore = 4;
-          idxAttFeedbackText = 5;
-        }
-      }
-
-      for (let i = startIdx; i < rawRows.length; i++) {
-        const cols = rawRows[i];
-        if (cols.length === 0 || cols.every(c => !String(c ?? '').trim())) {
-          conflicts.push({
-            row: i + 1,
-            cell: "Ligne",
-            severity: "warning",
-            message: "Ligne vide ou nom manquant détecté.",
-            actionTaken: "Ligne ignorée"
-          });
-          continue;
-        }
-
-        if (type === 'reparothon') {
-          const visitorName = contactName(cols) || cols[idxVisitorName];
-          const visitorEmail = idxVisitorEmail !== -1 ? cols[idxVisitorEmail] || undefined : undefined;
-          let objectName = cols[idxObjectName];
-          let category = cols[idxCategory];
-          let os = cols[idxOS];
-          const diagnosis = cols[idxDiagnosis] || '';
-          const techName = cols[idxTechName] || null;
-          const tableNumber = idxTableNumber !== -1 ? cols[idxTableNumber] || null : null;
-          let status = cols[idxStatus];
-          const resultRemarks = idxResultRemarks !== -1 ? cols[idxResultRemarks] || '' : '';
-          const weightKgRaw = idxWeight !== -1 ? cols[idxWeight] : null;
-          
-          let weightKg = 1.5;
-          if (weightKgRaw) {
-            weightKg = clampNumber(weightKgRaw, 0.05, 50, 1.5);
-          }
-
-          if (!visitorName) {
-            conflicts.push({
-              row: i + 1,
-              cell: "Nom visiteur",
-              severity: "error",
-              message: "Le nom du visiteur est manquant dans cette entrée.",
-              actionTaken: "Ligne rejetée"
-            });
-            continue;
-          }
-
-          if (!objectName) {
-            objectName = "Appareil";
-            conflicts.push({
-              row: i + 1,
-              cell: "Appareil",
-              severity: "warning",
-              message: "Le nom de l'appareil est manquant.",
-              actionTaken: "Remplacé par 'Appareil'"
-            });
-          }
-
-          const rawCat = (category || '').toLowerCase();
-          if (rawCat.includes('tour') || rawCat.includes('fixe') || rawCat.includes('desktop')) category = 'pc_tour';
-          else if (rawCat.includes('cellulaire') || rawCat.includes('téléphone') || rawCat.includes('phone') || rawCat.includes('mobile')) category = 'cellulaire';
-          else if (rawCat.includes('tablette') || rawCat.includes('ipad') || rawCat.includes('tablet')) category = 'tablette';
-          else if (rawCat.includes('portable') || rawCat.includes('laptop') || rawCat.includes('macbook') || !category) {
-            if (category && category !== 'laptop') {
-              conflicts.push({
-                row: i + 1,
-                cell: "Catégorie",
-                severity: "warning",
-                message: `Catégorie '${category}' invalide.`,
-                actionTaken: "Remplacé par 'laptop'"
-              });
-            }
-            category = 'laptop';
-          } else {
-            category = 'autre';
-          }
-
-          const rawOS = (os || '').toLowerCase();
-          if (rawOS.includes('mac') || rawOS.includes('ios') || rawOS.includes('apple')) os = 'mac';
-          else if (rawOS.includes('linux') || rawOS.includes('ubuntu') || rawOS.includes('debian')) os = 'linux';
-          else if (rawOS.includes('windows') || !os) {
-            if (os && os !== 'windows') {
-              conflicts.push({
-                row: i + 1,
-                cell: "OS",
-                severity: "warning",
-                message: `OS '${os}' invalide.`,
-                actionTaken: "Remplacé par 'windows'"
-              });
-            }
-            os = 'windows';
-          } else if (rawOS.includes('aucun') || rawOS.includes('android')) os = 'aucun';
-          else os = 'autre';
-
-          const rawStat = (status || '').toLowerCase();
-          if (rawStat.includes('irrépar') || rawStat.includes('irrepar') || rawStat.includes('non_reparable') || rawStat.includes('non répar') || rawStat.includes('echec') || rawStat.includes('échec') || rawStat.includes('impossible')) status = 'non_reparable';
-          else if (rawStat.includes('réparable') || rawStat.includes('reparable') || rawStat.includes('partiel') || rawStat.includes('semi')) status = 'semi_repare';
-          else if (rawStat.includes('repare') || rawStat.includes('réparé') || rawStat.includes('succes') || rawStat.includes('succès')) status = 'repare';
-          else if (rawStat.includes('abandon') || rawStat.includes('parti')) status = 'abandonne';
-          else if (rawStat.includes('cours') || rawStat.includes('progress')) status = 'en_cours';
-          else if (rawStat.includes('assign')) status = 'assigne';
-          else {
-            if (status && status !== 'en_attente') {
-              conflicts.push({
-                row: i + 1,
-                cell: "Statut",
-                severity: "warning",
-                message: `Statut '${status}' invalide.`,
-                actionTaken: "Défini sur 'en_attente'"
-              });
-            }
-            status = 'en_attente';
-          }
-
-          tickets.push({
-            id: 'tkt-' + Math.random().toString(36).substring(2, 11),
-            eventId,
-            visitorName,
-            visitorEmail,
-            objectName,
-            objectCategory: category,
-            operatingSystem: os,
-            initialDiagnosis: diagnosis,
-            status,
-            assignedTechId: null,
-            assignedTechName: techName,
-            resultRemarks,
-            weightKg,
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          });
-
-          if (techName && !technicians.some(t => t.name.toLowerCase() === techName.toLowerCase())) {
-            technicians.push({
-              id: 'tech-' + Math.random().toString(36).substring(2, 11),
-              eventId,
-              name: techName,
-              specialties: [category],
-              softwareSpecialties: os !== 'aucun' && os !== 'autre' ? [os] : [],
-              status: 'libre',
-              currentTicketId: null,
-              tableNumber,
-              createdAt: Date.now()
-            });
-          }
-        } else if (type === 'kiosque_concours') {
-          const name = contactName(cols) || cols[idxPartName];
-          const email = idxPartEmail !== -1 ? cols[idxPartEmail] || '' : '';
-          const postalCode = idxPartPostal !== -1 ? cols[idxPartPostal] || '' : '';
-          const timeStr = idxPartTime !== -1 ? cols[idxPartTime] : null;
-          let timeMs: number | null = null;
-
-          if (!name) {
-            conflicts.push({
-              row: i + 1,
-              cell: "Nom",
-              severity: "error",
-              message: "Le nom du participant est requis.",
-              actionTaken: "Ligne rejetée"
-            });
-            continue;
-          }
-
-          if (email && !email.includes('@')) {
-            conflicts.push({
-              row: i + 1,
-              cell: "Courriel",
-              severity: "warning",
-              message: `Courriel '${email}' invalide.`,
-              actionTaken: "Courriel vidé"
-            });
-          }
-
-          if (timeStr) {
-            timeMs = parseInt(timeStr);
-            if (isNaN(timeMs)) {
-              timeMs = null;
-              conflicts.push({
-                row: i + 1,
-                cell: "Temps",
-                severity: "warning",
-                message: `Temps '${timeStr}' non numérique.`,
-                actionTaken: "Défini sur aucun"
-              });
-            }
-          }
-
-          participants.push({
-            id: 'p-' + Math.random().toString(36).substring(2, 11),
-            eventId,
-            name,
-            email: email.includes('@') ? email : '',
-            postalCode,
-            timeMs,
-            registeredAt: Date.now()
-          });
-        } else {
-          const name = contactName(cols) || cols[idxAttName];
-          const email = idxAttEmail !== -1 ? cols[idxAttEmail] : undefined;
-          const presenceStr = idxAttPresence !== -1 ? cols[idxAttPresence] : '';
-          const notes = idxAttNotes !== -1 ? cols[idxAttNotes] : undefined;
-          const feedbackScoreRaw = idxAttFeedbackScore !== -1 ? cols[idxAttFeedbackScore] : null;
-          const feedbackText = idxAttFeedbackText !== -1 ? cols[idxAttFeedbackText] : undefined;
-
-          let feedbackScore: number | undefined = undefined;
-          if (feedbackScoreRaw) {
-            feedbackScore = Math.round(clampNumber(feedbackScoreRaw, 1, 5, 5));
-          }
-
-          if (!name) {
-            conflicts.push({
-              row: i + 1,
-              cell: "Nom",
-              severity: "error",
-              message: "Le nom de l'inscrit est requis.",
-              actionTaken: "Ligne rejetée"
-            });
-            continue;
-          }
-
-          attendees.push({
-            id: 'att-' + Math.random().toString(36).substring(2, 11),
-            eventId,
-            name,
-            email: email || undefined,
-            presenceConfirmed: presenceStr?.toLowerCase() === 'oui' || presenceStr?.toLowerCase() === 'true' || presenceStr === '1',
-            notes: notes || undefined,
-            feedbackScore,
-            feedbackText,
-            registeredAt: Date.now()
-          });
-        }
-      }
-
-      setImportValidation({
-        fileName: file.name,
-        eventData: {
-          name: title,
-          type,
-          date,
-          location,
-          partner,
-          place,
-          tickets,
-          participants,
-          attendees,
-          technicians
-        },
-        conflicts
-      });
-    };
-
-    if (fileExtension === 'xlsx' || fileExtension === 'xls') {
-      reader.readAsArrayBuffer(file);
-    } else {
-      reader.readAsText(file);
+  const handleImportCommitted = async (result: ImportCommitResult) => {
+    setImportBundle(null);
+    await loadPastEvents();
+    const parts: string[] = [];
+    if (result.createdCount > 0) {
+      parts.push(`${result.createdCount} événement${result.createdCount > 1 ? 's' : ''} créé${result.createdCount > 1 ? 's' : ''}`);
     }
-    e.target.value = '';
+    if (result.mergedCount > 0) {
+      parts.push(`${result.mergedCount} événement${result.mergedCount > 1 ? 's' : ''} mis à jour`);
+    }
+    const summaryLabel = parts.join(' et ') || 'Importation terminée';
+    showToast(`${summaryLabel} (${result.totalAddedRecords} fiche${result.totalAddedRecords > 1 ? 's' : ''} ajoutée${result.totalAddedRecords > 1 ? 's' : ''}).`, 'success');
+
+    if (result.lastEvent && result.createdCount + result.mergedCount === 1) {
+      handleSelectPastEvent(result.lastEvent);
+    } else if (activeEvent) {
+      const refreshed = await db.events.get(activeEvent.id);
+      if (refreshed) setActiveEvent(refreshed);
+    }
   };
 
   const renderNetModal = () => {
@@ -1725,123 +1154,14 @@ export default function App() {
     );
   };
 
-  const renderImportValidationModal = () => {
-    if (!importValidation) return null;
-    const { fileName, eventData, conflicts } = importValidation;
-    const hasErrors = conflicts.some(c => c.severity === 'error');
-
-    const handleConfirmImport = async () => {
-      const eventId = 'evt-' + Math.random().toString(36).substring(2, 11);
-      const newEvent: EventSettings = {
-        id: eventId,
-        name: eventData.name,
-        type: eventData.type,
-        date: eventData.date,
-        location: eventData.location,
-        partner: eventData.partner,
-        place: eventData.place,
-        extraData: eventData.extraData || undefined,
-        createdAt: Date.now()
-      };
-
-      try {
-        await db.events.add(newEvent);
-        
-        const ticketsWithCorrectId = eventData.tickets.map(t => ({ ...t, eventId }));
-        const techniciansWithCorrectId = eventData.technicians.map(t => ({ ...t, eventId }));
-        const participantsWithCorrectId = eventData.participants.map(p => ({ ...p, eventId }));
-        const attendeesWithCorrectId = eventData.attendees.map(a => ({ ...a, eventId }));
-
-        if (ticketsWithCorrectId.length > 0) await db.tickets.bulkPut(ticketsWithCorrectId);
-        if (techniciansWithCorrectId.length > 0) await db.technicians.bulkPut(techniciansWithCorrectId);
-        if (participantsWithCorrectId.length > 0) await db.participants.bulkPut(participantsWithCorrectId);
-        if (attendeesWithCorrectId.length > 0) await db.attendees.bulkPut(attendeesWithCorrectId);
-
-        await loadPastEvents();
-        notifySync();
-        handleSelectPastEvent(newEvent);
-        setImportValidation(null);
-        showToast(`Événement "${eventData.name}" importé avec succès !`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast("Erreur lors de l'enregistrement de l'événement.", 'error');
-      }
-    };
-
-    return (
-      <Modal
-        isOpen={Boolean(importValidation)}
-        onClose={() => setImportValidation(null)}
-        title={`Résolveur d'Importation : ${fileName}`}
-        icon={AlertCircle}
-        maxWidth="max-w-2xl"
-      >
-        <div className="space-y-5">
-          <p className="text-xs sm:text-sm text-app-text-muted font-sans">
-            Analyse de l'événement : <strong className="text-app-text">{eventData.name}</strong> ({getEventTypeLabel(eventData.type)}).{' '}
-            Date : <strong className="text-app-text">{eventData.date}</strong>. Lieu : <strong className="text-app-text">{eventData.location}</strong>.
-          </p>
-
-          <ScrollZone className="max-h-[50dvh] pr-1 py-2 space-y-4">
-            {conflicts.length === 0 ? (
-              <div className="bg-success-soft border border-success-border p-4 rounded-xl text-center space-y-2">
-                <CheckCircle2 className="text-success mx-auto" size={24} aria-hidden="true" />
-                <p className="text-xs sm:text-sm font-bold text-app-text">Aucune anomalie détectée</p>
-                <p className="text-xs text-app-text-muted font-sans">Les données sont prêtes à être importées sans modification.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold text-app-text">Rapport de validation ({conflicts.length})</h4>
-                <div className="space-y-2">
-                  {conflicts.map((conflict, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-3 rounded-xl border flex items-start gap-3 text-xs ${
-                        conflict.severity === 'error'
-                          ? 'bg-danger-soft border-danger-border text-app-text'
-                          : 'bg-warning-soft border-warning-border text-app-text'
-                      }`}
-                    >
-                      <AlertTriangle
-                        size={16}
-                        className={`shrink-0 mt-0.5 ${conflict.severity === 'error' ? 'text-danger' : 'text-warning'}`}
-                        aria-hidden="true"
-                      />
-                      <div className="space-y-1">
-                        <p className="font-sans font-medium text-app-text">
-                          <span className="font-bold tabular-nums bg-app-card px-1.5 py-0.5 rounded-md text-app-text mr-1.5 border border-app-card-border">
-                            Ligne {conflict.row}
-                          </span>
-                          {conflict.message}
-                        </p>
-                        <p className="text-micro text-app-text-muted">Correction appliquée : {conflict.actionTaken}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </ScrollZone>
-
-          <div className="border-t border-app-card-border pt-4 flex items-center justify-between gap-4">
-            <Button variant="secondary" size="md" onClick={() => setImportValidation(null)}>
-              Annuler
-            </Button>
-
-            {hasErrors ? (
-              <div className="text-right text-xs text-danger font-bold font-sans">
-                Des erreurs critiques empêchent l'importation.
-              </div>
-            ) : (
-              <Button variant="primary" size="md" onClick={handleConfirmImport}>
-                Appliquer et importer ({eventData.tickets.length || eventData.participants.length || eventData.attendees.length} lignes)
-              </Button>
-            )}
-          </div>
-        </div>
-      </Modal>
-    );
-  };
+  const renderImportValidationModal = () => (
+    <ImportPreviewModal
+      bundle={importBundle}
+      existingEvents={pastEvents}
+      onClose={() => setImportBundle(null)}
+      onCommitted={handleImportCommitted}
+    />
+  );
 
   const allKnownEvents = pastEvents.length > 0 ? pastEvents : activeEvent ? [activeEvent] : [];
   const eventSummaries = useAllEventsLiveSummaries(allKnownEvents);
@@ -2034,6 +1354,7 @@ export default function App() {
                     setImpactReportEvent(activeEvent);
                     setShowImpactReportModal(true);
                   }}
+                  onTriggerImport={() => jsonImportRef.current?.click()}
                   onOpenNetModal={() => setShowNetModal(true)}
                   onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
                   onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
@@ -2089,11 +1410,20 @@ export default function App() {
             setRequestedDirectSection(sec);
           }}
         />
+        <input
+          ref={jsonImportRef}
+          id="activeEventImport"
+          type="file"
+          accept={fileAccept('.xlsx,.xls,.csv,.json,.md,.tex,.latex')}
+          onChange={handleUnifiedImport}
+          className="hidden"
+          aria-label="Importer un fichier Odoo, Excel, CSV ou JSON"
+        />
         <EventCreationWizard
           isOpen={showCreationWizard}
           onClose={() => setShowCreationWizard(false)}
           onCreateEvent={handleCreateEvent}
-          onImportEvent={handleUniversalImport}
+          onImportEvent={handleUnifiedImport}
         />
         <ImpactReportModal
           isOpen={showImpactReportModal}
@@ -2369,17 +1699,17 @@ export default function App() {
         ref={jsonImportRef}
         id="jsonImport"
         type="file"
-        accept={fileAccept('.json')}
-        onChange={handleImportData}
+        accept={fileAccept('.xlsx,.xls,.csv,.json,.md,.tex,.latex')}
+        onChange={handleUnifiedImport}
         className="hidden"
-        aria-label="Restaurer une sauvegarde JSON"
+        aria-label="Importer un fichier Odoo, Excel, CSV ou JSON"
       />
 
       <EventCreationWizard
         isOpen={showCreationWizard}
         onClose={() => setShowCreationWizard(false)}
         onCreateEvent={handleCreateEvent}
-        onImportEvent={handleUniversalImport}
+        onImportEvent={handleUnifiedImport}
       />
 
       <VolunteerSurveyModal isOpen={showHomeVolunteerModal} onClose={() => setShowHomeVolunteerModal(false)} />

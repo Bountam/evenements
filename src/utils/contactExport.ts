@@ -41,9 +41,34 @@ export async function buildAllContactsRows(): Promise<string[][]> {
     if (!event) return;
     rows.push({ at, cells: [event.name, event.date, sourceOf(record, event), ...contactExportCells(readContact(record)), isoDate(at)] });
   };
+  const linkedAttendeeIds = new Set<string>(
+    tickets
+      .map((t) => t.extraData?.preRegisteredAttendeeId)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  );
+  const seenTicketPersonKeys = new Set<string>();
+
   participants.forEach((p) => add(p, p.registeredAt));
-  tickets.forEach((t) => add(t, t.createdAt));
-  attendees.forEach((a) => add(a, a.registeredAt));
+  tickets.forEach((t) => {
+    // Éviter le double export si un préinscrit ou un lot dépose plusieurs appareils dans le même événement
+    const preId = typeof t.extraData?.preRegisteredAttendeeId === 'string' ? t.extraData.preRegisteredAttendeeId : '';
+    const batchId = typeof t.extraData?.batchId === 'string' ? t.extraData.batchId : '';
+    const dedupKey = preId
+      ? `${t.eventId}|pre:${preId}`
+      : batchId
+        ? `${t.eventId}|lot:${batchId}`
+        : '';
+    if (dedupKey) {
+      if (seenTicketPersonKeys.has(dedupKey)) return;
+      seenTicketPersonKeys.add(dedupKey);
+    }
+    add(t, t.createdAt);
+  });
+  attendees.forEach((a) => {
+    if (a.extraData?.odooStatus === 'Annulé') return;
+    if (linkedAttendeeIds.has(a.id)) return;
+    add(a, a.registeredAt);
+  });
   return rows.sort((a, b) => b.at - a.at).map((r) => r.cells.map((c) => protectFormula(c)));
 }
 

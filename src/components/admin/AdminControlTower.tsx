@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Download,
   EllipsisVertical,
+  FileSpreadsheet,
   HandHeart,
+  HardDriveDownload,
   Layers,
   LayoutGrid,
   LogOut,
@@ -48,6 +50,9 @@ import EmptyState from '../shared/EmptyState';
 import MoreMenu from '../shared/MoreMenu';
 import ScrollZone from '../shared/ScrollZone';
 import { confirmDialog } from '../shared/ConfirmDialog';
+import { showToast } from '../shared/Toast';
+import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { downloadMultiEventBackup } from '../../utils/backupFile';
 
 interface AdminControlTowerProps {
   events: EventSettings[];
@@ -405,6 +410,7 @@ export default function AdminControlTower({
                   </Button>
                   <Button
                     size="sm"
+                    data-testid="btn-tower-import-file"
                     onClick={() => {
                       close();
                       onTriggerJsonImport();
@@ -412,8 +418,53 @@ export default function AdminControlTower({
                     className="w-full !justify-start"
                   >
                     <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Importer un événement / JSON</span>
+                    <span>Importer (Odoo, Excel, JSON…)</span>
                   </Button>
+                  {events.length > 0 && (
+                    <>
+                      <Button
+                        size="sm"
+                        data-testid="btn-tower-export-odoo"
+                        onClick={async () => {
+                          close();
+                          try {
+                            const res = await exportEventsToOdoo(
+                              events.map((e) => e.id),
+                              'xlsx'
+                            );
+                            if (res.status === 'enregistre') {
+                              showToast(`Export Odoo (${res.eventCount} événement${res.eventCount > 1 ? 's' : ''}) : ${res.fileName}`, 'success');
+                            }
+                          } catch {
+                            showToast("Erreur lors de l'export Odoo.", 'error');
+                          }
+                        }}
+                        className="w-full !justify-start"
+                      >
+                        <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
+                        <span>Exporter vers Odoo (.xlsx)</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        data-testid="btn-tower-backup-json"
+                        onClick={async () => {
+                          close();
+                          try {
+                            const res = await downloadMultiEventBackup(events.map((e) => e.id));
+                            if (res.status === 'enregistre') {
+                              showToast(`Sauvegarde complète (${res.count} événements) : ${res.fileName}`, 'success');
+                            }
+                          } catch {
+                            showToast('Erreur lors de la sauvegarde JSON.', 'error');
+                          }
+                        }}
+                        className="w-full !justify-start"
+                      >
+                        <HardDriveDownload size={14} className="text-app-primary-ink" aria-hidden="true" />
+                        <span>Sauvegarde JSON (tous les événements)</span>
+                      </Button>
+                    </>
+                  )}
                   <Button
                     size="sm"
                     onClick={() => {

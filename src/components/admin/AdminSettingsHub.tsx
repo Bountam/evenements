@@ -85,7 +85,8 @@ import {
 import { getContestPrizes, serializeContestPrizes } from '../../utils/prizes';
 import { DEFAULT_DISTROS, getEventDistros } from '../../utils/installFest';
 import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
-import type { FileBackupState } from '../../utils/backupFile';
+import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { downloadMultiEventBackup, type FileBackupState } from '../../utils/backupFile';
 import type { SqliteBackupStatus } from '../../utils/sqliteBackup';
 import TabletPinSettings from '../tablette/TabletPinSettings';
 import RestartersSettingsCard from './RestartersSettingsCard';
@@ -112,6 +113,7 @@ interface AdminSettingsHubProps {
   onSaveEvent: (updated: EventSettings) => Promise<void>;
   onDeleteEvent: (id: string) => Promise<void>;
   onOpenImpactReport: () => void;
+  onTriggerImport?: () => void;
   onOpenNetModal: () => void;
   onOpenGuidesLibrary?: () => void;
   onOpenMobileInstall?: () => void;
@@ -176,6 +178,7 @@ export default function AdminSettingsHub({
   onSaveEvent,
   onDeleteEvent,
   onOpenImpactReport,
+  onTriggerImport,
   onOpenNetModal,
   onOpenGuidesLibrary,
   onOpenMobileInstall,
@@ -1686,6 +1689,28 @@ export default function AdminSettingsHub({
               <BarChart3 size={15} aria-hidden="true" />
               <span>Rapport d'Impact & Exports</span>
             </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              data-testid="btn-settings-export-odoo"
+              onClick={async () => {
+                try {
+                  const res = await exportEventsToOdoo([event.id], 'xlsx');
+                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Odoo.", 'error');
+                }
+              }}
+            >
+              <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Export Odoo (.xlsx)</span>
+            </Button>
+            {onTriggerImport && (
+              <Button variant="secondary" size="md" data-testid="btn-settings-import-file" onClick={onTriggerImport}>
+                <Upload size={15} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Importer / Mettre à jour (Odoo, Excel, JSON)</span>
+              </Button>
+            )}
             {allEvents.length > 1 && (
               <Button
                 variant="secondary"
@@ -1707,7 +1732,7 @@ export default function AdminSettingsHub({
         </Card>
 
         <Card padding="md" className="space-y-3">
-          <h3 className="font-display font-bold text-base text-app-text">Sauvegardes locales</h3>
+          <h3 className="font-display font-bold text-base text-app-text">Sauvegardes locales & transfert PC</h3>
           <div className="flex flex-wrap gap-2 items-center">
             {sqliteStatus !== 'unavailable' && (
               <Badge tone={sqliteStatus === 'error' ? 'warning' : 'success'}>
@@ -1725,6 +1750,24 @@ export default function AdminSettingsHub({
                 <span>{fileBackupState === 'on' ? 'Secours disque actif' : 'Configurer fichier de secours'}</span>
               </Button>
             )}
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="btn-settings-multi-json"
+              onClick={async () => {
+                try {
+                  const res = await downloadMultiEventBackup(allEvents.map((e) => e.id));
+                  if (res.status === 'enregistre') {
+                    showToast(`Sauvegarde JSON (${res.count} événements) : ${res.fileName}`, 'success');
+                  }
+                } catch {
+                  showToast('Erreur lors de la sauvegarde JSON.', 'error');
+                }
+              }}
+            >
+              <HardDriveDownload size={14} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Sauvegarde JSON ({allEvents.length} événement{allEvents.length > 1 ? 's' : ''})</span>
+            </Button>
           </div>
         </Card>
 

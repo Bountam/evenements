@@ -616,3 +616,48 @@ export interface PublicMediaShowcaseConfig {
   /** @deprecated Conservé en lecture seule pour compatibilité rétroactive. */
   showAwareness?: boolean;
 }
+
+export interface OdooTicketMeta {
+  name: string;
+  seatsReserved: number;
+  seatsUsed: number;
+  seatsAvailable: number;
+}
+
+export interface OdooEventMetadata {
+  externalId?: string;
+  stage: string;
+  template: string;
+  tagsRaw: string;
+  website: string;
+  isPublished: boolean;
+  lang: string;
+  startDateTime: string;
+  endDateTime: string;
+  venueName: string;
+  street: string;
+  street2: string;
+  city: string;
+  zip: string;
+  responsible: string;
+  organizer: string;
+  ticketsMeta: OdooTicketMeta[];
+  importedAt?: number;
+}
+
+export interface SingleEventBackupPayload {
+  exportVersion?: string;
+  exportedAt?: number;
+  event: EventSettings;
+  tickets: RepairTicket[];
+  technicians: Technician[];
+  participants: Participant[];
+  attendees: GenericAttendee[];
+}
+
+export interface MultiEventBackupPayload {
+  exportVersion: '2.0';
+  kind: 'multi_event';
+  exportedAt: number;
+  events: SingleEventBackupPayload[];
+}

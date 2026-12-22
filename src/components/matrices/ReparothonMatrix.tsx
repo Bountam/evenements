@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   EventSettings,
+  GenericAttendee,
   RepairTicket,
   Technician,
   TicketStatus,
@@ -37,6 +38,8 @@ import { confirmDialog } from '../shared/ConfirmDialog';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import ContactForm from '../shared/ContactForm';
+import PreRegisteredPicker from '../shared/PreRegisteredPicker';
+import { readSpreadsheetFile } from '../../utils/excel';
 import {
   CONTACT_IMPORT_IGNORED,
   COORDINATE_ERROR_KEYS,
@@ -307,6 +310,8 @@ export default function ReparothonMatrix({
   } | null>(null);
   const [tickets, setTickets] = useState<RepairTicket[]>([]);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [attendees, setAttendees] = useState<GenericAttendee[]>([]);
+  const [selectedPreRegisteredId, setSelectedPreRegisteredId] = useState<string | null>(null);
 
   // États de recherche et filtrage des fiches (dans l'onglet Techniciens & File)
   const [searchQuery, setSearchQuery] = useState('');
@@ -377,11 +382,15 @@ export default function ReparothonMatrix({
   // Charger les données de Dexie
   const loadData = async () => {
     try {
-      const dbTickets = await db.tickets.where('eventId').equals(event.id).toArray();
-      const dbTechs = await db.technicians.where('eventId').equals(event.id).toArray();
+      const [dbTickets, dbTechs, dbAttendees] = await Promise.all([
+        db.tickets.where('eventId').equals(event.id).toArray(),
+        db.technicians.where('eventId').equals(event.id).toArray(),
+        db.attendees.where('eventId').equals(event.id).toArray()
+      ]);
 
       setTickets(dbTickets.sort((a, b) => b.createdAt - a.createdAt));
       setTechnicians(dbTechs);
+      setAttendees(dbAttendees);
     } catch (e) {
       console.error(e);
     }
@@ -776,6 +785,7 @@ export default function ReparothonMatrix({
         extraData: {
           contact,
           ...(contact.consent.activity ? { consentContact: true, consentAt: contact.consent.activity } : {}),
+          ...(selectedPreRegisteredId ? { preRegisteredAttendeeId: selectedPreRegisteredId } : {}),
           batchId,
           deviceIndex: idx + 1,
           deviceTotal: devicesToSave.length,
@@ -794,6 +804,26 @@ export default function ReparothonMatrix({
         await networkManager.writeToDatabase('tickets', 'put', createdTickets[0]);
       } else {
         await networkManager.writeBatchToDatabase('tickets', createdTickets);
+      }
+
+      // Si le visiteur était préinscrit (ex. Odoo), confirmer sa présence et relier les tickets
+      if (selectedPreRegisteredId) {
+        const preAtt = await db.attendees.get(selectedPreRegisteredId);
+        if (preAtt) {
+          const prevIds = Array.isArray(preAtt.extraData?.checkedInTicketIds)
+            ? preAtt.extraData.checkedInTicketIds
+            : [];
+          await networkManager.writeToDatabase('attendees', 'put', {
+            ...preAtt,
+            presenceConfirmed: true,
+            email: contact.email || preAtt.email,
+            extraData: {
+              ...(preAtt.extraData || {}),
+              contact,
+              checkedInTicketIds: [...prevIds, ...createdTickets.map((t) => t.id)]
+            }
+          });
+        }
       }
 
       showToast(
@@ -815,6 +845,7 @@ export default function ReparothonMatrix({
 
       // Réinitialiser toute la fiche pour le visiteur suivant
       setQueuedDevices([]);
+      setSelectedPreRegisteredId(null);
       setContactDraft(emptyContactDraft('activity'));
       setContactErrors({});
       resetCurrentDeviceDraft();
@@ -1009,43 +1040,18 @@ export default function ReparothonMatrix({
     }
   };
 
-  const parseCSVLine = (line: string, delimiter: string): string[] => {
-    const result: string[] = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        inQuotes = !inQuotes;
-      } else if (char === delimiter && !inQuotes) {
-        result.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    result.push(current.trim());
-    return result;
-  };
-
   const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      const text = evt.target?.result as string;
-      if (!text) return;
-
-      const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-      if (lines.length < 2) {
-        showToast('Fichier CSV invalide (doit contenir des en-têtes et au moins une ligne de données).', 'error');
+    try {
+      const parsedRows = await readSpreadsheetFile(file);
+      if (parsedRows.length < 2) {
+        showToast('Fichier invalide (doit contenir des en-têtes et au moins une ligne de données).', 'error');
         return;
       }
 
-      const firstLine = lines[0];
-      const delimiter = firstLine.includes(';') ? ';' : ',';
-      const headers = parseCSVLine(firstLine, delimiter).map((h) => h.toLowerCase().trim());
+      const headers = parsedRows[0].map((h) => h.toLowerCase().trim());
       const findCol = (pred: (h: string) => boolean) => headers.findIndex((h) => !CONTACT_IMPORT_IGNORED.has(h) && pred(h));
 
       const idxFirstName = headers.indexOf('prénom');
@@ -1063,7 +1069,7 @@ export default function ReparothonMatrix({
       const idxRemarks = findCol((h) => h.includes('remarque') || h.includes('note') || h.includes('remarks') || h.includes('resolution'));
 
       if (idxVisitor === -1 || idxObject === -1) {
-        showToast("Les en-têtes de colonnes obligatoires (Nom du visiteur, Nom de l'appareil) sont introuvables dans le fichier CSV.", 'error');
+        showToast("Les en-têtes de colonnes obligatoires (Nom du visiteur, Nom de l'appareil) sont introuvables dans le fichier.", 'error');
         return;
       }
 
@@ -1072,9 +1078,9 @@ export default function ReparothonMatrix({
 
       const importedTickets: RepairTicket[] = [];
 
-      for (let i = 1; i < lines.length; i++) {
-        const cols = parseCSVLine(lines[i], delimiter);
-        if (cols.length < headers.length) continue;
+      for (let i = 1; i < parsedRows.length; i++) {
+        const cols = parsedRows[i];
+        if (!cols || cols.every((c) => !c.trim())) continue;
 
         const visitorName =
           idxFirstName !== -1 && idxLastName !== -1
@@ -1192,10 +1198,12 @@ export default function ReparothonMatrix({
 
       await loadData();
       showToast(`${importedTickets.length} tickets importés avec succès et synchronisés !`, 'success');
-    };
-
-    reader.readAsText(file);
-    e.target.value = '';
+    } catch (err) {
+      console.error(err);
+      showToast("Erreur lors de la lecture du fichier tableur.", 'error');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   // CALCULS STATISTIQUES (seuls les appareils « Réparé » comptent dans le poids sauvé / succès)
@@ -1564,6 +1572,25 @@ export default function ReparothonMatrix({
         >
           {/* Barre d'étapes 1 - 2 - 3 (- 4 conditionnelle) + fil d'Ariane cliquable */}
           <div className="shrink-0 bg-app-card border border-app-card-border p-3 sm:p-4 court:p-3 clavier:p-2 rounded-2xl shadow-lg space-y-2.5 court:space-y-2 clavier:space-y-0">
+            {!kioskForm && (
+              <div className="clavier:hidden">
+                <PreRegisteredPicker
+                  attendees={attendees}
+                  selectedAttendeeId={selectedPreRegisteredId}
+                  onSelect={(att, draft) => {
+                    setSelectedPreRegisteredId(att.id);
+                    setContactDraft(draft);
+                    setContactErrors({});
+                    showToast(`Préinscrit sélectionné : ${att.name} (coordonnées pré-remplies).`, 'success');
+                  }}
+                  onClear={() => {
+                    setSelectedPreRegisteredId(null);
+                    setContactDraft(emptyContactDraft('activity'));
+                    setContactErrors({});
+                  }}
+                />
+              </div>
+            )}
             <div className="hidden clavier:flex items-center justify-between gap-2 text-xs font-semibold">
               <span className="text-app-primary-ink">
                 Étape {wizardStep} sur {showVolunteerStep ? 4 : 3} ·{' '}
@@ -2894,15 +2921,15 @@ export default function ReparothonMatrix({
 
               <label
                 htmlFor="csvImport"
-                className="min-h-10 px-3 py-2 rounded-xl bg-app-input border border-app-input-border text-app-text font-bold font-display uppercase tracking-wider text-xs hover:border-primary/60 transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+                className="min-h-10 px-3 py-2 rounded-xl bg-app-input border border-app-input-border text-app-text font-bold font-display text-xs hover:border-primary/60 transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               >
                 <Upload size={13} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Importer CSV</span>
+                <span>Importer CSV / Excel</span>
               </label>
               <input
                 id="csvImport"
                 type="file"
-                accept={fileAccept('.csv')}
+                accept={fileAccept('.csv,.xlsx,.xls')}
                 onChange={handleImportCSV}
                 className="hidden"
               />

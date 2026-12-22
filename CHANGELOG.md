@@ -4,6 +4,20 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.14.0] — 2026-12-22
+
+### Ajouté & Amélioré
+- **Import / Export Odoo hors-ligne au format 28 colonnes `event.event` (`src/utils/odooEventExchange.ts`, `src/utils/csv.ts`, `src/utils/excel.ts`) :**
+  - Importation `.xlsx` et `.csv` multi-événements et multi-lignes (billets `Participant` / `Bénévole`, réponses multi-lignes `Nom`, `Courriel`, `Téléphone`, `Code postal`, `J'accepte`), préservation de l'`ID externe` si présent, récupération automatique des téléphones en notation scientifique depuis les réponses brutes, correction OCR des codes postaux canadiens (`H1KOK6` → `H1K 0K6`), exclusion par défaut des `Annulé` et déduplication exacte préservant les familles partageant un même courriel.
+  - Exportation Odoo 28 colonnes (`.xlsx` et `.csv`) pour 1 événement (Centre de Rapport d'Impact, Réglages) ou plusieurs événements (Tour de contrôle, barre multi-événements), avec statuts `Présent` / `Inscrit`, recalcul des places utilisées et restitution des réponses.
+- **Parcours terrain Préinscrits Odoo (`src/components/shared/PreRegisteredPicker.tsx`, `src/components/matrices/ReparothonMatrix.tsx`, `src/components/matrices/InstallFestMatrix.tsx`) :**
+  - Bandeau et recherche rapide à l'Accueil (hors mode Kiosque Loi 25) : 1 tap pré-remplit les coordonnées et consentements et marque la présence synchronisée en LAN sans polluer la file des réparateurs avec les absents.
+- **Modale d'importation unifiée, fusion intelligente & sauvegarde JSON multi-événements (`src/utils/universalImport.ts`, `src/components/shared/ImportPreviewModal.tsx`, `src/utils/backupFile.ts`) :**
+  - Détection automatique (Odoo, JSON v1/v2, Excel/CSV, Markdown, LaTeX), aperçu éditable sur les 8 types d'activités, fusion intelligente sans écrasement des données terrain, et sauvegarde/restauration JSON multi-événements (`v2.0`) pour le transfert entre postes X40.
+- **Fiabilisation des exports (`src/utils/impactReport.ts`, `src/utils/contactExport.ts`) :** unification via `saveFile()` (PC + Android `Documents/Insertech`) et déduplication multi-appareils des préinscrits liés.
+
+---
+
 ## [1.11.4] — 2026-12-17
 
 ### Ajouté & Amélioré

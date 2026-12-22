@@ -28,6 +28,7 @@ import {
 } from '../../services/restartersService';
 import { fileAccept } from '../../native/android';
 import { buildXlsxBlob } from '../../utils/excel';
+import { downloadOdooExampleXlsx } from '../../utils/odooEventExchange';
 import { saveFile } from '../../utils/saveFile';
 import { showToast } from '../shared/Toast';
 import Modal from '../shared/Modal';
@@ -301,11 +302,11 @@ export default function EventCreationWizard({
                 className="min-h-10 px-3 py-1.5 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
               >
                 <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Importer un fichier</span>
+                <span>Importer (Odoo, Excel, JSON)</span>
                 <input
                   id="wizardImportSelector"
                   type="file"
-                  accept={fileAccept('.json,.csv,.md,.tex,.latex,.xlsx,.xls')}
+                  accept={fileAccept('.xlsx,.xls,.csv,.json,.md,.tex,.latex')}
                   onChange={(e) => {
                     onImportEvent(e);
                     onClose();
@@ -313,6 +314,14 @@ export default function EventCreationWizard({
                   className="hidden"
                 />
               </label>
+              <Button
+                variant="subtle"
+                size="sm"
+                data-testid="btn-download-odoo-example"
+                onClick={() => void downloadOdooExampleXlsx()}
+              >
+                <span>Modèle Odoo</span>
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"
