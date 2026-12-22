@@ -7,6 +7,8 @@ import Button from './Button';
 import Badge from './Badge';
 import { getEventTypeLabel } from '../../utils/eventLabels';
 import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
+import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { downloadMultiEventBackup } from '../../utils/backupFile';
 import { showToast } from '../shared/Toast';
 import ScrollZone from './ScrollZone';
 
@@ -207,7 +209,37 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
               </div>
             ))}
           </div>
-          <div className="pt-2 border-t border-app-card-border flex justify-end">
+          <div className="pt-2 border-t border-app-card-border flex flex-wrap justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
+                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Odoo.", 'error');
+                }
+              }}
+            >
+              <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Export Odoo (.xlsx)</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await downloadMultiEventBackup(effectiveIds);
+                  if (res.status === 'enregistre') showToast(`Sauvegarde JSON : ${res.fileName}`, 'success');
+                } catch {
+                  showToast('Erreur lors de la sauvegarde JSON.', 'error');
+                }
+              }}
+            >
+              <Layers size={15} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Sauvegarde JSON</span>
+            </Button>
             <Button
               variant="primary"
               size="md"
@@ -308,7 +340,37 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
               </Button>
             </div>
           ))}
-          <div className="sm:col-span-2 pt-2 border-t border-app-card-border flex justify-end">
+          <div className="sm:col-span-2 pt-2 border-t border-app-card-border flex flex-wrap justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
+                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Odoo.", 'error');
+                }
+              }}
+            >
+              <FileSpreadsheet size={15} className="text-app-primary-ink" />
+              <span>Export Odoo (.xlsx)</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await downloadMultiEventBackup(effectiveIds);
+                  if (res.status === 'enregistre') showToast(`Sauvegarde JSON : ${res.fileName}`, 'success');
+                } catch {
+                  showToast('Erreur lors de la sauvegarde JSON.', 'error');
+                }
+              }}
+            >
+              <Layers size={15} className="text-app-primary-ink" />
+              <span>Sauvegarde JSON</span>
+            </Button>
             <Button
               variant="primary"
               size="md"

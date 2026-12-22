@@ -6,6 +6,7 @@ import { REPAIR_BARRIER_OPTIONS, TICKET_STATUS_LABELS } from './repairLexicon';
 import { getRaffleDraws } from './raffle';
 import { escapeCsvCell, escapeLatex } from './security';
 import { buildXlsxBlob } from './excel';
+import { saveFile } from './saveFile';
 import { formatTime } from '../components/shared/Stopwatch';
 import {
   getRestartersGroupId,
@@ -17,17 +18,6 @@ import {
 const protectFormula = (val: string | number): string | number => {
   if (typeof val === 'string' && /^[=+\-@]/.test(val)) return `'${val}`;
   return val;
-};
-
-const triggerBrowserDownload = (fileName: string, blob: Blob) => {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 };
 
 export type ImpactExportFormat = 'xlsx' | 'md' | 'tex' | 'csv' | 'json' | 'ords_csv' | 'ords_json';
@@ -226,12 +216,23 @@ export async function computeEventImpactSummary(event: EventSettings): Promise<E
     }
   };
 
+  const linkedAttendeeIds = new Set<string>(
+    tickets
+      .map((t) => t.extraData?.preRegisteredAttendeeId)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  );
+  const activeAttendees = attendees.filter((a) => a.extraData?.odooStatus !== 'Annulé');
+
   tickets.forEach(processContactRecord);
   participants.forEach(processContactRecord);
-  attendees.forEach(processContactRecord);
+  activeAttendees.forEach((a) => {
+    if (!linkedAttendeeIds.has(a.id)) {
+      processContactRecord(a);
+    }
+  });
 
-  // Pédagogie Formation
-  const regularAttendees = attendees.filter((a) => a.extraData?.source !== 'sondage_benevole');
+  // Pédagogie Formation & Préinscriptions
+  const regularAttendees = activeAttendees.filter((a) => a.extraData?.source !== 'sondage_benevole');
   const attendeesRegistered = regularAttendees.length;
   const attendeesPresent = regularAttendees.filter((a) => a.presenceConfirmed).length;
   const presenceRatePct = attendeesRegistered > 0 ? Math.round((attendeesPresent / attendeesRegistered) * 100) : 0;
@@ -514,7 +515,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
       null,
       2
     );
-    triggerBrowserDownload(fileName, new Blob([content], { type: 'application/json' }));
+    await saveFile(fileName, new Blob([content], { type: 'application/json' }));
     return fileName;
   }
 
@@ -523,22 +524,23 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     const headers = [...ORDS_CSV_HEADERS];
     const rows = records.map((rec) => headers.map((h) => escapeCsvCell((rec as any)[h] ?? '')).join(','));
     const content = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
-    triggerBrowserDownload(fileName, new Blob([content], { type: 'text/csv;charset=utf-8;' }));
+    await saveFile(fileName, new Blob([content], { type: 'text/csv;charset=utf-8;' }));
     return fileName;
   }
 
   if (format === 'json') {
-    const content = JSON.stringify({ event, tickets: sortedTickets, technicians, participants, attendees }, null, 2);
-    triggerBrowserDownload(fileName, new Blob([content], { type: 'application/json' }));
+    const content = JSON.stringify({ exportVersion: '1.0', exportedAt: Date.now(), event, tickets: sortedTickets, technicians, participants, attendees }, null, 2);
+    await saveFile(fileName, new Blob([content], { type: 'application/json' }));
     return fileName;
   }
 
   if (format === 'csv') {
     const content =
+      '\uFEFF' +
       activeHeader.join(';') +
       '\n' +
       activeRows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(';')).join('\n');
-    triggerBrowserDownload(fileName, new Blob([content], { type: 'text/csv;charset=utf-8;' }));
+    await saveFile(fileName, new Blob([content], { type: 'text/csv;charset=utf-8;' }));
     return fileName;
   }
 
@@ -563,7 +565,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     md += `| ${activeHeader.join(' | ')} |\n`;
     md += `|${activeHeader.map(() => ' :--- ').join('|')}|\n`;
     md += activeRows.map((row) => `| ${row.map((c) => String(c).replace(/\|/g, '\\|')).join(' | ')} |`).join('\n');
-    triggerBrowserDownload(fileName, new Blob([md], { type: 'text/markdown' }));
+    await saveFile(fileName, new Blob([md], { type: 'text/markdown' }));
     return fileName;
   }
 
@@ -580,7 +582,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
       .map((row) => row.map((cell) => escapeLatex(cell)).join(' & ') + ' \\\\')
       .join('\n');
     tex += `\n\\end{tabular}\n\\end{document}\n`;
-    triggerBrowserDownload(fileName, new Blob([tex], { type: 'application/x-tex' }));
+    await saveFile(fileName, new Blob([tex], { type: 'application/x-tex' }));
     return fileName;
   }
 
@@ -661,7 +663,7 @@ export async function exportEventImpactFile(event: EventSettings, format: Impact
     { name: 'Données Détaillées', rows: detailSheetData },
     { name: 'Équipe & Tables', rows: teamSheetData }
   ]);
-  triggerBrowserDownload(fileName, blob);
+  await saveFile(fileName, blob);
   return fileName;
 }
 
@@ -800,6 +802,6 @@ export async function exportConsolidatedMultiEventXlsx(eventIds?: string[]): Pro
     { name: 'Bilan Consolidé', rows: consolidatedRows },
     { name: 'Comparatif Activités', rows: compSheet }
   ]);
-  triggerBrowserDownload(fileName, blob);
+  await saveFile(fileName, blob);
   return fileName;
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { EventSettings, RepairTicket, Technician, DeviceCategory, PartnerLogo } from '../../types';
+import { EventSettings, GenericAttendee, RepairTicket, Technician, DeviceCategory, PartnerLogo } from '../../types';
 import { db, registerSyncListener } from '../../db';
 import { networkManager } from '../../network';
 import { DoughnutChart } from '../shared/LazyCharts';
@@ -14,6 +14,7 @@ import { showToast } from '../shared/Toast';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import { fieldLabelClass, fieldInputClass } from '../shared/TextField';
 import ContactForm from '../shared/ContactForm';
+import PreRegisteredPicker from '../shared/PreRegisteredPicker';
 import { ContactErrors, buildContactInfo, emptyContactDraft, firstContactError, fullName, validateContact } from '../../utils/contact';
 import {
   DEFAULT_DISTROS, PREVIOUS_OS_OPTIONS, DEVICE_OPTIONS, INSTALL_STATUS_LABELS, MAX_COMPUTERS_PER_VOLUNTEER,
@@ -76,6 +77,8 @@ const playCelebrationSound = () => {
 export default function InstallFestMatrix({ event, activeTab }: InstallFestMatrixProps) {
   const [tickets, setTickets] = useState<RepairTicket[]>([]);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [attendees, setAttendees] = useState<GenericAttendee[]>([]);
+  const [selectedPreRegisteredId, setSelectedPreRegisteredId] = useState<string | null>(null);
   const [distros, setDistros] = useState<string[]>(getEventDistros(event));
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,13 +108,15 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
 
   const loadData = async () => {
     try {
-      const [dbTickets, dbTechs, dbEvent] = await Promise.all([
+      const [dbTickets, dbTechs, dbAttendees, dbEvent] = await Promise.all([
         db.tickets.where('eventId').equals(event.id).toArray(),
         db.technicians.where('eventId').equals(event.id).toArray(),
+        db.attendees.where('eventId').equals(event.id).toArray(),
         db.events.get(event.id)
       ]);
       setTickets(dbTickets.sort((a, b) => a.createdAt - b.createdAt));
       setTechnicians(dbTechs.sort((a, b) => a.createdAt - b.createdAt));
+      setAttendees(dbAttendees);
       setDistros(getEventDistros(dbEvent || event));
     } catch (e) {
       console.error(e);
@@ -219,12 +224,32 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
         dualBoot,
         dataBackup: false,
         contact,
-        ...(contact.consent.activity ? { consentContact: true, consentAt: contact.consent.activity } : {})
+        ...(contact.consent.activity ? { consentContact: true, consentAt: contact.consent.activity } : {}),
+        ...(selectedPreRegisteredId ? { preRegisteredAttendeeId: selectedPreRegisteredId } : {})
       }
     };
 
     try {
       await networkManager.writeToDatabase('tickets', 'put', ticket);
+      if (selectedPreRegisteredId) {
+        const preAtt = await db.attendees.get(selectedPreRegisteredId);
+        if (preAtt) {
+          const prevIds = Array.isArray(preAtt.extraData?.checkedInTicketIds)
+            ? preAtt.extraData.checkedInTicketIds
+            : [];
+          await networkManager.writeToDatabase('attendees', 'put', {
+            ...preAtt,
+            presenceConfirmed: true,
+            email: contact.email || preAtt.email,
+            extraData: {
+              ...(preAtt.extraData || {}),
+              contact,
+              checkedInTicketIds: [...prevIds, ticket.id]
+            }
+          });
+        }
+      }
+      setSelectedPreRegisteredId(null);
       setContactDraft(emptyContactDraft('activity'));
       setContactErrors({});
       setFormResetKey((k) => k + 1);
@@ -593,6 +618,28 @@ export default function InstallFestMatrix({ event, activeTab }: InstallFestMatri
             <Plus size={18} className="text-app-primary-ink" aria-hidden="true" />
             <span>{kioskForm ? 'Inscription' : 'Nouvelle inscription'}</span>
           </h3>
+
+          {!kioskForm && (
+            <div className="mb-3 clavier:hidden">
+              <PreRegisteredPicker
+                attendees={attendees}
+                selectedAttendeeId={selectedPreRegisteredId}
+                onSelect={(att, draft) => {
+                  setSelectedPreRegisteredId(att.id);
+                  setContactDraft(draft);
+                  setContactErrors({});
+                  setFormResetKey((k) => k + 1);
+                  showToast(`Préinscrit sélectionné : ${att.name} (coordonnées pré-remplies).`, 'success');
+                }}
+                onClear={() => {
+                  setSelectedPreRegisteredId(null);
+                  setContactDraft(emptyContactDraft('activity'));
+                  setContactErrors({});
+                  setFormResetKey((k) => k + 1);
+                }}
+              />
+            </div>
+          )}
 
           <form onSubmit={handleAddTicket} className="space-y-4" noValidate>
             <div className="space-y-1.5 pb-2 border-b border-app-card-border">

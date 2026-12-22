@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { db } from '../db';
+import type { MultiEventBackupPayload, SingleEventBackupPayload } from '../types';
+import { saveFile, type SaveFileResult } from './saveFile';
 
 // Sauvegarde de secours dans un fichier choisi sur le disque (PC principal), en plus des
 // instantanés internes : ceux-ci vivent dans la même base que les données et disparaîtraient avec elle.
@@ -34,6 +36,53 @@ export async function buildEventBackup(eventId: string) {
     db.attendees.where('eventId').equals(eventId).toArray()
   ]);
   return { exportVersion: '1.0', exportedAt: Date.now(), event, tickets, technicians, participants, attendees };
+}
+
+/**
+ * Construit une sauvegarde JSON multi-événements (v2.0) pour transférer plusieurs ou tous les
+ * événements entre PC (ex. parc X40) sans perdre de données terrain.
+ */
+export async function buildMultiEventBackup(eventIds?: string[]): Promise<MultiEventBackupPayload> {
+  const allEvents = await db.events.toArray();
+  const targets =
+    eventIds && eventIds.length > 0 ? allEvents.filter((e) => eventIds.includes(e.id)) : allEvents;
+
+  const bundles: SingleEventBackupPayload[] = [];
+  for (const event of targets) {
+    const [tickets, technicians, participants, attendees] = await Promise.all([
+      db.tickets.where('eventId').equals(event.id).toArray(),
+      db.technicians.where('eventId').equals(event.id).toArray(),
+      db.participants.where('eventId').equals(event.id).toArray(),
+      db.attendees.where('eventId').equals(event.id).toArray()
+    ]);
+    bundles.push({
+      exportVersion: '1.0',
+      exportedAt: Date.now(),
+      event,
+      tickets,
+      technicians,
+      participants,
+      attendees
+    });
+  }
+
+  return {
+    exportVersion: '2.0',
+    kind: 'multi_event',
+    exportedAt: Date.now(),
+    events: bundles
+  };
+}
+
+export async function downloadMultiEventBackup(
+  eventIds?: string[]
+): Promise<{ status: SaveFileResult; fileName: string; count: number }> {
+  const payload = await buildMultiEventBackup(eventIds);
+  const datePart = new Date().toISOString().slice(0, 10);
+  const fileName = `insertech_sauvegarde_${payload.events.length}_evenements_${datePart}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const status = await saveFile(fileName, blob);
+  return { status, fileName, count: payload.events.length };
 }
 
 async function permissionOf(handle: any, request: boolean): Promise<boolean> {

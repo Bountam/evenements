@@ -32,6 +32,7 @@ import {
   getCachedRestartersHistory,
   onRestartersHistoryChange
 } from '../../services/restartersService';
+import { exportEventsToOdoo } from '../../utils/odooEventExchange';
 
 interface ImpactReportModalProps {
   isOpen: boolean;
@@ -92,6 +93,21 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
     } catch (err) {
       console.error(err);
       showToast("Erreur lors de l'export consolidé.", 'error');
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const handleExportOdoo = async (format: 'xlsx' | 'csv') => {
+    setExportingFormat(`odoo_${format}`);
+    try {
+      const res = await exportEventsToOdoo([event.id], format);
+      if (res.status === 'enregistre') {
+        showToast(`Export Odoo généré : ${res.fileName}`, 'success');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Erreur lors de l'exportation vers Odoo.", 'error');
     } finally {
       setExportingFormat(null);
     }
@@ -265,6 +281,37 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             <FileSpreadsheet size={20} />
             <span>Rapport Excel complet (.xlsx — 3 onglets)</span>
           </Button>
+
+          <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-app-text">Export Odoo (modèle 28 colonnes)</p>
+              <p className="text-micro text-app-text-muted">
+                Statuts Présent/Inscrit, places utilisées et réponses prêts à réimporter dans Odoo.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="btn-export-odoo-xlsx"
+                onClick={() => void handleExportOdoo('xlsx')}
+                disabled={exportingFormat !== null}
+              >
+                <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Odoo (.xlsx)</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="btn-export-odoo-csv"
+                onClick={() => void handleExportOdoo('csv')}
+                disabled={exportingFormat !== null}
+              >
+                <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Odoo (.csv)</span>
+              </Button>
+            </div>
+          </div>
 
           {supportsRestarters && (
             <div className="flex flex-wrap items-center gap-2">
