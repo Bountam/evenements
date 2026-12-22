@@ -1,0 +1,2 @@
+*.sh text eol=lf
+packaging/kiosk-x40/* text eol=lf

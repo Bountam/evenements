@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mise à jour en 1 commande du bundle web dist/ et du compagnon Linux sur un X40 (ou la VM 2-Kiosque-pret)
-# Usage : sudo bash update-x40-app.sh <dossier_dist> [binaire_InsertechEvenements-linux-x64] [binaire_kiwix-serve]
+# Usage : sudo bash update-x40-app.sh <dossier_dist> [binaire_InsertechEvenements-linux-x64] [binaire_kiwix-serve] [version]
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -11,10 +11,11 @@ fi
 DIST_SRC="${1:-}"
 BIN_SRC="${2:-}"
 KIWIX_SRC="${3:-}"
+VERSION_ARG="${4:-}"
 OPT_DIR="/opt/evenements"
 
 if [ -z "$DIST_SRC" ] || [ ! -d "$DIST_SRC" ] || [ ! -f "$DIST_SRC/index.html" ]; then
-  echo "Usage : sudo bash update-x40-app.sh <dossier_dist> [binaire_InsertechEvenements-linux-x64] [binaire_kiwix-serve]" >&2
+  echo "Usage : sudo bash update-x40-app.sh <dossier_dist> [binaire_InsertechEvenements-linux-x64] [binaire_kiwix-serve] [version]" >&2
   exit 1
 fi
 
@@ -35,6 +36,15 @@ if [ -n "$BIN_SRC" ] && [ -f "$BIN_SRC" ]; then
   echo "2/4 — Installation de InsertechEvenements-linux-x64..."
   systemctl stop insertech-compagnon.service || true
   install -Dm755 "$BIN_SRC" "${OPT_DIR}/InsertechEvenements-linux-x64"
+fi
+
+APP_VER="$(printf '%s' "$VERSION_ARG" | tr -d '[:space:]' | sed 's/^[vV]//')"
+if [[ ! "$APP_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -x "${OPT_DIR}/InsertechEvenements-linux-x64" ]; then
+  APP_VER="$(timeout 5 "${OPT_DIR}/InsertechEvenements-linux-x64" --version 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)"
+fi
+if [[ "$APP_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  printf '%s\n' "$APP_VER" > "${OPT_DIR}/version.txt"
+  chmod 0644 "${OPT_DIR}/version.txt"
 fi
 
 if [ -n "$KIWIX_SRC" ] && [ -f "$KIWIX_SRC" ]; then

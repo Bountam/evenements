@@ -20,6 +20,16 @@ namespace InsertechEvenements
         [STAThread]
         static void Main(string[] args)
         {
+            if (args != null && args.Length == 1 && args[0] == "--version")
+            {
+                var v = typeof(Program).Assembly.GetName().Version;
+                if (v != null)
+                {
+                    Console.WriteLine($"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}");
+                }
+                return;
+            }
+
             bool headless = false;
             string customDataDir = null;
             int customPort = 47615;
@@ -141,7 +151,7 @@ namespace InsertechEvenements
             };
             AppDomain.CurrentDomain.ProcessExit += (_, _) => stopEvent.Set();
 
-            using var companion = new StorageCompanion(appDataDir, port);
+            using var companion = new StorageCompanion(appDataDir, port, persistToken: true);
             companion.Start();
 
             string infoPath = CompanionInfoPath(appDataDir);

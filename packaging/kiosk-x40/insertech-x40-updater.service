@@ -1,0 +1,9 @@
+[Unit]
+Description=Insertech Événements — Vérification et téléchargement automatique des mises à jour (X40)
+After=network-online.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/insertech-x40-updater --auto
+TimeoutStartSec=600

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Déclenche une vérification silencieuse dès qu'une connexion réseau Internet devient active.
+ACTION="${2:-}"
+if [ "$ACTION" = "up" ] || { [ "$ACTION" = "connectivity-change" ] && [ "${CONNECTIVITY_STATE:-}" = "FULL" ]; }; then
+  systemctl start --no-block insertech-x40-updater.service >/dev/null 2>&1 || true
+fi
+exit 0

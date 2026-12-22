@@ -40,9 +40,11 @@ namespace InsertechEvenements
         static readonly HttpClient GithubHttpClient = CreateGithubHttpClient();
         static readonly HttpClient RestartersHttpClient = CreateRestartersHttpClient();
 
+        readonly string appDataDir;
         readonly string dbPath;
         readonly string apkCacheDir;
         readonly int preferredPort;
+        readonly bool persistToken;
         readonly object dbLock = new object();
         readonly object apkLock = new object();
         // Tablettes du réseau local trouvées par balayage sortant (voir TabletDiscovery.cs)
@@ -56,14 +58,16 @@ namespace InsertechEvenements
         public string Token { get; private set; }
         long lastRequestTicks = DateTime.UtcNow.Ticks;
 
-        public StorageCompanion(string appDataDir, int preferredPort = PreferredPort)
+        public StorageCompanion(string appDataDir, int preferredPort = PreferredPort, bool persistToken = false)
         {
+            this.appDataDir = appDataDir;
             dbPath = Path.Combine(appDataDir, "insertech.db");
             apkCacheDir = Path.Combine(appDataDir, "apk");
             this.preferredPort = preferredPort > 0 && preferredPort < 65535 ? preferredPort : PreferredPort;
+            this.persistToken = persistToken;
             kiwix = new KiwixCompanion(appDataDir);
             publicMedia = new PublicMediaCompanion(appDataDir);
-            system = new SystemCompanion();
+            system = new SystemCompanion(appDataDir);
         }
 
         static HttpClient CreateGithubHttpClient()
@@ -90,7 +94,7 @@ namespace InsertechEvenements
             kiwix.Start();
             publicMedia.Start();
 
-            Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+            Token = ResolveCompanionToken();
             for (int port = preferredPort; port < preferredPort + 10 && listener == null; port++)
             {
                 try
@@ -338,6 +342,20 @@ namespace InsertechEvenements
                         var (sStatus, sJson) = system.SchedulePowerAction(body);
                         await Write(stream, sStatus, sJson);
                     }
+                    else if (path == "/system/update/status" && method == "GET")
+                    {
+                        await Write(stream, 200, await system.BuildUpdateStatusJsonAsync());
+                    }
+                    else if (path == "/system/update/trigger" && method == "POST")
+                    {
+                        var (uStatus, uJson) = await system.TriggerUpdateAsync(body);
+                        await Write(stream, uStatus, uJson);
+                    }
+                    else if (path == "/system/activity" && method == "POST")
+                    {
+                        var (aStatus, aJson) = system.ReportSessionActivity(body);
+                        await Write(stream, aStatus, aJson);
+                    }
                     else
                         await Write(stream, 404, "{\"ok\":false}");
                 }
@@ -346,6 +364,48 @@ namespace InsertechEvenements
                     // Connexion interrompue : la page réessaiera
                 }
             }
+        }
+
+        string ResolveCompanionToken()
+        {
+            if (persistToken)
+            {
+                string tokenPath = Path.Combine(appDataDir, "companion-token.txt");
+                try
+                {
+                    if (File.Exists(tokenPath))
+                    {
+                        string saved = File.ReadAllText(tokenPath).Trim().ToLowerInvariant();
+                        if (saved.Length == 32 && IsHexString(saved)) return saved;
+                    }
+                }
+                catch { }
+
+                string fresh = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+                try
+                {
+                    string tmp = tokenPath + ".tmp";
+                    File.WriteAllText(tmp, fresh, new UTF8Encoding(false));
+                    if (OperatingSystem.IsLinux())
+                    {
+                        File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    }
+                    File.Move(tmp, tokenPath, true);
+                }
+                catch { }
+                return fresh;
+            }
+            return Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        }
+
+        static bool IsHexString(string value)
+        {
+            foreach (char c in value)
+            {
+                bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                if (!ok) return false;
+            }
+            return true;
         }
 
         bool TokenMatches(string query)

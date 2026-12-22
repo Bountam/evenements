@@ -3,6 +3,7 @@ import {
   Battery,
   BatteryCharging,
   Check,
+  Download,
   Laptop,
   Lock,
   Monitor,
@@ -10,6 +11,7 @@ import {
   Power,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Volume2,
   VolumeX,
   Wifi,
@@ -20,11 +22,14 @@ import {
   connectKioskWifi,
   disconnectKioskWifi,
   fetchKioskSystemStatus,
+  fetchKioskUpdateStatus,
   scanKioskWifi,
   triggerKioskPower,
+  triggerKioskUpdate,
   updateKioskAudio,
   type KioskDisplayMode,
   type KioskSystemStatus,
+  type KioskUpdateStatus,
   type KioskWifiNetwork
 } from '../../services/kioskSystemService';
 import { sauvegarderMaintenant } from '../../utils/sqliteBackup';
@@ -37,9 +42,10 @@ import { showToast } from '../shared/Toast';
 
 interface KioskSystemPanelProps {
   onOpenPublicWindow?: () => void;
+  isUpdateBlocked?: boolean;
 }
 
-export default function KioskSystemPanel({ onOpenPublicWindow }: KioskSystemPanelProps) {
+export default function KioskSystemPanel({ onOpenPublicWindow, isUpdateBlocked = false }: KioskSystemPanelProps) {
   const [status, setStatus] = useState<KioskSystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [networks, setNetworks] = useState<KioskWifiNetwork[]>([]);
@@ -49,6 +55,7 @@ export default function KioskSystemPanel({ onOpenPublicWindow }: KioskSystemPane
   const [connectingWifi, setConnectingWifi] = useState(false);
   const [busyDisplay, setBusyDisplay] = useState(false);
   const [busyAudio, setBusyAudio] = useState(false);
+  const [busyUpdate, setBusyUpdate] = useState(false);
   const [volumeDraft, setVolumeDraft] = useState<number>(80);
 
   const refreshStatus = useCallback(async () => {
@@ -152,6 +159,72 @@ export default function KioskSystemPanel({ onOpenPublicWindow }: KioskSystemPane
     }
   };
 
+  const isUpdaterRunning = Boolean(status?.updates?.running);
+
+  useEffect(() => {
+    if (!isUpdaterRunning) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      const next = await fetchKioskUpdateStatus();
+      if (!active || !next) return;
+      setStatus((prev) => (prev ? { ...prev, updates: next } : prev));
+      if (!next.running) {
+        if (next.needsReload) {
+          showToast(`Version ${next.installedVersion} installée. Rechargez l'interface.`, 'success');
+        } else if (next.state === 'rollback') {
+          showToast(next.error || 'La mise à jour a échoué et la version précédente a été restaurée.', 'error');
+        } else if (next.state === 'error') {
+          showToast(next.error || 'Erreur lors de la mise à jour du poste X40.', 'error');
+        } else if (next.state === 'staged' && next.stagedVersion) {
+          showToast(`Version ${next.stagedVersion} prête pour le prochain démarrage.`, 'info');
+        }
+      }
+    }, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [isUpdaterRunning]);
+
+  const applyUpdateStatus = (next: KioskUpdateStatus) => {
+    setStatus((prev) => (prev ? { ...prev, updates: next } : prev));
+  };
+
+  const handleCheckUpdate = async () => {
+    setBusyUpdate(true);
+    try {
+      const res = await triggerKioskUpdate('auto');
+      if (!res.ok) {
+        showToast(res.error || 'Impossible de vérifier les mises à jour.', 'error');
+        return;
+      }
+      if (res.status) applyUpdateStatus({ ...res.status, running: true });
+      showToast('Vérification des mises à jour lancée en arrière-plan.', 'info');
+    } finally {
+      setBusyUpdate(false);
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    if (isUpdateBlocked) {
+      showToast('Termine la session pour mettre à jour ce poste.', 'warning');
+      return;
+    }
+    setBusyUpdate(true);
+    try {
+      await sauvegarderMaintenant();
+      const res = await triggerKioskUpdate('manual');
+      if (!res.ok) {
+        showToast(res.error || "Impossible de démarrer l'installation.", 'error');
+        return;
+      }
+      if (res.status) applyUpdateStatus({ ...res.status, running: true });
+      showToast('Installation de la mise à jour X40 en cours…', 'info');
+    } finally {
+      setBusyUpdate(false);
+    }
+  };
+
   const handlePowerAction = async (action: 'reboot' | 'poweroff') => {
     const isOff = action === 'poweroff';
     const ok = await confirmDialog({
@@ -194,7 +267,20 @@ export default function KioskSystemPanel({ onOpenPublicWindow }: KioskSystemPane
   const net = status.network;
   const audio = status.audio;
   const displays = status.displays || [];
+  const updates = status.updates;
   const BatteryIcon = status.onAcPower ? BatteryCharging : Battery;
+
+  const updateBadge = (() => {
+    if (!updates) return { tone: 'neutral' as const, label: 'Inconnu' };
+    if (updates.running || updates.state === 'downloading' || updates.state === 'applying') {
+      return { tone: 'warning' as const, label: updates.state === 'applying' ? 'Installation en cours…' : 'Mise à jour en cours…' };
+    }
+    if (updates.needsReload) return { tone: 'success' as const, label: `v${updates.installedVersion} installée` };
+    if (updates.stagedVersion) return { tone: 'success' as const, label: `v${updates.stagedVersion} prête` };
+    if (updates.state === 'rollback') return { tone: 'danger' as const, label: 'Restaurée (rollback)' };
+    if (updates.state === 'error') return { tone: 'danger' as const, label: 'Erreur' };
+    return { tone: 'neutral' as const, label: 'À jour' };
+  })();
 
   return (
     <div className="@container space-y-4">
@@ -464,7 +550,117 @@ export default function KioskSystemPanel({ onOpenPublicWindow }: KioskSystemPane
         </div>
       </Card>
 
-      {/* 5. Alimentation du poste */}
+      {/* 5. Mises à jour automatiques (X40 & sécurité Debian) */}
+      <Card padding="md" className="space-y-3" data-testid="card-kiosk-updates">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h3 className="font-display font-bold text-base text-app-text flex items-center gap-2">
+              <Download size={16} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Mises à jour automatiques (X40 &amp; Debian)</span>
+            </h3>
+            <p className="text-xs text-app-text-muted">
+              Téléchargement silencieux dès que le réseau Internet est disponible, installation au démarrage suivant ou hors session.
+            </p>
+          </div>
+          {updates?.updaterInstalled && (
+            <Badge tone={updateBadge.tone} data-testid="badge-kiosk-update-state">
+              <span>{updateBadge.label}</span>
+            </Badge>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {updates?.installedVersion && (
+            <Badge tone="neutral">
+              <span className="tabular-nums">Application v{updates.installedVersion}</span>
+            </Badge>
+          )}
+          <Badge tone={updates?.debianSecurity?.enabled ? 'success' : 'neutral'}>
+            <ShieldCheck size={13} aria-hidden="true" />
+            <span>
+              {updates?.debianSecurity?.enabled
+                ? 'Correctifs Debian actifs'
+                : 'Correctifs Debian inactifs'}
+            </span>
+          </Badge>
+          {updates?.debianSecurity?.rebootRequired && (
+            <Badge tone="warning" data-testid="badge-kiosk-reboot-required">
+              <RotateCcw size={13} aria-hidden="true" />
+              <span>Redémarrage recommandé</span>
+            </Badge>
+          )}
+        </div>
+
+        {!updates?.updaterInstalled ? (
+          <p className="text-xs text-app-text-muted">
+            Le service de mise à jour automatique n'est pas encore installé sur ce poste. Exécutez{' '}
+            <code className="font-mono text-app-text">install-kiosk-x40.sh</code> pour l'activer.
+          </p>
+        ) : (
+          <>
+            {(updates.error || updates.message) && (
+              <p
+                className={
+                  updates.state === 'error' || updates.state === 'rollback'
+                    ? 'text-xs font-semibold text-danger'
+                    : 'text-xs text-app-text-muted'
+                }
+              >
+                {updates.error || updates.message}
+              </p>
+            )}
+
+            {isUpdateBlocked && (
+              <p className="text-xs font-semibold text-warning">
+                Termine la session active avant de lancer une installation immédiate.
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {updates.needsReload && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  data-testid="btn-kiosk-update-reload"
+                  onClick={() => window.location.reload()}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Recharger l'interface</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="btn-kiosk-update-check"
+                disabled={busyUpdate || updates.running}
+                onClick={() => void handleCheckUpdate()}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>{updates.running ? 'En cours…' : 'Vérifier maintenant'}</span>
+              </Button>
+              <Button
+                type="button"
+                variant={updates.stagedVersion && !updates.needsReload ? 'primary' : 'secondary'}
+                size="sm"
+                data-testid="btn-kiosk-update-apply"
+                disabled={busyUpdate || updates.running || isUpdateBlocked}
+                onClick={() => void handleApplyUpdate()}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>
+                  {updates.stagedVersion
+                    ? `Installer v${updates.stagedVersion}`
+                    : 'Installer maintenant'}
+                </span>
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+
+      {/* 6. Alimentation du poste */}
       <Card padding="md" className="space-y-3 border-danger-border">
         <div className="space-y-0.5">
           <h3 className="font-display font-bold text-base text-app-text flex items-center gap-2">

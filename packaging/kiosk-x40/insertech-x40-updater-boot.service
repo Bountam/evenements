@@ -1,0 +1,12 @@
+[Unit]
+Description=Insertech Événements — Application au démarrage d'une mise à jour déjà téléchargée
+DefaultDependencies=yes
+Before=caddy.service insertech-compagnon.service getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/insertech-x40-updater --boot
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

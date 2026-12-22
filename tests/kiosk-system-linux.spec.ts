@@ -12,6 +12,9 @@ test('Poste Kiosque X40 : Wi-Fi, double écran HDMI, audio PipeWire, alimentatio
   let displayModePayload: any = null;
   let audioPayloads: any[] = [];
   let powerPayload: any = null;
+  let updateTriggerPayload: any = null;
+  let activityPayloads: any[] = [];
+  let updatePollCount = 0;
 
   const statusState = {
     ok: true,
@@ -62,7 +65,27 @@ test('Poste Kiosque X40 : Wi-Fi, double écran HDMI, audio PipeWire, alimentatio
         x: 1920,
         y: 0
       }
-    ]
+    ],
+    updates: {
+      ok: true,
+      updaterInstalled: true,
+      running: false,
+      state: 'staged',
+      installedVersion: '1.12.0',
+      remoteVersion: '1.13.0',
+      stagedVersion: '1.13.0',
+      lastCheckedAt: '2026-12-21T20:00:00Z',
+      lastAppliedAt: null,
+      lastAppliedVersion: null,
+      needsReload: false,
+      error: null,
+      message: 'Version 1.13.0 téléchargée et prête — sera installée au prochain démarrage ou dès la fin de la session.',
+      debianSecurity: {
+        enabled: true,
+        rebootRequired: true,
+        lastRunAt: '2026-12-21T06:00:00Z'
+      }
+    }
   };
 
   await page.route('http://127.0.0.1:47615/**', async (route) => {
@@ -199,6 +222,53 @@ test('Poste Kiosque X40 : Wi-Fi, double écran HDMI, audio PipeWire, alimentatio
       return;
     }
 
+    if (pathname === '/system/update/status') {
+      updatePollCount++;
+      if (updatePollCount >= 1) {
+        statusState.updates = {
+          ...statusState.updates,
+          running: false,
+          state: 'up_to_date',
+          installedVersion: '1.13.0',
+          stagedVersion: null as any,
+          needsReload: true,
+          message: "Version 1.13.0 installée. Rechargez l'interface pour l'activer."
+        };
+      }
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify(statusState.updates)
+      });
+      return;
+    }
+
+    if (pathname === '/system/update/trigger') {
+      updateTriggerPayload = JSON.parse(req.postData() || '{}');
+      statusState.updates = {
+        ...statusState.updates,
+        running: true,
+        state: 'applying',
+        message: 'Installation de la version 1.13.0 en cours…'
+      };
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify(statusState.updates)
+      });
+      return;
+    }
+
+    if (pathname === '/system/activity') {
+      activityPayloads.push(JSON.parse(req.postData() || '{}'));
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true })
+      });
+      return;
+    }
+
     await route.fulfill({ status: 404, headers: cors, body: JSON.stringify({ ok: false }) });
   });
 
@@ -236,6 +306,17 @@ test('Poste Kiosque X40 : Wi-Fi, double écran HDMI, audio PipeWire, alimentatio
   await expect
     .poll(() => audioPayloads.some((p) => p.sink === 'alsa_output.pci-0000_00_1f.3.hdmi-stereo'))
     .toBe(true);
+
+  // 4 bis. Mises à jour automatiques X40 et sécurité Debian
+  await expect.poll(() => activityPayloads.length > 0).toBe(true);
+  await expect(page.getByTestId('card-kiosk-updates')).toBeVisible();
+  await expect(page.getByText('Correctifs Debian actifs')).toBeVisible();
+  await expect(page.getByTestId('badge-kiosk-reboot-required')).toBeVisible();
+  await expect(page.getByTestId('badge-kiosk-update-state')).toContainText('v1.13.0 prête');
+  await page.getByTestId('btn-kiosk-update-apply').click();
+  await expect.poll(() => updateTriggerPayload).toEqual({ mode: 'manual' });
+  await expect(page.getByTestId('btn-kiosk-update-reload')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('badge-kiosk-update-state')).toContainText('v1.13.0 installée');
 
   // 5. Extinction confirmée (sauvegarde SQLite + POST /system/power)
   await page.getByRole('button', { name: 'Éteindre le poste' }).click();

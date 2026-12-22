@@ -25,6 +25,38 @@ export interface KioskDisplayOutput {
   y: number;
 }
 
+export interface KioskDebianSecurityStatus {
+  enabled: boolean;
+  rebootRequired: boolean;
+  lastRunAt: string | null;
+}
+
+export type KioskUpdateState =
+  | 'idle'
+  | 'up_to_date'
+  | 'downloading'
+  | 'staged'
+  | 'applying'
+  | 'rollback'
+  | 'error';
+
+export interface KioskUpdateStatus {
+  ok: boolean;
+  updaterInstalled: boolean;
+  running: boolean;
+  state: KioskUpdateState | string;
+  installedVersion: string;
+  remoteVersion: string | null;
+  stagedVersion: string | null;
+  lastCheckedAt: string | null;
+  lastAppliedAt: string | null;
+  lastAppliedVersion: string | null;
+  needsReload: boolean;
+  error: string | null;
+  message: string | null;
+  debianSecurity?: KioskDebianSecurityStatus;
+}
+
 export interface KioskSystemStatus {
   ok: boolean;
   available: boolean;
@@ -45,6 +77,7 @@ export interface KioskSystemStatus {
     sinks: KioskAudioSink[];
   };
   displays?: KioskDisplayOutput[];
+  updates?: KioskUpdateStatus;
   error?: string;
 }
 
@@ -164,4 +197,31 @@ export async function triggerKioskPower(
     return { ok: false, error: 'Compagnon système Linux inaccessible.' };
   }
   return { ok: Boolean(data.ok), error: data.error };
+}
+
+export async function fetchKioskUpdateStatus(): Promise<KioskUpdateStatus | null> {
+  const data = await callSystemJson<KioskUpdateStatus>('/system/update/status');
+  if (!data || !data.ok) return null;
+  return data;
+}
+
+export async function triggerKioskUpdate(
+  mode: 'manual' | 'auto' = 'manual'
+): Promise<{ ok: boolean; status?: KioskUpdateStatus; error?: string }> {
+  const data = await callSystemJson<(KioskUpdateStatus & { error?: string }) | { ok: false; error?: string }>(
+    '/system/update/trigger',
+    { method: 'POST', body: { mode } }
+  );
+  if (!data) {
+    return { ok: false, error: 'Compagnon système Linux inaccessible.' };
+  }
+  if (!data.ok) {
+    return { ok: false, error: data.error || 'Impossible de lancer la mise à jour.' };
+  }
+  return { ok: true, status: data as KioskUpdateStatus };
+}
+
+export async function reportKioskSessionActivity(busy: boolean): Promise<void> {
+  if (!getCompanionEndpoint()) return;
+  await callSystemJson('/system/activity', { method: 'POST', body: { busy } });
 }

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EventSettings, EventStatus, EventType, WorkRole } from './types';
 import { db, notifySync, registerSyncListener, clearAllData, saveAutoSnapshot } from './db';
-import { SqliteBackupStatus, getCompanionEndpoint, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, startSqliteBackup } from './utils/sqliteBackup';
+import { SqliteBackupStatus, getCompanionEndpoint, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, sauvegarderMaintenant, startSqliteBackup } from './utils/sqliteBackup';
+import { fetchKioskSystemStatus, reportKioskSessionActivity, triggerKioskUpdate } from './services/kioskSystemService';
 import { FileBackupState, buildEventBackup, enableFileBackup, getFileBackupName, getFileBackupState, requestPersistentStorage, writeFileBackup } from './utils/backupFile';
 import {
   ReleaseUpdateInfo,
@@ -401,6 +402,8 @@ export default function App() {
   const [isUpdateDismissed, setIsUpdateDismissed] = useState<boolean>(false);
   const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
+  const [kioskUpdaterAvailable, setKioskUpdaterAvailable] = useState<boolean>(false);
+  const [isTriggeringX40Update, setIsTriggeringX40Update] = useState<boolean>(false);
   const [importValidation, setImportValidation] = useState<{
     fileName: string;
     eventData: {
@@ -537,13 +540,53 @@ export default function App() {
     setShowUpdateModal(false);
   };
 
-  const handleTriggerUpdate = () => {
+  useEffect(() => {
+    if (IS_PUBLIC_WINDOW || !getCompanionEndpoint()) return;
+    let cancelled = false;
+    void fetchKioskSystemStatus().then((st) => {
+      if (!cancelled && st.available && st.updates?.updaterInstalled) {
+        setKioskUpdaterAvailable(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (IS_PUBLIC_WINDOW || !getCompanionEndpoint()) return;
+    const busy = isUpdateBlocked || Boolean(sessionCode);
+    void reportKioskSessionActivity(busy);
+    if (!busy) return;
+    const timer = window.setInterval(() => {
+      void reportKioskSessionActivity(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [isUpdateBlocked, sessionCode]);
+
+  const handleTriggerUpdate = async () => {
     // Sur tablette non-admin : les mises à jour arrivent du PC hôte (fenêtre Réseau local)
     if (IS_TABLET && !isAdminSession) {
       showToast('Les mises à jour arrivent du PC hôte : sur le PC, fenêtre Réseau local, « Mettre à jour les tablettes ».', 'info');
       return;
     }
     if (!availableRelease || isUpdateBlocked || Boolean(sessionCode)) return;
+    if (kioskUpdaterAvailable) {
+      setIsTriggeringX40Update(true);
+      try {
+        await sauvegarderMaintenant();
+        const res = await triggerKioskUpdate('manual');
+        if (!res.ok) {
+          showToast(res.error || 'Impossible de lancer la mise à jour sur ce X40.', 'error');
+          return;
+        }
+        showToast('Mise à jour X40 lancée. Suivez son état dans Réglages → Poste Kiosque.', 'info');
+        setShowUpdateModal(false);
+      } finally {
+        setIsTriggeringX40Update(false);
+      }
+      return;
+    }
     window.open(availableRelease.htmlUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -2003,6 +2046,7 @@ export default function App() {
                   fileBackupState={sqliteStatus.status === 'unavailable' ? fileBackupState : 'unsupported'}
                   onFileBackupClick={handleFileBackupClick}
                   isMobileDevice={IS_TABLET}
+                  isUpdateBlocked={isUpdateBlocked || Boolean(sessionCode)}
                 />
               )}
               {currentTab === 'public' && (
@@ -2362,6 +2406,8 @@ export default function App() {
         onPostpone={handlePostponeUpdate}
         onIgnore={handleIgnoreUpdate}
         onTriggerUpdate={handleTriggerUpdate}
+        isX40AutoUpdate={kioskUpdaterAvailable}
+        isUpdatingX40={isTriggeringX40Update}
       />
       {IS_TABLET && <TabletUpdateOverlay />}
     </>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -46,6 +46,20 @@ namespace InsertechEvenements
         static readonly Regex SafeSinkRegex = new Regex(@"^[a-zA-Z0-9._:@-]+$", RegexOptions.CultureInvariant);
         static readonly Regex SafeDeviceRegex = new Regex(@"^[a-zA-Z0-9._-]+$", RegexOptions.CultureInvariant);
         static readonly Regex VolumePercentRegex = new Regex(@"(\d{1,3})%", RegexOptions.CultureInvariant);
+
+        const string UpdaterBinaryPath = "/usr/local/sbin/insertech-x40-updater";
+        const string UpdaterStatusPath = "/var/lib/insertech-updater/status.json";
+        const string InstalledVersionPath = "/opt/evenements/version.txt";
+        const string UnattendedConfPath = "/etc/apt/apt.conf.d/51insertech-unattended-upgrades";
+        const string UnattendedStampPath = "/var/lib/apt/periodic/unattended-upgrades-stamp";
+        const string RebootRequiredPath = "/var/run/reboot-required";
+
+        readonly string appDataDir;
+
+        public SystemCompanion(string appDataDir = "")
+        {
+            this.appDataDir = appDataDir ?? "";
+        }
 
         public async Task<string> BuildStatusJsonAsync()
         {
@@ -116,9 +130,215 @@ namespace InsertechEvenements
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
+
+                w.WritePropertyName("updates");
+                await WriteUpdateStatusAsync(w).ConfigureAwait(false);
+
                 w.WriteEndObject();
             }
             return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        public async Task<string> BuildUpdateStatusJsonAsync()
+        {
+            using var ms = new MemoryStream();
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                await WriteUpdateStatusAsync(w).ConfigureAwait(false);
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        async Task WriteUpdateStatusAsync(Utf8JsonWriter w)
+        {
+            string installedVersion = ReadInstalledVersion();
+            bool updaterInstalled = OperatingSystem.IsLinux() && File.Exists(UpdaterBinaryPath);
+            bool running = false;
+            if (OperatingSystem.IsLinux())
+            {
+                running = await IsUnitActiveOrActivatingAsync("insertech-x40-updater.service").ConfigureAwait(false) ||
+                          await IsUnitActiveOrActivatingAsync("insertech-x40-updater-manual.service").ConfigureAwait(false);
+            }
+
+            string state = "idle";
+            string remoteVersion = null;
+            string stagedVersion = null;
+            string lastCheckedAt = null;
+            string lastAppliedAt = null;
+            string lastAppliedVersion = null;
+            string error = null;
+            string message = null;
+            bool needsReload = false;
+
+            if (OperatingSystem.IsLinux() && File.Exists(UpdaterStatusPath))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllBytes(UpdaterStatusPath));
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("state", out var sEl) && sEl.ValueKind == JsonValueKind.String)
+                        state = sEl.GetString() ?? "idle";
+                    if (root.TryGetProperty("installedVersion", out var ivEl) && ivEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(ivEl.GetString()))
+                        installedVersion = ivEl.GetString()!;
+                    if (root.TryGetProperty("remoteVersion", out var rvEl) && rvEl.ValueKind == JsonValueKind.String)
+                        remoteVersion = rvEl.GetString();
+                    if (root.TryGetProperty("stagedVersion", out var svEl) && svEl.ValueKind == JsonValueKind.String)
+                        stagedVersion = svEl.GetString();
+                    if (root.TryGetProperty("lastCheckedAt", out var lcEl) && lcEl.ValueKind == JsonValueKind.String)
+                        lastCheckedAt = lcEl.GetString();
+                    if (root.TryGetProperty("lastAppliedAt", out var laEl) && laEl.ValueKind == JsonValueKind.String)
+                        lastAppliedAt = laEl.GetString();
+                    if (root.TryGetProperty("lastAppliedVersion", out var lavEl) && lavEl.ValueKind == JsonValueKind.String)
+                        lastAppliedVersion = lavEl.GetString();
+                    if (root.TryGetProperty("error", out var eEl) && eEl.ValueKind == JsonValueKind.String)
+                        error = eEl.GetString();
+                    if (root.TryGetProperty("message", out var mEl) && mEl.ValueKind == JsonValueKind.String)
+                        message = mEl.GetString();
+                    if (root.TryGetProperty("needsReload", out var nrEl) &&
+                        (nrEl.ValueKind == JsonValueKind.True || nrEl.ValueKind == JsonValueKind.False))
+                        needsReload = nrEl.GetBoolean();
+                }
+                catch { }
+            }
+
+            bool debianSecEnabled = OperatingSystem.IsLinux() && File.Exists(UnattendedConfPath);
+            bool rebootRequired = OperatingSystem.IsLinux() && File.Exists(RebootRequiredPath);
+            string debianLastRunAt = null;
+            if (OperatingSystem.IsLinux() && File.Exists(UnattendedStampPath))
+            {
+                try
+                {
+                    debianLastRunAt = File.GetLastWriteTimeUtc(UnattendedStampPath).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+                }
+                catch { }
+            }
+
+            w.WriteStartObject();
+            w.WriteBoolean("ok", true);
+            w.WriteBoolean("updaterInstalled", updaterInstalled);
+            w.WriteBoolean("running", running);
+            w.WriteString("state", state);
+            w.WriteString("installedVersion", installedVersion);
+            if (!string.IsNullOrEmpty(remoteVersion)) w.WriteString("remoteVersion", remoteVersion);
+            else w.WriteNull("remoteVersion");
+            if (!string.IsNullOrEmpty(stagedVersion)) w.WriteString("stagedVersion", stagedVersion);
+            else w.WriteNull("stagedVersion");
+            if (!string.IsNullOrEmpty(lastCheckedAt)) w.WriteString("lastCheckedAt", lastCheckedAt);
+            else w.WriteNull("lastCheckedAt");
+            if (!string.IsNullOrEmpty(lastAppliedAt)) w.WriteString("lastAppliedAt", lastAppliedAt);
+            else w.WriteNull("lastAppliedAt");
+            if (!string.IsNullOrEmpty(lastAppliedVersion)) w.WriteString("lastAppliedVersion", lastAppliedVersion);
+            else w.WriteNull("lastAppliedVersion");
+            w.WriteBoolean("needsReload", needsReload);
+            if (!string.IsNullOrEmpty(error)) w.WriteString("error", error);
+            else w.WriteNull("error");
+            if (!string.IsNullOrEmpty(message)) w.WriteString("message", message);
+            else w.WriteNull("message");
+            w.WritePropertyName("debianSecurity");
+            w.WriteStartObject();
+            w.WriteBoolean("enabled", debianSecEnabled);
+            w.WriteBoolean("rebootRequired", rebootRequired);
+            if (!string.IsNullOrEmpty(debianLastRunAt)) w.WriteString("lastRunAt", debianLastRunAt);
+            else w.WriteNull("lastRunAt");
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        static string ReadInstalledVersion()
+        {
+            if (OperatingSystem.IsLinux() && File.Exists(InstalledVersionPath))
+            {
+                try
+                {
+                    string v = File.ReadAllText(InstalledVersionPath).Trim().TrimStart('v', 'V');
+                    if (!string.IsNullOrEmpty(v)) return v;
+                }
+                catch { }
+            }
+            var asmVer = typeof(Program).Assembly.GetName().Version;
+            if (asmVer != null)
+            {
+                return $"{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}";
+            }
+            return "0.0.0";
+        }
+
+        static async Task<bool> IsUnitActiveOrActivatingAsync(string unit)
+        {
+            var (_, stdout, _) = await RunCommandAsync("systemctl", new[] { "is-active", unit }, 3000).ConfigureAwait(false);
+            string s = stdout.Trim();
+            return s == "active" || s == "activating";
+        }
+
+        public async Task<(int, string)> TriggerUpdateAsync(byte[] body)
+        {
+            if (!OperatingSystem.IsLinux())
+                return (400, "{\"ok\":false,\"error\":\"Disponible uniquement sur Linux.\"}");
+
+            if (!File.Exists(UpdaterBinaryPath))
+                return (400, "{\"ok\":false,\"error\":\"Service de mise à jour X40 non installé sur ce poste.\"}");
+
+            try
+            {
+                string mode = "manual";
+                if (body != null && body.Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("mode", out var mEl) && mEl.ValueKind == JsonValueKind.String)
+                        mode = (mEl.GetString() ?? "manual").Trim();
+                }
+
+                if (mode != "manual" && mode != "auto")
+                    return (400, "{\"ok\":false,\"error\":\"Mode de mise à jour invalide.\"}");
+
+                string unit = mode == "auto" ? "insertech-x40-updater.service" : "insertech-x40-updater-manual.service";
+                var (ok, _, stderr) = await RunCommandAsync("systemctl", new[] { "start", "--no-block", unit }, 8000).ConfigureAwait(false);
+                if (!ok)
+                {
+                    return (400, "{\"ok\":false,\"error\":" +
+                        JsonSerializer.Serialize(string.IsNullOrWhiteSpace(stderr) ? "Impossible de démarrer la mise à jour." : stderr.Trim(), AppJson.Default.String) +
+                        "}");
+                }
+
+                return (200, await BuildUpdateStatusJsonAsync().ConfigureAwait(false));
+            }
+            catch (Exception ex)
+            {
+                return (400, "{\"ok\":false,\"error\":" + JsonSerializer.Serialize(ex.Message, AppJson.Default.String) + "}");
+            }
+        }
+
+        public (int, string) ReportSessionActivity(byte[] body)
+        {
+            if (string.IsNullOrWhiteSpace(appDataDir))
+                return (200, "{\"ok\":true}");
+
+            try
+            {
+                bool busy = false;
+                if (body != null && body.Length > 0)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("busy", out var bEl) &&
+                        (bEl.ValueKind == JsonValueKind.True || bEl.ValueKind == JsonValueKind.False))
+                    {
+                        busy = bEl.GetBoolean();
+                    }
+                }
+
+                Directory.CreateDirectory(appDataDir);
+                string target = Path.Combine(appDataDir, "session-active.json");
+                string tmp = target + ".tmp";
+                long nowSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                string json = "{\"busy\":" + (busy ? "true" : "false") + ",\"updatedAt\":" + nowSec.ToString(CultureInfo.InvariantCulture) + "}\n";
+                File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                File.Move(tmp, target, true);
+                return (200, "{\"ok\":true}");
+            }
+            catch (Exception ex)
+            {
+                return (400, "{\"ok\":false,\"error\":" + JsonSerializer.Serialize(ex.Message, AppJson.Default.String) + "}");
+            }
         }
 
         public async Task<string> ScanWifiJsonAsync()

@@ -14,6 +14,8 @@ interface UpdateModalProps {
   onPostpone: () => void;
   onIgnore: () => void;
   onTriggerUpdate: () => void;
+  isX40AutoUpdate?: boolean;
+  isUpdatingX40?: boolean;
 }
 
 export default function UpdateModal({
@@ -24,7 +26,9 @@ export default function UpdateModal({
   isBlocked,
   onPostpone,
   onIgnore,
-  onTriggerUpdate
+  onTriggerUpdate,
+  isX40AutoUpdate = false,
+  isUpdatingX40 = false
 }: UpdateModalProps) {
   if (!release) return null;
 
@@ -48,12 +52,18 @@ export default function UpdateModal({
             <Button
               variant="primary"
               size="sm"
-              disabled={isBlocked}
+              disabled={isBlocked || isUpdatingX40}
               onClick={onTriggerUpdate}
               title={isBlocked ? 'Termine la session pour mettre à jour' : `Installer la version ${release.version}`}
             >
               <Download size={14} aria-hidden="true" />
-              <span>Mettre à jour</span>
+              <span>
+                {isX40AutoUpdate
+                  ? isUpdatingX40
+                    ? 'Installation…'
+                    : 'Installer sur ce X40'
+                  : 'Mettre à jour'}
+              </span>
             </Button>
           </div>
         </div>

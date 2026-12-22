@@ -124,6 +124,7 @@ interface AdminSettingsHubProps {
   fileBackupState?: FileBackupState;
   onFileBackupClick?: () => void;
   isMobileDevice?: boolean;
+  isUpdateBlocked?: boolean;
 }
 
 function getSectionsForEvent(
@@ -156,7 +157,7 @@ function getSectionsForEvent(
     list.push({
       id: 'poste',
       label: 'Poste Kiosque',
-      description: 'Wi-Fi, audio, écrans et alimentation',
+      description: 'Wi-Fi, audio, écrans, mises à jour et alimentation',
       icon: Laptop
     });
   }
@@ -186,7 +187,8 @@ export default function AdminSettingsHub({
   sqliteSavedAt = null,
   fileBackupState = 'unsupported',
   onFileBackupClick,
-  isMobileDevice = false
+  isMobileDevice = false,
+  isUpdateBlocked = false
 }: AdminSettingsHubProps) {
   const [desktopSection, setDesktopSection] = useState<SettingsSectionId>('infos');
   const [mobileSection, setMobileSection] = useState<SettingsSectionId | null>(null);
@@ -1663,7 +1665,12 @@ export default function AdminSettingsHub({
     }
 
     if (sectionId === 'poste') {
-      return <KioskSystemPanel onOpenPublicWindow={onOpenPublicWindow} />;
+      return (
+        <KioskSystemPanel
+          onOpenPublicWindow={onOpenPublicWindow}
+          isUpdateBlocked={isUpdateBlocked || Boolean(sessionCode)}
+        />
+      );
     }
 
     // Section 'exports'

@@ -1,0 +1,8 @@
+[Unit]
+Description=Insertech Événements — Installation manuelle immédiate des mises à jour (X40)
+After=network-online.target NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/insertech-x40-updater --manual
+TimeoutStartSec=600
