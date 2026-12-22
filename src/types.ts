@@ -635,14 +635,23 @@ export interface OdooEventMetadata {
   startDateTime: string;
   endDateTime: string;
   venueName: string;
-  street: string;
-  street2: string;
-  city: string;
-  zip: string;
+  street?: string;
+  street2?: string;
+  city?: string;
+  zip?: string;
   responsible: string;
   organizer: string;
-  ticketsMeta: OdooTicketMeta[];
+  ticketsMeta?: OdooTicketMeta[];
+  /** Identifiants externes de billets Odoo mémorisés depuis event.registration */
+  defaultParticipantTicketExternalId?: string;
+  defaultVolunteerTicketExternalId?: string;
   importedAt?: number;
+}
+
+export interface OdooRegistrationExternalIds {
+  odooRegistrationId?: string;
+  odooEventExternalId?: string;
+  odooTicketExternalId?: string;
 }
 
 export interface SingleEventBackupPayload {

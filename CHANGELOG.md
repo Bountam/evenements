@@ -4,6 +4,16 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.14.1] — 2026-12-22
+
+### Amélioré & Corrigé
+- **Workflow Odoo 17 CE à 2 fichiers dédiés (`src/utils/odooEventExchange.ts`, `src/utils/universalImport.ts`, `src/types.ts`) :**
+  - **`event.event` (12 colonnes + `id` externe, noms techniques Odoo)** : `id`, `name`, `stage_id`, `event_type_id`, `tag_ids`, `website_id`, `is_published`, `lang`, `date_begin`, `date_end`, `address_id`, `user_id`, `organizer_id` — export sur 1 seule ligne par événement avec étiquettes jointes par virgules (`SNR26,RÉPAROTHON,MONTRÉAL,TOUT PUBLIC`), rétrocompatible à l'import avec les étiquettes empilées, les en-têtes FR et l'ancien format 28 colonnes.
+  - **`event.registration` (8 colonnes)** : `id`, `event_id/id`, `event_ticket_id/id`, `email`, `name`, `state`, `phone`, `registration_answer_ids` — détection automatique, colonne `id.1` ignorée, fusion prioritaire par `event_id/id` et `odooRegistrationId`, conservation des billets vides sur inscrits existants, héritage du billet par défaut pour les walk-ins, et réexport avec case optionnelle `Inclure les réponses (registration_answer_ids)` (décochée par défaut pour réimport direct des statuts dans Odoo 17 CE).
+- **Interface Admin & Impact (`src/components/shared/ImportPreviewModal.tsx`, `src/components/shared/ImpactReportModal.tsx`, `src/components/admin/AdminControlTower.tsx`, `src/components/shared/MultiEventControlBar.tsx`, `src/components/admin/AdminSettingsHub.tsx`) :** badges distincts `Odoo Événements (event.event)` / `Odoo Participants (event.registration)` et boutons dédiés **Événements Odoo** et **Participants Odoo** (`.xlsx`/`.csv`).
+
+---
+
 ## [1.14.0] — 2026-12-22
 
 ### Ajouté & Amélioré

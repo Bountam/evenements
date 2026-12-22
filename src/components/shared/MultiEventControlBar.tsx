@@ -7,7 +7,7 @@ import Button from './Button';
 import Badge from './Badge';
 import { getEventTypeLabel } from '../../utils/eventLabels';
 import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
-import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
 import { downloadMultiEventBackup } from '../../utils/backupFile';
 import { showToast } from '../shared/Toast';
 import ScrollZone from './ScrollZone';
@@ -216,14 +216,29 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
               onClick={async () => {
                 try {
                   const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
-                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                  if (res.status === 'enregistre') showToast(`Événements Odoo : ${res.fileName}`, 'success');
                 } catch {
                   showToast("Erreur lors de l'export Odoo.", 'error');
                 }
               }}
             >
               <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Export Odoo (.xlsx)</span>
+              <span>Événements Odoo (.xlsx)</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await exportRegistrationsToOdoo(effectiveIds, 'xlsx', { includeAnswers: false });
+                  if (res.status === 'enregistre') showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Participants Odoo.", 'error');
+                }
+              }}
+            >
+              <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Participants Odoo (.xlsx)</span>
             </Button>
             <Button
               variant="secondary"
@@ -347,14 +362,29 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
               onClick={async () => {
                 try {
                   const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
-                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                  if (res.status === 'enregistre') showToast(`Événements Odoo : ${res.fileName}`, 'success');
                 } catch {
                   showToast("Erreur lors de l'export Odoo.", 'error');
                 }
               }}
             >
               <FileSpreadsheet size={15} className="text-app-primary-ink" />
-              <span>Export Odoo (.xlsx)</span>
+              <span>Événements Odoo (.xlsx)</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={async () => {
+                try {
+                  const res = await exportRegistrationsToOdoo(effectiveIds, 'xlsx', { includeAnswers: false });
+                  if (res.status === 'enregistre') showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Participants Odoo.", 'error');
+                }
+              }}
+            >
+              <FileSpreadsheet size={15} className="text-app-primary-ink" />
+              <span>Participants Odoo (.xlsx)</span>
             </Button>
             <Button
               variant="secondary"

@@ -85,7 +85,7 @@ import {
 import { getContestPrizes, serializeContestPrizes } from '../../utils/prizes';
 import { DEFAULT_DISTROS, getEventDistros } from '../../utils/installFest';
 import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
-import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
 import { downloadMultiEventBackup, type FileBackupState } from '../../utils/backupFile';
 import type { SqliteBackupStatus } from '../../utils/sqliteBackup';
 import TabletPinSettings from '../tablette/TabletPinSettings';
@@ -1696,14 +1696,30 @@ export default function AdminSettingsHub({
               onClick={async () => {
                 try {
                   const res = await exportEventsToOdoo([event.id], 'xlsx');
-                  if (res.status === 'enregistre') showToast(`Export Odoo : ${res.fileName}`, 'success');
+                  if (res.status === 'enregistre') showToast(`Événement Odoo : ${res.fileName}`, 'success');
                 } catch {
                   showToast("Erreur lors de l'export Odoo.", 'error');
                 }
               }}
             >
               <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Export Odoo (.xlsx)</span>
+              <span>Événement Odoo (.xlsx)</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              data-testid="btn-settings-export-odoo-registrations"
+              onClick={async () => {
+                try {
+                  const res = await exportRegistrationsToOdoo([event.id], 'xlsx', { includeAnswers: false });
+                  if (res.status === 'enregistre') showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
+                } catch {
+                  showToast("Erreur lors de l'export Participants Odoo.", 'error');
+                }
+              }}
+            >
+              <Users size={15} className="text-app-primary-ink" aria-hidden="true" />
+              <span>Participants Odoo (.xlsx)</span>
             </Button>
             {onTriggerImport && (
               <Button variant="secondary" size="md" data-testid="btn-settings-import-file" onClick={onTriggerImport}>

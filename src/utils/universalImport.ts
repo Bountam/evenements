@@ -27,8 +27,10 @@ import { defaultStatusForDate, todayIsoDate } from './eventStatus';
 import {
   buildRecordsFromOdooBlock,
   isOdooEventTable,
+  isOdooRegistrationTable,
   normalizePersonKey,
   parseOdooEventRows,
+  parseOdooRegistrationRows,
   registrationIdentityKey,
   type ImportIssue,
   type OdooParsedEventBlock
@@ -36,8 +38,10 @@ import {
 import { clampNumber, sanitizeFileName } from './security';
 
 export type ImportSourceFormat =
-  | 'odoo_xlsx'
-  | 'odoo_csv'
+  | 'odoo_event_xlsx'
+  | 'odoo_event_csv'
+  | 'odoo_registration_xlsx'
+  | 'odoo_registration_csv'
   | 'json_single'
   | 'json_multi'
   | 'spreadsheet_generic'
@@ -794,15 +798,71 @@ export async function parseImportFile(
         };
       }
 
-      // Détection automatique du format Odoo `event.event`
+      // 1. Détection automatique du format Odoo `event.registration` (8 colonnes — participants)
+      if (isOdooRegistrationTable(rows)) {
+        const blocks = parseOdooRegistrationRows(rows);
+        if (blocks.length === 0) {
+          return {
+            fileName: file.name,
+            format: ext === 'csv' ? 'odoo_registration_csv' : 'odoo_registration_xlsx',
+            candidates: [],
+            globalError: "Aucun participant n'a été détecté dans ce fichier Odoo (event.registration)."
+          };
+        }
+
+        const candidates: ImportEventCandidate[] = blocks.map((block, idx) => {
+          const match =
+            findMatchingExistingEvent(
+              { odooExternalId: block.odooEventExternalId, name: '', date: '' },
+              existingEvents
+            ) || (existingEvents.length === 1 ? existingEvents[0] : null);
+          const volunteerCount = block.activeRegistrations.filter((r) => r.isVolunteerTicket).length;
+
+          return {
+            key: `odoo-reg-${idx}-${block.sourceRow}`,
+            selected: true,
+            name: match ? match.name : block.name,
+            type: match ? match.type : block.type,
+            status: match ? match.status || defaultStatusForDate(match.date) : block.status,
+            date: match ? match.date : block.date,
+            location: match ? match.location : block.location,
+            place: match ? match.place || '' : block.place,
+            partner: match ? match.partner || '' : block.partner,
+            tags: match?.tags,
+            extraData: { odoo: block.odooMeta },
+            matchedEventId: match?.id ?? null,
+            matchedEventName: match?.name ?? null,
+            mode: match ? 'merge' : 'create',
+            odooBlock: block,
+            includeCancelled: false,
+            tickets: [],
+            technicians: [],
+            participants: [],
+            attendees: [],
+            activeCount: block.activeRegistrations.length,
+            volunteerCount,
+            cancelledCount: block.cancelledRegistrations.length,
+            duplicatesMerged: block.duplicatesMerged,
+            issues: block.issues
+          };
+        });
+
+        return {
+          fileName: file.name,
+          format: ext === 'csv' ? 'odoo_registration_csv' : 'odoo_registration_xlsx',
+          candidates
+        };
+      }
+
+      // 2. Détection automatique du format Odoo `event.event` (12+id colonnes ou 28 colonnes hérité)
       if (isOdooEventTable(rows)) {
         const blocks = parseOdooEventRows(rows);
         if (blocks.length === 0) {
           return {
             fileName: file.name,
-            format: ext === 'csv' ? 'odoo_csv' : 'odoo_xlsx',
+            format: ext === 'csv' ? 'odoo_event_csv' : 'odoo_event_xlsx',
             candidates: [],
-            globalError: "Aucun événement n'a été détecté dans ce fichier Odoo."
+            globalError: "Aucun événement n'a été détecté dans ce fichier Odoo (event.event)."
           };
         }
 
@@ -843,7 +903,7 @@ export async function parseImportFile(
 
         return {
           fileName: file.name,
-          format: ext === 'csv' ? 'odoo_csv' : 'odoo_xlsx',
+          format: ext === 'csv' ? 'odoo_event_csv' : 'odoo_event_xlsx',
           candidates
         };
       }
@@ -915,20 +975,66 @@ export async function commitImportCandidates(
           const existing = await db.events.get(cand.matchedEventId);
           if (!existing) continue;
 
-          // Fusionner les métadonnées sans écraser les réglages locaux (prix concours, showcase, restarters...)
-          const updatedEvent: EventSettings = {
-            ...existing,
-            name: cand.name.trim() || existing.name,
-            date: cand.date || existing.date,
-            location: cand.location || existing.location,
-            place: cand.place || existing.place,
-            partner: cand.partner || existing.partner,
-            tags: cand.tags?.length ? cand.tags : existing.tags,
-            extraData: {
-              ...(existing.extraData || {}),
-              ...(cand.extraData || {})
-            }
-          };
+          const isRegOnly = Boolean(cand.odooBlock?.isRegistrationOnly);
+          const existingOdoo = (existing.extraData?.odoo || {}) as Record<string, any>;
+          const incomingOdoo = (cand.extraData?.odoo || {}) as Record<string, any>;
+
+          // En import `event.registration` (participants seuls), préserver toutes les métadonnées d'événement
+          // et n'enrichir que l'ID externe + les IDs de billets par défaut.
+          const mergedOdoo = isRegOnly
+            ? {
+                ...existingOdoo,
+                ...(!existingOdoo.externalId && incomingOdoo.externalId
+                  ? { externalId: incomingOdoo.externalId }
+                  : {}),
+                ...(incomingOdoo.defaultParticipantTicketExternalId
+                  ? { defaultParticipantTicketExternalId: incomingOdoo.defaultParticipantTicketExternalId }
+                  : {}),
+                ...(incomingOdoo.defaultVolunteerTicketExternalId
+                  ? { defaultVolunteerTicketExternalId: incomingOdoo.defaultVolunteerTicketExternalId }
+                  : {})
+              }
+            : {
+                ...existingOdoo,
+                ...incomingOdoo,
+                ...(existingOdoo.defaultParticipantTicketExternalId &&
+                !incomingOdoo.defaultParticipantTicketExternalId
+                  ? {
+                      defaultParticipantTicketExternalId:
+                        existingOdoo.defaultParticipantTicketExternalId
+                    }
+                  : {}),
+                ...(existingOdoo.defaultVolunteerTicketExternalId &&
+                !incomingOdoo.defaultVolunteerTicketExternalId
+                  ? {
+                      defaultVolunteerTicketExternalId:
+                        existingOdoo.defaultVolunteerTicketExternalId
+                    }
+                  : {})
+              };
+
+          const updatedEvent: EventSettings = isRegOnly
+            ? {
+                ...existing,
+                extraData: {
+                  ...(existing.extraData || {}),
+                  odoo: mergedOdoo
+                }
+              }
+            : {
+                ...existing,
+                name: cand.name.trim() || existing.name,
+                date: cand.date || existing.date,
+                location: cand.location || existing.location,
+                place: cand.place || existing.place,
+                partner: cand.partner || existing.partner,
+                tags: cand.tags?.length ? cand.tags : existing.tags,
+                extraData: {
+                  ...(existing.extraData || {}),
+                  ...(cand.extraData || {}),
+                  ...(Object.keys(mergedOdoo).length > 0 ? { odoo: mergedOdoo } : {})
+                }
+              };
           await db.events.put(updatedEvent);
           lastEvent = updatedEvent;
           mergedCount++;
@@ -943,7 +1049,8 @@ export async function commitImportCandidates(
               cand.includeCancelled
             );
 
-            // Fusion intelligente des préinscrits / attendees
+            // Fusion intelligente des préinscrits / attendees :
+            // matching prioritaire par `odooRegistrationId`, puis par clé nom + courriel/téléphone
             const existingAttendees = await db.attendees.where('eventId').equals(eventId).toArray();
             const existingTickets = await db.tickets.where('eventId').equals(eventId).toArray();
             const linkedAttendeeIds = new Set(
@@ -952,64 +1059,112 @@ export async function commitImportCandidates(
                 .filter((id): id is string => typeof id === 'string')
             );
 
+            const attByRegId = new Map<string, GenericAttendee>();
             const attByKey = new Map<string, GenericAttendee>();
             for (const a of existingAttendees) {
+              const regId = typeof a.extraData?.odooRegistrationId === 'string' ? a.extraData.odooRegistrationId.trim() : '';
+              if (regId) attByRegId.set(regId, a);
               const c = readContact(a);
               attByKey.set(registrationIdentityKey(a.name, c.email || a.email || '', c.phone), a);
             }
 
             for (const incoming of attendees) {
+              const regId =
+                typeof incoming.extraData?.odooRegistrationId === 'string'
+                  ? incoming.extraData.odooRegistrationId.trim()
+                  : '';
               const c = readContact(incoming);
               const key = registrationIdentityKey(incoming.name, c.email || incoming.email || '', c.phone);
-              const current = attByKey.get(key);
+              const current = (regId ? attByRegId.get(regId) : undefined) || attByKey.get(key);
+
               if (!current) {
                 await db.attendees.put(incoming);
+                if (regId) attByRegId.set(regId, incoming);
                 attByKey.set(key, incoming);
                 totalAddedRecords++;
-              } else if (!current.presenceConfirmed && !linkedAttendeeIds.has(current.id)) {
-                // Enrichir coordonnées / statut Odoo sans toucher aux présences déjà validées sur le terrain
-                await db.attendees.put({
+              } else {
+                const alreadyCheckedIn = current.presenceConfirmed || linkedAttendeeIds.has(current.id);
+                // Préserver toujours la présence terrain / tickets existants, tout en enrichissant les IDs externes Odoo
+                const mergedAttendee: GenericAttendee = {
                   ...current,
+                  name: alreadyCheckedIn ? current.name : incoming.name || current.name,
                   email: current.email || incoming.email,
+                  presenceConfirmed: alreadyCheckedIn ? true : incoming.presenceConfirmed,
                   extraData: {
                     ...(current.extraData || {}),
                     odooRegistration: true,
-                    odooStatus: incoming.extraData?.odooStatus ?? current.extraData?.odooStatus,
+                    ...(regId ? { odooRegistrationId: regId } : {}),
+                    ...(incoming.extraData?.odooEventExternalId
+                      ? { odooEventExternalId: incoming.extraData.odooEventExternalId }
+                      : {}),
+                    ...(incoming.extraData?.odooTicketExternalId
+                      ? { odooTicketExternalId: incoming.extraData.odooTicketExternalId }
+                      : {}),
+                    odooStatus: alreadyCheckedIn
+                      ? 'Présent'
+                      : incoming.extraData?.odooStatus ?? current.extraData?.odooStatus,
                     odooTicketName: incoming.extraData?.odooTicketName ?? current.extraData?.odooTicketName,
-                    contact: current.extraData?.contact || incoming.extraData?.contact
+                    contact: alreadyCheckedIn
+                      ? current.extraData?.contact || incoming.extraData?.contact
+                      : incoming.extraData?.contact || current.extraData?.contact
                   }
-                });
+                };
+                await db.attendees.put(mergedAttendee);
+                if (regId) attByRegId.set(regId, mergedAttendee);
+                attByKey.set(key, mergedAttendee);
               }
             }
 
             // Mettre à jour en « Annulé » les préinscrits nouvellement annulés sur Odoo (si absents/sans ticket)
             for (const cancelled of cand.odooBlock.cancelledRegistrations) {
+              const regId = cancelled.odooRegistrationId?.trim() || '';
               const key = registrationIdentityKey(cancelled.name, cancelled.email, cancelled.phone);
-              const current = attByKey.get(key);
+              const current = (regId ? attByRegId.get(regId) : undefined) || attByKey.get(key);
               if (current && !current.presenceConfirmed && !linkedAttendeeIds.has(current.id)) {
                 await db.attendees.put({
                   ...current,
-                  extraData: { ...(current.extraData || {}), odooStatus: 'Annulé' }
+                  extraData: {
+                    ...(current.extraData || {}),
+                    ...(regId ? { odooRegistrationId: regId } : {}),
+                    odooStatus: 'Annulé'
+                  }
                 });
               }
             }
 
-            // Fusion intelligente des participants Kiosque-concours
+            // Fusion intelligente des participants Kiosque-concours (matching prioritaire par odooRegistrationId)
             if (participants.length > 0) {
               const existingParts = await db.participants.where('eventId').equals(eventId).toArray();
-              const partKeys = new Set(
-                existingParts.map((p) => {
-                  const c = readContact(p);
-                  return registrationIdentityKey(p.name, c.email || p.email, c.phone);
-                })
-              );
+              const partByRegId = new Map<string, Participant>();
+              const partByKey = new Map<string, Participant>();
+              for (const p of existingParts) {
+                const rid = typeof p.extraData?.odooRegistrationId === 'string' ? p.extraData.odooRegistrationId.trim() : '';
+                if (rid) partByRegId.set(rid, p);
+                const c = readContact(p);
+                partByKey.set(registrationIdentityKey(p.name, c.email || p.email, c.phone), p);
+              }
               for (const p of participants) {
+                const rid = typeof p.extraData?.odooRegistrationId === 'string' ? p.extraData.odooRegistrationId.trim() : '';
                 const c = readContact(p);
                 const key = registrationIdentityKey(p.name, c.email || p.email, c.phone);
-                if (!partKeys.has(key)) {
+                const current = (rid ? partByRegId.get(rid) : undefined) || partByKey.get(key);
+                if (!current) {
                   await db.participants.put(p);
-                  partKeys.add(key);
+                  if (rid) partByRegId.set(rid, p);
+                  partByKey.set(key, p);
                   totalAddedRecords++;
+                } else {
+                  await db.participants.put({
+                    ...current,
+                    email: current.email || p.email,
+                    postalCode: current.postalCode || p.postalCode,
+                    extraData: {
+                      ...(current.extraData || {}),
+                      ...(rid ? { odooRegistrationId: rid } : {}),
+                      ...(p.extraData?.odooEventExternalId ? { odooEventExternalId: p.extraData.odooEventExternalId } : {}),
+                      ...(p.extraData?.odooTicketExternalId ? { odooTicketExternalId: p.extraData.odooTicketExternalId } : {})
+                    }
+                  });
                 }
               }
             }

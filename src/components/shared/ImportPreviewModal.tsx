@@ -34,8 +34,10 @@ interface ImportPreviewModalProps {
 }
 
 const FORMAT_LABELS: Record<ImportSourceFormat, string> = {
-  odoo_xlsx: 'Odoo (.xlsx)',
-  odoo_csv: 'Odoo (.csv)',
+  odoo_event_xlsx: 'Odoo Événements (event.event)',
+  odoo_event_csv: 'Odoo Événements (event.event)',
+  odoo_registration_xlsx: 'Odoo Participants (event.registration)',
+  odoo_registration_csv: 'Odoo Participants (event.registration)',
   json_single: 'Sauvegarde JSON',
   json_multi: 'Sauvegarde JSON multi-événements',
   spreadsheet_generic: 'Tableur Excel / CSV',
@@ -199,6 +201,11 @@ export default function ImportPreviewModal({
               const warningCount = cand.issues.filter((i) => i.severity === 'warning' || i.severity === 'error').length;
               const infoCount = cand.issues.filter((i) => i.severity === 'info').length;
               const isIssuesOpen = Boolean(expandedIssues[cand.key]);
+              const isRegOnly = Boolean(cand.odooBlock?.isRegistrationOnly);
+              const targetEventLabel =
+                cand.mode === 'merge' && cand.matchedEventId
+                  ? existingEvents.find((ev) => ev.id === cand.matchedEventId)?.name || cand.matchedEventName
+                  : null;
 
               return (
                 <div
@@ -222,8 +229,11 @@ export default function ImportPreviewModal({
                         />
                       )}
                       <span className="font-display font-bold text-sm text-app-text text-balance">
-                        {cand.name}
+                        {targetEventLabel && isRegOnly ? `Cible : ${targetEventLabel}` : cand.name}
                       </span>
+                      {cand.odooBlock?.odooEventExternalId && (
+                        <Badge tone="neutral">{cand.odooBlock.odooEventExternalId}</Badge>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -317,7 +327,8 @@ export default function ImportPreviewModal({
                         )}
                       </div>
 
-                      {/* Champs éditables essentiels */}
+                      {/* Champs éditables essentiels (masqués si import participants seuls en mode fusion) */}
+                      {!(isRegOnly && cand.mode === 'merge') && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="sm:col-span-2">
                           <label htmlFor={`imp-name-${cand.key}`} className={fieldLabelClass}>
@@ -377,6 +388,7 @@ export default function ImportPreviewModal({
                           />
                         </div>
                       </div>
+                      )}
 
                       {/* Option d'inclusion des inscriptions annulées (Odoo) */}
                       {cand.cancelledCount > 0 && (

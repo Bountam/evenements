@@ -25,6 +25,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  Users,
   Wifi,
   BarChart3
 } from 'lucide-react';
@@ -51,7 +52,7 @@ import MoreMenu from '../shared/MoreMenu';
 import ScrollZone from '../shared/ScrollZone';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import { showToast } from '../shared/Toast';
-import { exportEventsToOdoo } from '../../utils/odooEventExchange';
+import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
 import { downloadMultiEventBackup } from '../../utils/backupFile';
 
 interface AdminControlTowerProps {
@@ -433,7 +434,7 @@ export default function AdminControlTower({
                               'xlsx'
                             );
                             if (res.status === 'enregistre') {
-                              showToast(`Export Odoo (${res.eventCount} événement${res.eventCount > 1 ? 's' : ''}) : ${res.fileName}`, 'success');
+                              showToast(`Événements Odoo (${res.eventCount}) : ${res.fileName}`, 'success');
                             }
                           } catch {
                             showToast("Erreur lors de l'export Odoo.", 'error');
@@ -442,7 +443,30 @@ export default function AdminControlTower({
                         className="w-full !justify-start"
                       >
                         <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
-                        <span>Exporter vers Odoo (.xlsx)</span>
+                        <span>Événements Odoo (.xlsx)</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        data-testid="btn-tower-export-odoo-registrations"
+                        onClick={async () => {
+                          close();
+                          try {
+                            const res = await exportRegistrationsToOdoo(
+                              events.map((e) => e.id),
+                              'xlsx',
+                              { includeAnswers: false }
+                            );
+                            if (res.status === 'enregistre') {
+                              showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
+                            }
+                          } catch {
+                            showToast("Erreur lors de l'export Participants Odoo.", 'error');
+                          }
+                        }}
+                        className="w-full !justify-start"
+                      >
+                        <Users size={14} className="text-app-primary-ink" aria-hidden="true" />
+                        <span>Participants Odoo (.xlsx)</span>
                       </Button>
                       <Button
                         size="sm"
