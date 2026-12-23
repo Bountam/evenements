@@ -40,7 +40,7 @@ fi
 
 APP_VER="$(printf '%s' "$VERSION_ARG" | tr -d '[:space:]' | sed 's/^[vV]//')"
 if [[ ! "$APP_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -x "${OPT_DIR}/InsertechEvenements-linux-x64" ]; then
-  APP_VER="$(timeout 5 "${OPT_DIR}/InsertechEvenements-linux-x64" --version 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)"
+  APP_VER="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 timeout 5 "${OPT_DIR}/InsertechEvenements-linux-x64" --version 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)"
 fi
 if [[ "$APP_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   printf '%s\n' "$APP_VER" > "${OPT_DIR}/version.txt"

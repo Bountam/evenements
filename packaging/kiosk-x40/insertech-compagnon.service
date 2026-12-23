@@ -10,6 +10,7 @@ Group=kiosk
 WorkingDirectory=/opt/evenements
 Environment=HOME=/home/kiosk
 Environment=XDG_RUNTIME_DIR=/run/user/1001
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 Environment=PATH=/opt/evenements:/usr/local/bin:/usr/bin:/bin
 ExecStart=/opt/evenements/InsertechEvenements-linux-x64 --headless --port=47615 --data-dir=/home/kiosk/.local/share/InsertechEvenements
 Restart=always

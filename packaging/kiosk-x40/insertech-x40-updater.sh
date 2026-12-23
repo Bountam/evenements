@@ -60,7 +60,7 @@ get_installed_version() {
     return 0
   fi
   if [ -x "$BIN_PATH" ]; then
-    v="$(timeout 5 "$BIN_PATH" --version 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)"
+    v="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 timeout 5 "$BIN_PATH" --version 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)"
     if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
       printf '%s' "$v"
       return 0
@@ -249,6 +249,8 @@ restore_previous() {
   if [ -f "${OPT_DIR}/version.prev" ]; then
     cp -f "${OPT_DIR}/version.prev" "$VERSION_FILE"
     rm -f "${OPT_DIR}/version.prev"
+  else
+    rm -f "$VERSION_FILE"
   fi
   systemctl restart caddy || true
   systemctl restart insertech-compagnon.service || true
@@ -462,7 +464,8 @@ with open(bin_path, "rb") as f:
         raise SystemExit("Le fichier téléchargé n'est pas un binaire ELF valide.")
 os.chmod(bin_path, 0o755)
 try:
-    out = subprocess.check_output(["timeout", "5", bin_path, "--version"], stderr=subprocess.DEVNULL, text=True).strip().lstrip("vV")
+    env = dict(os.environ, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="1")
+    out = subprocess.check_output(["timeout", "5", bin_path, "--version"], env=env, stderr=subprocess.DEVNULL, text=True).strip().lstrip("vV")
     if re.fullmatch(r"\d+\.\d+\.\d+", out) and out != remote_ver:
         raise SystemExit(f"Incohérence de version du binaire : {out} != {remote_ver}")
 except subprocess.CalledProcessError:
