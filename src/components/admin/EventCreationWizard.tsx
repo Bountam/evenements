@@ -295,49 +295,7 @@ export default function EventCreationWizard({
       maxWidth="max-w-3xl"
       footer={
         step === 1 ? (
-          <div className="w-full flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="wizardImportSelector"
-                className="min-h-10 px-3 py-1.5 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text hover:border-app-primary-soft-border text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
-              >
-                <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Importer (Odoo, Excel, JSON)</span>
-                <input
-                  id="wizardImportSelector"
-                  type="file"
-                  accept={fileAccept('.xlsx,.xls,.csv,.json,.md,.tex,.latex')}
-                  onChange={(e) => {
-                    onImportEvent(e);
-                    onClose();
-                  }}
-                  className="hidden"
-                />
-              </label>
-              <Button
-                variant="subtle"
-                size="sm"
-                data-testid="btn-download-odoo-example"
-                onClick={() => void downloadOdooExampleXlsx()}
-              >
-                <span>Modèle Odoo</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="btn-import-restarters-event"
-                onClick={() =>
-                  showRestartersPicker
-                    ? setShowRestartersPicker(false)
-                    : void handleOpenRestartersPicker()
-                }
-              >
-                <Globe size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>
-                  {showRestartersPicker ? 'Retour aux types' : 'Importer depuis Restarters'}
-                </span>
-              </Button>
-            </div>
+          <div className="w-full flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" size="md" onClick={handleClose}>
               Annuler
             </Button>

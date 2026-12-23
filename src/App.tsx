@@ -67,6 +67,7 @@ import EventCreationWizard from './components/admin/EventCreationWizard';
 import AdminDirectView from './components/admin/AdminDirectView';
 import AdminRoleSwitcherView from './components/admin/AdminRoleSwitcherView';
 import AdminSettingsHub from './components/admin/AdminSettingsHub';
+import { DataExchangeHubModal } from './components/admin/DataExchangeHub';
 import AdminPublicControlView from './components/admin/AdminPublicControlView';
 import AdminQuickActionsSheet from './components/admin/AdminQuickActionsSheet';
 import { ShieldCheck } from 'lucide-react';
@@ -151,6 +152,7 @@ export default function App() {
     return () => mq.removeEventListener('change', sync);
   }, []);
   const [showCreationWizard, setShowCreationWizard] = useState(false);
+  const [showDataHubModal, setShowDataHubModal] = useState(false);
   const [showQuickActionsSheet, setShowQuickActionsSheet] = useState(false);
   const [requestedDirectSection, setRequestedDirectSection] = useState<string | null>(null);
   const [impactReportEvent, setImpactReportEvent] = useState<EventSettings | null>(null);
@@ -1355,6 +1357,7 @@ export default function App() {
                     setShowImpactReportModal(true);
                   }}
                   onTriggerImport={() => jsonImportRef.current?.click()}
+                  onCreateEventFromRestarters={handleCreateEvent}
                   onOpenNetModal={() => setShowNetModal(true)}
                   onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
                   onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
@@ -1661,19 +1664,8 @@ export default function App() {
         onOpenNetModal={() => setShowNetModal(true)}
         isLightTheme={isLightTheme}
         onToggleTheme={() => setIsLightTheme(!isLightTheme)}
-        onExportAllContacts={async () => {
-          try {
-            const count = await downloadAllContactsXlsx();
-            if (count >= 0 && !isAndroidApp()) {
-              showToast(`${count} contact${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (xlsx).`, 'success');
-            }
-          } catch (err) {
-            console.error(err);
-            showToast("Erreur lors de l'export des contacts.", 'error');
-          }
-        }}
+        onOpenDataHub={() => setShowDataHubModal(true)}
         onOpenMobileInstall={() => setShowMobileInstallModal(true)}
-        onTriggerJsonImport={() => jsonImportRef.current?.click()}
         onOpenVolunteerSurvey={() => setShowHomeVolunteerModal(true)}
         onCheckUpdates={handleManualUpdateCheck}
         isCheckingUpdate={isCheckingUpdate}
@@ -1703,6 +1695,21 @@ export default function App() {
         onChange={handleUnifiedImport}
         className="hidden"
         aria-label="Importer un fichier Odoo, Excel, CSV ou JSON"
+      />
+
+      <DataExchangeHubModal
+        isOpen={showDataHubModal}
+        onClose={() => setShowDataHubModal(false)}
+        activeEvent={null}
+        allEvents={allKnownEvents}
+        onTriggerFileImport={() => jsonImportRef.current?.click()}
+        onCreateEventFromRestarters={handleCreateEvent}
+        onOpenImpactReport={(evt) => {
+          setImpactReportEvent(evt);
+          setShowImpactReportModal(true);
+        }}
+        sqliteStatus={sqliteStatus.status}
+        sqliteSavedAt={sqliteStatus.at}
       />
 
       <EventCreationWizard

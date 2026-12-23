@@ -5,11 +5,9 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
-  Download,
   EllipsisVertical,
   FileSpreadsheet,
   HandHeart,
-  HardDriveDownload,
   Layers,
   LayoutGrid,
   LogOut,
@@ -24,8 +22,6 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  Upload,
-  Users,
   Wifi,
   BarChart3
 } from 'lucide-react';
@@ -51,9 +47,6 @@ import EmptyState from '../shared/EmptyState';
 import MoreMenu from '../shared/MoreMenu';
 import ScrollZone from '../shared/ScrollZone';
 import { confirmDialog } from '../shared/ConfirmDialog';
-import { showToast } from '../shared/Toast';
-import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
-import { downloadMultiEventBackup } from '../../utils/backupFile';
 
 interface AdminControlTowerProps {
   events: EventSettings[];
@@ -69,9 +62,8 @@ interface AdminControlTowerProps {
   onOpenNetModal: () => void;
   isLightTheme: boolean;
   onToggleTheme: () => void;
-  onExportAllContacts: () => Promise<void>;
+  onOpenDataHub: () => void;
   onOpenMobileInstall: () => void;
-  onTriggerJsonImport: () => void;
   onOpenVolunteerSurvey: () => void;
   onCheckUpdates: () => void;
   isCheckingUpdate: boolean;
@@ -253,9 +245,8 @@ export default function AdminControlTower({
   onOpenNetModal,
   isLightTheme,
   onToggleTheme,
-  onExportAllContacts,
+  onOpenDataHub,
   onOpenMobileInstall,
-  onTriggerJsonImport,
   onOpenVolunteerSurvey,
   onCheckUpdates,
   isCheckingUpdate,
@@ -400,95 +391,16 @@ export default function AdminControlTower({
                   </Button>
                   <Button
                     size="sm"
+                    data-testid="btn-tower-data-hub"
                     onClick={() => {
                       close();
-                      void onExportAllContacts();
+                      onOpenDataHub();
                     }}
                     className="w-full !justify-start"
                   >
-                    <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Exporter tous les contacts (.xlsx)</span>
+                    <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
+                    <span>Import / Export &amp; Restarters</span>
                   </Button>
-                  <Button
-                    size="sm"
-                    data-testid="btn-tower-import-file"
-                    onClick={() => {
-                      close();
-                      onTriggerJsonImport();
-                    }}
-                    className="w-full !justify-start"
-                  >
-                    <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                    <span>Importer (Odoo, Excel, JSON…)</span>
-                  </Button>
-                  {events.length > 0 && (
-                    <>
-                      <Button
-                        size="sm"
-                        data-testid="btn-tower-export-odoo"
-                        onClick={async () => {
-                          close();
-                          try {
-                            const res = await exportEventsToOdoo(
-                              events.map((e) => e.id),
-                              'xlsx'
-                            );
-                            if (res.status === 'enregistre') {
-                              showToast(`Événements Odoo (${res.eventCount}) : ${res.fileName}`, 'success');
-                            }
-                          } catch {
-                            showToast("Erreur lors de l'export Odoo.", 'error');
-                          }
-                        }}
-                        className="w-full !justify-start"
-                      >
-                        <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
-                        <span>Événements Odoo (.xlsx)</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        data-testid="btn-tower-export-odoo-registrations"
-                        onClick={async () => {
-                          close();
-                          try {
-                            const res = await exportRegistrationsToOdoo(
-                              events.map((e) => e.id),
-                              'xlsx',
-                              { includeAnswers: false }
-                            );
-                            if (res.status === 'enregistre') {
-                              showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
-                            }
-                          } catch {
-                            showToast("Erreur lors de l'export Participants Odoo.", 'error');
-                          }
-                        }}
-                        className="w-full !justify-start"
-                      >
-                        <Users size={14} className="text-app-primary-ink" aria-hidden="true" />
-                        <span>Participants Odoo (.xlsx)</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        data-testid="btn-tower-backup-json"
-                        onClick={async () => {
-                          close();
-                          try {
-                            const res = await downloadMultiEventBackup(events.map((e) => e.id));
-                            if (res.status === 'enregistre') {
-                              showToast(`Sauvegarde complète (${res.count} événements) : ${res.fileName}`, 'success');
-                            }
-                          } catch {
-                            showToast('Erreur lors de la sauvegarde JSON.', 'error');
-                          }
-                        }}
-                        className="w-full !justify-start"
-                      >
-                        <HardDriveDownload size={14} className="text-app-primary-ink" aria-hidden="true" />
-                        <span>Sauvegarde JSON (tous les événements)</span>
-                      </Button>
-                    </>
-                  )}
                   <Button
                     size="sm"
                     onClick={() => {

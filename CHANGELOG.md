@@ -4,6 +4,15 @@ Toutes les évolutions notables d'**Insertech — Tableau de bords événementie
 
 ---
 
+## [1.14.2] — 2026-12-22
+
+### Amélioré
+- **Page unique « Import / Export & Restarters » (`src/components/admin/DataExchangeHub.tsx`) :**
+  - Regroupement complet des importations (fichiers Odoo/Excel/CSV/JSON + calendrier Restarters.net), exportations (Odoo 17 `event.event` & `event.registration`, Rapports d'impact, Bilan consolidé, Contacts Loi 25, Sauvegarde JSON multi-événements + SQLite) et fonctions Restarters.net / ORDS v0.3 sur une seule page partagée.
+  - Remplacement des 5 entrées dispersées du menu administrateur de la Tour de contrôle (`AdminControlTower.tsx`) par une seule entrée `Import / Export & Restarters`, unification dans `AdminSettingsHub.tsx`, et suppression des doublons dans `ImpactReportModal.tsx`, `EventCreationWizard.tsx` et `MultiEventControlBar.tsx`.
+
+---
+
 ## [1.14.1] — 2026-12-22
 
 ### Amélioré & Corrigé

@@ -15,8 +15,6 @@ import {
 } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
-import Badge from './Badge';
-import RestartersPublishModal from './RestartersPublishModal';
 import { showToast } from './Toast';
 import type { EventSettings, RestartersHistoricalStats } from '../../types';
 import {
@@ -32,7 +30,6 @@ import {
   getCachedRestartersHistory,
   onRestartersHistoryChange
 } from '../../services/restartersService';
-import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
 
 interface ImpactReportModalProps {
   isOpen: boolean;
@@ -44,9 +41,7 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
   const [summary, setSummary] = useState<EventImpactSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
-  const [includeOdooAnswers, setIncludeOdooAnswers] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showPublishModal, setShowPublishModal] = useState(false);
   const [historyStats, setHistoryStats] = useState<RestartersHistoricalStats | null>(() =>
     getCachedRestartersHistory()
   );
@@ -99,38 +94,6 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
     }
   };
 
-  const handleExportOdoo = async (format: 'xlsx' | 'csv') => {
-    setExportingFormat(`odoo_${format}`);
-    try {
-      const res = await exportEventsToOdoo([event.id], format);
-      if (res.status === 'enregistre') {
-        showToast(`Événement Odoo exporté : ${res.fileName}`, 'success');
-      }
-    } catch (err) {
-      console.error(err);
-      showToast("Erreur lors de l'exportation de l'événement vers Odoo.", 'error');
-    } finally {
-      setExportingFormat(null);
-    }
-  };
-
-  const handleExportOdooRegistrations = async (format: 'xlsx' | 'csv') => {
-    setExportingFormat(`odoo_reg_${format}`);
-    try {
-      const res = await exportRegistrationsToOdoo([event.id], format, {
-        includeAnswers: includeOdooAnswers
-      });
-      if (res.status === 'enregistre') {
-        showToast(`Participants Odoo exportés (${res.participantCount}) : ${res.fileName}`, 'success');
-      }
-    } catch (err) {
-      console.error(err);
-      showToast("Erreur lors de l'exportation des participants vers Odoo.", 'error');
-    } finally {
-      setExportingFormat(null);
-    }
-  };
-
   const handleCopySummary = async () => {
     if (!summary) return;
     try {
@@ -143,12 +106,6 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
     }
   };
 
-  const supportsRestarters =
-    event.type === 'reparothon' || event.type === 'install_fest_linux';
-  const linkedRestartersId =
-    typeof event.extraData?.restartersEventId === 'number' && event.extraData.restartersEventId > 0
-      ? event.extraData.restartersEventId
-      : null;
   const equivalences = summary ? computeCo2Equivalences(summary.co2eAvoidedKg) : null;
 
   return (
@@ -287,7 +244,7 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             </div>
         )}
 
-        {/* Gros boutons d'export */}
+        {/* Gros boutons d'export du rapport d'impact */}
         <div className="space-y-2.5 pt-3 border-t border-app-card-border">
           <Button
             variant="primary"
@@ -299,111 +256,6 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
             <FileSpreadsheet size={20} />
             <span>Rapport Excel complet (.xlsx — 3 onglets)</span>
           </Button>
-
-          <div className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-app-text">Export Odoo 17 (2 fichiers compatibles mise à jour)</p>
-                <p className="text-micro text-app-text-muted">
-                  Événement (12 col. + id, étiquettes sur 1 ligne) et Participants (8 col. avec IDs externes).
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="btn-export-odoo-xlsx"
-                onClick={() => void handleExportOdoo('xlsx')}
-                disabled={exportingFormat !== null}
-              >
-                <FileSpreadsheet size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Événements Odoo (.xlsx)</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="btn-export-odoo-csv"
-                onClick={() => void handleExportOdoo('csv')}
-                disabled={exportingFormat !== null}
-              >
-                <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Événements Odoo (.csv)</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="btn-export-odoo-registrations-xlsx"
-                onClick={() => void handleExportOdooRegistrations('xlsx')}
-                disabled={exportingFormat !== null}
-              >
-                <Users size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Participants Odoo (.xlsx)</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="btn-export-odoo-registrations-csv"
-                onClick={() => void handleExportOdooRegistrations('csv')}
-                disabled={exportingFormat !== null}
-              >
-                <Download size={14} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Participants Odoo (.csv)</span>
-              </Button>
-            </div>
-
-            <label className="flex items-center gap-2 text-micro text-app-text-muted cursor-pointer">
-              <input
-                type="checkbox"
-                data-testid="chk-odoo-include-answers"
-                checked={includeOdooAnswers}
-                onChange={(e) => setIncludeOdooAnswers(e.target.checked)}
-                className="w-3.5 h-3.5 accent-primary cursor-pointer"
-              />
-              <span>
-                Inclure les réponses (registration_answer_ids) — décocher pour un réimport direct des statuts dans Odoo
-              </span>
-            </label>
-          </div>
-
-          {supportsRestarters && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                data-testid="btn-open-restarters-publish"
-                onClick={() => setShowPublishModal(true)}
-                className="flex-1 min-w-48"
-              >
-                <Globe size={15} className="text-app-primary-ink" />
-                <span>Publier sur Restarters.net</span>
-                {linkedRestartersId && (
-                  <Badge tone="success">Lié #{linkedRestartersId}</Badge>
-                )}
-              </Button>
-              <Button
-                variant="secondary"
-                size="md"
-                data-testid="btn-export-ords-csv"
-                onClick={() => handleDownload('ords_csv')}
-                disabled={exportingFormat !== null}
-              >
-                <Download size={14} className="text-app-primary-ink" />
-                <span>ORDS v0.3 (CSV)</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="md"
-                data-testid="btn-export-ords-json"
-                onClick={() => handleDownload('ords_json')}
-                disabled={exportingFormat !== null}
-              >
-                <Download size={14} className="text-app-primary-ink" />
-                <span>ORDS v0.3 (JSON)</span>
-              </Button>
-            </div>
-          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Button
@@ -457,12 +309,6 @@ export default function ImpactReportModal({ isOpen, onClose, event }: ImpactRepo
         </div>
       </div>
     </Modal>
-
-    <RestartersPublishModal
-      isOpen={showPublishModal}
-      onClose={() => setShowPublishModal(false)}
-      event={event}
-    />
   </>
   );
 }

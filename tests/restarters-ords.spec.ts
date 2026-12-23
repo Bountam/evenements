@@ -107,14 +107,13 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(URL);
 
-  // 1. Importer un événement depuis Restarters (#29) dans l'assistant de création
-  await page.getByRole('button', { name: /Nouvel événement/i }).click();
+  // 1. Importer un événement depuis Restarters (#29) depuis la page unique Import / Export & Restarters
+  await page.getByRole('button', { name: 'Menu administrateur' }).click();
+  await page.getByTestId('btn-tower-data-hub').click();
   await page.getByTestId('btn-import-restarters-event').click();
   await page.getByTestId('restarters-event-pick-12001').click();
-  await expect(page.locator('#eventName')).toHaveValue('Réparothon Hiver Insertech');
-  await expect(page.locator('#eventDate')).toHaveValue(futureDate);
-  await page.getByRole('button', { name: "Créer l'activité" }).click();
   await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+  await expect(page.getByText(/Réparothon Hiver Insertech/i).first()).toBeVisible();
 
   // 2. Inscrire un appareil à l'Accueil avec un nom + courriel saisis dans le diagnostic (pour tester Loi 25)
   await allerSurRole(page, /Animateur d'Accueil/i);
@@ -156,17 +155,14 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.getByRole('button', { name: /Enregistrer le rapport/i }).click();
   await expect(page.getByText(/Rapport de réparation enregistré/i)).toBeVisible();
 
-  // 4. Retour Admin -> Réglages -> Rapports -> synchroniser historique #29 + ouvrir Centre de Rapport
+  // 4. Retour Admin -> Réglages -> Import / Export & Restarters -> synchroniser historique #29 + exports ORDS + publication
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
+  await allerSurReglages(page, /Import \/ Export & Restarters/i);
   await page.getByTestId('btn-sync-restarters-history').click();
   await expect(page.getByTestId('restarters-history-cache-summary')).toContainText('42 appareils réparés');
   await expect(page.getByTestId('restarters-history-cache-summary')).toContainText('5200 kg CO2e');
 
-  await page.getByTestId('btn-open-impact-report').click();
-  await expect(page.getByRole('heading', { name: /Centre de Rapport d'Impact/i })).toBeVisible();
-
-  // 5. Export ORDS v0.3 (CSV & JSON) et contrôle strict Loi 25
+  // 5. Export ORDS v0.3 (CSV & JSON) directement depuis la page unifiée et contrôle strict Loi 25
   const [ordsCsvDl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('btn-export-ords-csv').click()
@@ -195,7 +191,6 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.getByTestId('btn-restarters-dry-run').click();
   await expect(page.getByTestId('restarters-publish-result')).toContainText('Résultat de la simulation');
   await page.getByRole('dialog').last().getByRole('button', { name: 'Fermer', exact: true }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: /Fermer/i }).first().click();
 
   // 7. Épingler une diapositive depuis Options de l'activité puis vérifier l'Écran Public enrichi sans élément interactif dans <main>
   await page.getByRole('button', { name: /Options de l'activité/i }).click();

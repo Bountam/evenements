@@ -189,7 +189,7 @@ export default function RestartersSettingsCard() {
           </Button>
           <Button
             type="button"
-            variant="primary"
+            variant="secondary"
             size="sm"
             data-testid="btn-sync-restarters-history"
             onClick={() => void handleSyncHistory()}

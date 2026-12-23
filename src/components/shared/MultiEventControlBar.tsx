@@ -6,9 +6,6 @@ import Modal from '../shared/Modal';
 import Button from './Button';
 import Badge from './Badge';
 import { getEventTypeLabel } from '../../utils/eventLabels';
-import { exportConsolidatedMultiEventXlsx } from '../../utils/impactReport';
-import { exportEventsToOdoo, exportRegistrationsToOdoo } from '../../utils/odooEventExchange';
-import { downloadMultiEventBackup } from '../../utils/backupFile';
 import { showToast } from '../shared/Toast';
 import ScrollZone from './ScrollZone';
 
@@ -209,68 +206,6 @@ export function MultiEventHeaderSelector({ activeEvent, onSelectEvent }: MultiEv
               </div>
             ))}
           </div>
-          <div className="pt-2 border-t border-app-card-border flex flex-wrap justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
-                  if (res.status === 'enregistre') showToast(`Événements Odoo : ${res.fileName}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export Odoo.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Événements Odoo (.xlsx)</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await exportRegistrationsToOdoo(effectiveIds, 'xlsx', { includeAnswers: false });
-                  if (res.status === 'enregistre') showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export Participants Odoo.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Participants Odoo (.xlsx)</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await downloadMultiEventBackup(effectiveIds);
-                  if (res.status === 'enregistre') showToast(`Sauvegarde JSON : ${res.fileName}`, 'success');
-                } catch {
-                  showToast('Erreur lors de la sauvegarde JSON.', 'error');
-                }
-              }}
-            >
-              <Layers size={15} className="text-app-primary-ink" aria-hidden="true" />
-              <span>Sauvegarde JSON</span>
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const file = await exportConsolidatedMultiEventXlsx(effectiveIds);
-                  showToast(`Bilan consolidé exporté : ${file}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export consolidé.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} aria-hidden="true" />
-              <span>Bilan consolidé (.xlsx)</span>
-            </Button>
-          </div>
         </div>
       </Modal>
 
@@ -355,68 +290,6 @@ export default function MultiEventControlBar({ activeEvent, onSelectEvent }: Mul
               </Button>
             </div>
           ))}
-          <div className="sm:col-span-2 pt-2 border-t border-app-card-border flex flex-wrap justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await exportEventsToOdoo(effectiveIds, 'xlsx');
-                  if (res.status === 'enregistre') showToast(`Événements Odoo : ${res.fileName}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export Odoo.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} className="text-app-primary-ink" />
-              <span>Événements Odoo (.xlsx)</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await exportRegistrationsToOdoo(effectiveIds, 'xlsx', { includeAnswers: false });
-                  if (res.status === 'enregistre') showToast(`Participants Odoo (${res.participantCount}) : ${res.fileName}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export Participants Odoo.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} className="text-app-primary-ink" />
-              <span>Participants Odoo (.xlsx)</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const res = await downloadMultiEventBackup(effectiveIds);
-                  if (res.status === 'enregistre') showToast(`Sauvegarde JSON : ${res.fileName}`, 'success');
-                } catch {
-                  showToast('Erreur lors de la sauvegarde JSON.', 'error');
-                }
-              }}
-            >
-              <Layers size={15} className="text-app-primary-ink" />
-              <span>Sauvegarde JSON</span>
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={async () => {
-                try {
-                  const file = await exportConsolidatedMultiEventXlsx(effectiveIds);
-                  showToast(`Bilan consolidé exporté : ${file}`, 'success');
-                } catch {
-                  showToast("Erreur lors de l'export consolidé.", 'error');
-                }
-              }}
-            >
-              <FileSpreadsheet size={15} />
-              <span>Bilan consolidé (.xlsx)</span>
-            </Button>
-          </div>
         </div>
       )}
 

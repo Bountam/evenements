@@ -127,8 +127,8 @@ for (const target of TARGETS) {
       await page.keyboard.press('Escape');
       await expect(moreButton).toBeFocused();
 
-      // Rapport d'Impact accessible dans Réglages -> Rapports
-      await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
+      // Rapport d'Impact accessible dans Réglages -> Import / Export & Restarters
+      await allerSurReglages(page, /Import \/ Export & Restarters/i);
       await expect(page.getByTestId('btn-open-impact-report')).toBeVisible();
 
       // Basculer en Animateur d'Accueil (1 tap) pour tester les onglets Pistes / Participants et Retour Admin

@@ -188,9 +188,8 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   await page.getByTestId('btn-confirm-unified-import').click();
   await expect(page.getByText(/Réparothon de la rentrée/i).first()).toBeVisible();
 
-  // ÉTAPE B : Exporter event.event (.xlsx) et vérifier les 13 colonnes + étiquettes jointes par virgules sur 1 seule ligne
-  await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
-  await page.getByTestId('btn-open-impact-report').click();
+  // ÉTAPE B : Exporter event.event (.xlsx) depuis la page unique Import / Export & Restarters
+  await allerSurReglages(page, /Import \/ Export & Restarters/i);
   const [eventExportDl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('btn-export-odoo-xlsx').click()
@@ -209,8 +208,6 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   expect(evRows[1][10]).toBe('La Puce');
   expect(evRows[1][11]).toBe('Luka Boutin');
   expect(evRows[1][12]).toBe('Insertech');
-
-  await page.getByRole('button', { name: 'Fermer la boîte de dialogue' }).click();
 
   // ÉTAPE C : Importer event.registration (8 col. + id.1 ignoré) → fusion automatique via event_id/id !
   await page.locator('#activeEventImport').setInputFiles(regsInitialXlsx);
@@ -274,13 +271,13 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
 
   // ÉTAPE E : Fusion par `odooRegistrationId` (Rim O. → Rim Otmani sur même id, + Nadia Nouvelle)
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await allerSurReglages(page, /Rapports, Sauvegardes & Fin/i);
+  await allerSurReglages(page, /Import \/ Export & Restarters/i);
   await page.locator('#activeEventImport').setInputFiles(regsUpdateXlsx);
   await expect(page.getByTestId('import-format-badge')).toHaveText('Odoo Participants (event.registration)');
   await page.getByTestId('btn-confirm-unified-import').click();
 
-  // ÉTAPE F : Réexport Participants Odoo 8 colonnes SANS réponses (défaut : 1 ligne/participant, zéro continuation)
-  await page.getByTestId('btn-open-impact-report').click();
+  // ÉTAPE F : Réexport Participants Odoo 8 colonnes SANS réponses (directement sur la page unique Import / Export & Restarters)
+  await allerSurReglages(page, /Import \/ Export & Restarters/i);
   await expect(page.getByTestId('chk-odoo-include-answers')).not.toBeChecked();
 
   const [regsFlatDl] = await Promise.all([
@@ -361,16 +358,16 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   expect(regsCsv).toContain('__export__.event_registration_1');
   expect(regsCsv).toContain('Marc Walkin');
 
-  // ÉTAPE H : Sauvegarde & restauration JSON multi-événements (v2.0)
-  await page.getByRole('button', { name: 'Fermer la boîte de dialogue' }).click();
+  // ÉTAPE H : Sauvegarde & restauration JSON multi-événements (v2.0) via l'entrée unique Import / Export & Restarters
   await page.getByRole('button', { name: /Retour à la Tour de contrôle|Menu principal/i }).first().click();
   await creerEvenement(page, /Kiosque-concours/i, 'Concours X40 Test');
   await page.getByRole('button', { name: /Retour à la Tour de contrôle|Menu principal/i }).first().click();
 
   await page.getByRole('button', { name: 'Menu administrateur' }).click();
+  await page.getByTestId('btn-tower-data-hub').click();
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('btn-tower-backup-json').click()
+    page.getByTestId('btn-hub-backup-json').click()
   ]);
   const jsonPath = (await jsonDownload.path())!;
   const backupData = JSON.parse(await fs.readFile(jsonPath, 'utf8'));

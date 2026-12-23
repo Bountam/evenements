@@ -274,7 +274,7 @@ test('Android Mobile Admin : déverrouillage PIN (0000), création événement, 
   await page.getByRole('button', { name: /Réseau, Appareils & PIN/i }).click();
   await expect(page.getByRole('button', { name: /Installer l’APK sur tablette \(QR\)/i })).toBeVisible();
   await page.getByRole('button', { name: /^Réglages$/ }).click();
-  await page.getByRole('button', { name: /Rapports, Sauvegardes & Fin/i }).click();
+  await page.getByRole('button', { name: /Import \/ Export & Restarters/i }).click();
   await expect(page.getByText(/Restarters/i).first()).toBeVisible();
 
   // Persistance du déverrouillage Admin après rechargement sur Android (sans redemander le PIN)
