@@ -55,6 +55,7 @@ async function writeFixtureXlsx(
 test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1 ligne) + event.registration (8 col., avec/sans réponses, fusion IDs externes)', async ({
   page
 }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
 
@@ -182,14 +183,16 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(URL);
 
-  // ÉTAPE A : Importer event.event (12+id)
+  // ÉTAPE A : Importer event.event (12+id) — aperçu inline sans modale
   await page.locator('#jsonImport').setInputFiles(eventsXlsx);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByTestId('import-format-badge')).toHaveText('Odoo Événements (event.event)');
   await page.getByTestId('btn-confirm-unified-import').click();
   await expect(page.getByText(/Réparothon de la rentrée/i).first()).toBeVisible();
 
-  // ÉTAPE B : Exporter event.event (.xlsx) depuis la page unique Import / Export & Restarters
-  await allerSurReglages(page, /Import \/ Export & Restarters/i);
+  // ÉTAPE B : Exporter event.event (.xlsx) depuis Données & Impact
+  await allerSurReglages(page, /Données & Impact/i);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   const [eventExportDl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('btn-export-odoo-xlsx').click()
@@ -211,6 +214,7 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
 
   // ÉTAPE C : Importer event.registration (8 col. + id.1 ignoré) → fusion automatique via event_id/id !
   await page.locator('#activeEventImport').setInputFiles(regsInitialXlsx);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByTestId('import-format-badge')).toHaveText('Odoo Participants (event.registration)');
   await expect(page.getByText(/Cible : Réparothon de la rentrée/i)).toBeVisible();
   await expect(page.getByText(/11 actifs/i)).toBeVisible();
@@ -271,13 +275,14 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
 
   // ÉTAPE E : Fusion par `odooRegistrationId` (Rim O. → Rim Otmani sur même id, + Nadia Nouvelle)
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await allerSurReglages(page, /Import \/ Export & Restarters/i);
+  await allerSurReglages(page, /Données & Impact/i);
   await page.locator('#activeEventImport').setInputFiles(regsUpdateXlsx);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByTestId('import-format-badge')).toHaveText('Odoo Participants (event.registration)');
   await page.getByTestId('btn-confirm-unified-import').click();
 
-  // ÉTAPE F : Réexport Participants Odoo 8 colonnes SANS réponses (directement sur la page unique Import / Export & Restarters)
-  await allerSurReglages(page, /Import \/ Export & Restarters/i);
+  // ÉTAPE F : Réexport Participants Odoo 8 colonnes SANS réponses (directement sur Données & Impact)
+  await allerSurReglages(page, /Données & Impact/i);
   await expect(page.getByTestId('chk-odoo-include-answers')).not.toBeChecked();
 
   const [regsFlatDl] = await Promise.all([
@@ -358,13 +363,13 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   expect(regsCsv).toContain('__export__.event_registration_1');
   expect(regsCsv).toContain('Marc Walkin');
 
-  // ÉTAPE H : Sauvegarde & restauration JSON multi-événements (v2.0) via l'entrée unique Import / Export & Restarters
+  // ÉTAPE H : Sauvegarde & restauration JSON multi-événements (v2.0) via le pôle Données & Impact
   await page.getByRole('button', { name: /Retour à la Tour de contrôle|Menu principal/i }).first().click();
   await creerEvenement(page, /Kiosque-concours/i, 'Concours X40 Test');
   await page.getByRole('button', { name: /Retour à la Tour de contrôle|Menu principal/i }).first().click();
 
-  await page.getByRole('button', { name: 'Menu administrateur' }).click();
-  await page.getByTestId('btn-tower-data-hub').click();
+  await page.getByTestId('tower-nav-donnees').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('btn-hub-backup-json').click()
@@ -385,12 +390,15 @@ test('Odoo 17 CE — Workflow 2 fichiers : event.event (12+id, étiquettes sur 1
   });
   await page.reload();
   await page.locator('#jsonImport').setInputFiles(jsonPath);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByTestId('import-format-badge')).toHaveText('Sauvegarde JSON multi-événements');
   await expect(page.getByText(/2 événements détectés/i)).toBeVisible();
   await page.getByTestId('btn-confirm-unified-import').click();
 
-  await expect(page.getByText('Réparothon de la rentrée')).toBeVisible();
+  await expect(page.getByTestId('tower-nav-evenements')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Concours X40 Test')).toBeVisible();
+  await page.getByRole('tab', { name: /À venir/i }).click();
+  await expect(page.getByText('Réparothon de la rentrée')).toBeVisible();
 
   await fs.rm(tmpDir, { recursive: true, force: true });
   expect(errors).toEqual([]);

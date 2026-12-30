@@ -247,34 +247,39 @@ test('Android Mobile Admin : déverrouillage PIN (0000), création événement, 
   await expect(page.getByRole('tab', { name: /En cours/i })).toBeVisible();
   await creerEvenement(page, /^Réparothon/, 'Réparothon Mobile Admin', 'Laval');
 
-  // Modifier les infos & état dans Réglages (1 sous-écran à la fois sur mobile)
-  await allerSurReglages(page, /Infos, État & Partenaires/i);
+  // Modifier les infos & état dans Réglages (1 sous-écran à la fois sur mobile, zéro modale)
+  await allerSurReglages(page, /Infos & Logos/i);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.locator('#settings-event-name').fill('Réparothon Laval Modifié');
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await expect(page.getByText('Informations de l’événement enregistrées.')).toBeVisible();
 
-  // Aperçu rapide de l'Écran Public depuis l'onglet Direct
+  // Onglet Public sur cellulaire : barre de pilotage + aperçu réduit responsive + Plein écran -> Mode Régie (sans modale)
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('tab', { name: 'Direct' }).click();
-  await page.getByTestId('btn-admin-quick-public-preview').click();
-  await expect(page.getByRole('dialog', { name: "Aperçu de l'Écran Public" })).toBeVisible();
-  await page.getByRole('button', { name: "Ouvrir l'onglet Public" }).click();
-
-  // Onglet Public sur cellulaire : barre de pilotage + aperçu réduit responsive + Plein écran -> Mode Régie
+  await page.getByRole('tab', { name: 'Public' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByTestId('admin-public-preview-frame')).toBeVisible();
   await page.getByTestId('btn-admin-public-fullscreen').click();
   await expect(page.getByRole('button', { name: /console d'administration/i })).toBeVisible();
   await page.getByRole('button', { name: /console d'administration/i }).click();
   await expect(page.getByTestId('admin-public-preview-frame')).toBeVisible();
 
-  // Réglages complets débloqués sur APK/cellulaire (Guides hors-ligne, QR APK, Restarters)
-  await allerSurReglages(page, /Options de l'activité/i);
-  await expect(page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i })).toBeVisible();
+  // Réglages complets débloqués inline sur APK/cellulaire (Guides hors-ligne, QR APK, Restarters)
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByTestId('settings-nav-ressources').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Nouvelle fiche' })).toBeVisible();
+
   await page.getByRole('button', { name: /^Réglages$/ }).click();
-  await page.getByRole('button', { name: /Réseau, Appareils & PIN/i }).click();
-  await expect(page.getByRole('button', { name: /Installer l’APK sur tablette \(QR\)/i })).toBeVisible();
+  await page.getByTestId('settings-nav-reseau').click();
+  await page.getByRole('tab', { name: /App Mobile/i }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByTestId('apk-qr-url')).toBeVisible();
+
   await page.getByRole('button', { name: /^Réglages$/ }).click();
-  await page.getByRole('button', { name: /Import \/ Export & Restarters/i }).click();
+  await page.getByTestId('settings-nav-donnees').click();
+  await page.getByTestId('tab-data-restarters').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByText(/Restarters/i).first()).toBeVisible();
 
   // Persistance du déverrouillage Admin après rechargement sur Android (sans redemander le PIN)
@@ -286,6 +291,130 @@ test('Android Mobile Admin : déverrouillage PIN (0000), création événement, 
   await page.getByRole('tab', { name: 'Direct' }).click();
   await expect(page.getByRole('heading', { name: 'Carte des tables en direct' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /File d’attente/ })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test('Zéro modale Admin (v1.15.0) : 5 pôles inline, Wifi, création, import, impact, Restarters, guides, MAJ, éditeurs et ConfirmDialog préservé', async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.goto(URL);
+
+  // 1. Navigation entre les 5 pôles de la Tour de contrôle : 100 % inline, zéro <dialog>
+  for (const hub of ['donnees', 'reseau', 'ressources', 'systeme', 'evenements'] as const) {
+    await page.getByTestId(`tower-nav-${hub}`).click();
+    await expect(page.getByTestId(`tower-nav-${hub}`)).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
+
+  // 2. Clic sur l'icône Wifi (Tour de contrôle) -> navigue inline vers Réseau & Tablettes sans <dialog>
+  await page.getByRole('button', { name: /Synchronisation réseau/i }).click();
+  await expect(page.getByTestId('tower-nav-reseau')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('tab', { name: 'Session LAN' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 3. Création d'événement (+ Nouvel événement) inline sans <dialog>
+  await page.getByRole('button', { name: /Nouvel événement/i }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: /Choisir le type d'activité/i })).toBeVisible();
+  await page.getByRole('radio', { name: /Kiosque-concours/ }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.locator('#eventName').fill('Concours Zéro Modale');
+  await page.getByPlaceholder('Ex. Montréal, QC').fill('Montréal');
+  await page.getByRole('button', { name: "Créer l'activité" }).click();
+  await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 4. Dans l'événement : icône Wifi navigue inline vers Réglages -> Réseau & Tablettes sans <dialog>
+  await page.getByRole('button', { name: /Synchronisation réseau/i }).click();
+  await expect(page.getByTestId('settings-nav-reseau')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('tab', { name: 'Session LAN' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 5. Sélecteur d'événement (EventIconSwitcher) : popover léger sans <dialog>
+  await page.getByRole('button', { name: /Changer d'événement/i }).click();
+  await expect(page.getByRole('region', { name: "Sélecteur d'événement" })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: "Sélecteur d'événement" })).toHaveCount(0);
+
+  // 6. Édition inline des Prix et d'une Capsule dans Écran public (settings-nav-options), zéro <dialog>
+  await page.getByTestId('settings-nav-options').click();
+  await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
+  await expect(page.locator('#prize-best-title')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
+
+  await page.getByRole('button', { name: /Modifier Capsule/i }).first().click();
+  await expect(page.locator('#capsule-title')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+
+  // 7. Données & Impact : Aperçu d'importation inline + Rapport d'impact inline, zéro <dialog>
+  await page.getByTestId('settings-nav-donnees').click();
+  await page.locator('#activeEventImport').setInputFiles({
+    name: 'backup-test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        exportVersion: '1.0',
+        event: {
+          id: 'evt-import-zero-modal',
+          name: 'Réparothon Import Inline',
+          type: 'reparothon',
+          date: '2026-12-25',
+          location: 'Montréal',
+          createdAt: Date.now()
+        },
+        tickets: [],
+        technicians: [],
+        participants: [],
+        attendees: []
+      })
+    )
+  });
+  await expect(page.getByTestId('import-format-badge')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByTestId('btn-confirm-unified-import').click();
+
+  // Après import mono-événement, le Réparothon est ouvert -> tester Impact, Restarters, Ressources et Système inline
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByTestId('settings-nav-donnees').click();
+  await page.getByTestId('tab-data-impact').click();
+  await expect(page.getByRole('heading', { name: /Centre de Rapport d'Impact/i })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  await page.getByTestId('tab-data-restarters').click();
+  await page.getByTestId('btn-open-restarters-publish').click();
+  await expect(page.getByRole('heading', { name: /Publier sur Restarters\.net/i })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 8. Ressources (Guides hors-ligne & Fiche bénévole) inline, zéro <dialog>
+  await page.getByTestId('settings-nav-ressources').click();
+  await expect(page.getByRole('tab', { name: 'Nouvelle fiche' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Fiche bénévole' }).click();
+  await expect(page.locator('#vol-inline-displayName')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 9. Système (Apparence & Mises à jour) inline, zéro <dialog>
+  await page.getByTestId('settings-nav-systeme').click();
+  await expect(page.getByRole('button', { name: 'Rechercher une mise à jour' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // 10. ConfirmDialog reste bien actif pour les suppressions destructives
+  await page.getByTestId('settings-nav-cloture').click();
+  await page.getByRole('button', { name: 'Supprimer définitivement' }).click();
+  const confirmModal = page.getByRole('alertdialog');
+  await expect(confirmModal).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await confirmModal.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

@@ -47,14 +47,15 @@ for (const target of TARGETS) {
       const errors = collectErrors(page);
       await page.goto(target.url);
 
-      // Accueil : Tour de contrôle, thème clair par défaut et bouton Nouvel événement
+      // Accueil : Tour de contrôle, thème clair par défaut, bascule inline dans Système et bouton Nouvel événement
       await expect(page.locator('html')).toHaveClass(/\blight\b/);
-      await page.getByRole('button', { name: 'Menu administrateur' }).click();
+      await page.getByTestId('tower-nav-systeme').click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
       await page.getByRole('button', { name: 'Thème sombre' }).click();
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-      await page.getByRole('button', { name: 'Menu administrateur' }).click();
       await page.getByRole('button', { name: 'Thème clair' }).click();
       await expect(page.locator('html')).toHaveClass(/\blight\b/);
+      await page.getByTestId('tower-nav-evenements').click();
       if (viewport.width >= 640) {
         await expect(page.getByRole('heading', { name: 'Tour de contrôle' })).toBeVisible();
       } else {
@@ -127,9 +128,11 @@ for (const target of TARGETS) {
       await page.keyboard.press('Escape');
       await expect(moreButton).toBeFocused();
 
-      // Rapport d'Impact accessible dans Réglages -> Import / Export & Restarters
-      await allerSurReglages(page, /Import \/ Export & Restarters/i);
-      await expect(page.getByTestId('btn-open-impact-report')).toBeVisible();
+      // Rapport d'Impact accessible inline dans Réglages -> Données & Impact -> Rapport d'impact
+      await allerSurReglages(page, /Données & Impact/i);
+      await page.getByTestId('tab-data-impact').click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: /Centre de Rapport d'Impact/i })).toBeVisible();
 
       // Basculer en Animateur d'Accueil (1 tap) pour tester les onglets Pistes / Participants et Retour Admin
       await allerSurRole(page, /Animateur d'Accueil/i);

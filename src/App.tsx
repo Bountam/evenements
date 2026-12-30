@@ -1,92 +1,109 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { EventSettings, EventStatus, EventType, WorkRole } from './types';
-import { db, notifySync, registerSyncListener, clearAllData, saveAutoSnapshot } from './db';
-import { SqliteBackupStatus, getCompanionEndpoint, getSqliteBackupStatus, onSqliteBackupStatus, restoreFromSqliteIfEmpty, sauvegarderMaintenant, startSqliteBackup } from './utils/sqliteBackup';
+import { EventSettings, EventStatus, WorkRole } from './types';
+import { db, notifySync, registerSyncListener, saveAutoSnapshot } from './db';
+import {
+  SqliteBackupStatus,
+  getCompanionEndpoint,
+  getSqliteBackupStatus,
+  onSqliteBackupStatus,
+  restoreFromSqliteIfEmpty,
+  sauvegarderMaintenant,
+  startSqliteBackup
+} from './utils/sqliteBackup';
 import { fetchKioskSystemStatus, reportKioskSessionActivity, triggerKioskUpdate } from './services/kioskSystemService';
-import { FileBackupState, buildEventBackup, enableFileBackup, getFileBackupName, getFileBackupState, requestPersistentStorage, writeFileBackup } from './utils/backupFile';
+import {
+  FileBackupState,
+  enableFileBackup,
+  getFileBackupName,
+  getFileBackupState,
+  requestPersistentStorage,
+  writeFileBackup
+} from './utils/backupFile';
 import {
   ReleaseUpdateInfo,
   checkForUpdates,
   clearReleaseDismissal,
   getAppVersion,
   ignoreRelease,
-  isReleaseDismissed,
   postponeRelease
 } from './utils/updateCheck';
 import { networkManager, type SyncIndicatorColor } from './network';
 import { startScreenWakeLock } from './utils/wakeLock';
 import { initVirtualKeyboardObserver } from './utils/virtualKeyboard';
-import MatrixSelector from './components/MatrixSelector';
 import DashboardShell from './components/DashboardShell';
 import ReparothonMatrix from './components/matrices/ReparothonMatrix';
 import TeardownMatrix from './components/matrices/TeardownMatrix';
 import type { TabBadge } from './components/shared/TabSwitcher';
 import GenericMatrix from './components/matrices/GenericMatrix';
 import InstallFestMatrix from './components/matrices/InstallFestMatrix';
-import { INSTALL_FEST_EXPORT_HEADER, installFestExportRows } from './utils/installFest';
 import { showToast } from './components/shared/Toast';
-import MobileInstallModal from './components/shared/MobileInstallModal';
-import UpdateModal from './components/shared/UpdateModal';
-import ImpactReportModal from './components/shared/ImpactReportModal';
-import ImportPreviewModal from './components/shared/ImportPreviewModal';
-import OfflineGuidesLibraryModal from './components/shared/OfflineGuidesLibraryModal';
 import { parseImportFile, type ImportCommitResult, type ImportPreviewBundle } from './utils/universalImport';
 import ScrollZone from './components/shared/ScrollZone';
 import Modal from './components/shared/Modal';
-import { readJoinCodeFromUrl, clearJoinCodeFromUrl } from './utils/joinLink';
+import { readJoinCodeFromUrl, clearJoinCodeFromUrl, parseJoinLink } from './utils/joinLink';
 import ThemeToggle from './components/shared/ThemeToggle';
-import VolunteerSurveyButton, { VolunteerSurveyModal } from './components/shared/VolunteerSurveyButton';
+import VolunteerSurveyButton from './components/shared/VolunteerSurveyButton';
 import Button from './components/shared/Button';
-import MoreMenu from './components/shared/MoreMenu';
 import Card from './components/shared/Card';
-import Badge from './components/shared/Badge';
-import SectionHeader from './components/shared/SectionHeader';
 import BrandLogo from './components/shared/BrandLogo';
-import { getEventTypeLabel } from './utils/eventLabels';
 import { resolveEventStatus } from './utils/eventStatus';
 import { HolidayGarlandBar, HolidaySnowLayer } from './components/shared/HolidayDecorations';
 import { useHolidayMode } from './utils/holidayTheme';
-import { downloadAllContactsXlsx } from './utils/contactExport';
-import { saveFile } from './utils/saveFile';
 import {
-  bloquerPaysage, desepingler, epingler, fileAccept, garderEcranAllume, isAndroidApp, onBoutonRetour, onLienOuvert, pleinEcran,
+  bloquerPaysage,
+  desepingler,
+  epingler,
+  fileAccept,
+  garderEcranAllume,
+  onBoutonRetour,
+  onLienOuvert,
+  pleinEcran,
   quitterApplication
 } from './native/android';
 import { confirmDialog } from './components/shared/ConfirmDialog';
 import {
-  WORK_ROLE_LABELS, buildMobileSessionToken, canLockWorkRole, createDefaultPinLock, getDeviceRole,
-  getEffectivePinLock, getOrCreateJudgeDeviceId, readEventPinLock, readInitialAdminUnlocked,
-  readInitialMobileOnboarded, readLandscapeLock, readLocked, readMobileTechId, readMobileVolunteerName,
-  readSavedMode, readSavedWorkRole, resetMobileSessionStorage, saveAdminUnlocked, saveLandscapeLock,
-  saveLocked, saveMobileOnboarded, saveMobileOnboardedSession, saveMode, saveWorkRole, storePinCopy,
-  tabForMode, type ModeUsage
+  WORK_ROLE_LABELS,
+  buildMobileSessionToken,
+  canLockWorkRole,
+  createDefaultPinLock,
+  getDeviceRole,
+  getEffectivePinLock,
+  getOrCreateJudgeDeviceId,
+  readEventPinLock,
+  readInitialAdminUnlocked,
+  readInitialMobileOnboarded,
+  readLandscapeLock,
+  readLocked,
+  readMobileTechId,
+  readMobileVolunteerName,
+  readSavedMode,
+  readSavedWorkRole,
+  resetMobileSessionStorage,
+  saveAdminUnlocked,
+  saveLocked,
+  saveMobileOnboarded,
+  saveMobileOnboardedSession,
+  saveMode,
+  saveWorkRole,
+  storePinCopy,
+  tabForMode,
+  type ModeUsage
 } from './utils/modeLock';
 import { otherActiveAlertsCount, useAllEventsLiveSummaries } from './utils/adminMetrics';
-import AdminControlTower from './components/admin/AdminControlTower';
-import EventCreationWizard from './components/admin/EventCreationWizard';
+import AdminControlTower, { type TowerHubId } from './components/admin/AdminControlTower';
 import AdminDirectView from './components/admin/AdminDirectView';
 import AdminRoleSwitcherView from './components/admin/AdminRoleSwitcherView';
-import AdminSettingsHub from './components/admin/AdminSettingsHub';
-import { DataExchangeHubModal } from './components/admin/DataExchangeHub';
+import AdminSettingsHub, { type SettingsRouteRequest } from './components/admin/AdminSettingsHub';
 import AdminPublicControlView from './components/admin/AdminPublicControlView';
-import AdminQuickActionsSheet from './components/admin/AdminQuickActionsSheet';
-import { ShieldCheck } from 'lucide-react';
+import type { DataHubSubTab } from './components/admin/DataExchangeHub';
+import type { NetworkSubTab } from './components/admin/NetworkDevicesPanel';
 import MobileOnboardingWizard from './components/tablette/MobileOnboardingWizard';
 import TabletUpdateOverlay from './components/tablette/TabletUpdateOverlay';
 import ModeControls from './components/tablette/ModeControls';
 import PinDialog from './components/tablette/PinDialog';
-import TabletPinSettings from './components/tablette/TabletPinSettings';
-import PanneauHote from './components/reseau/PanneauHote';
 import PanneauTablette, { TEXTE_NAVIGATEUR } from './components/reseau/PanneauTablette';
 import RejoindreEvenement, { rejoindreAvecLien, TEXTE_QR_INCONNU } from './components/tablette/RejoindreEvenement';
-import { parseJoinLink } from './utils/joinLink';
-import { escapeCsvCell, escapeLatex, sanitizeFileName } from './utils/security';
-import { 
-  History, Calendar, MapPin, ArrowRight, Trash2, Upload, AlertCircle, Sparkles, Wifi, Share2, AlertTriangle, Download, Smartphone, RefreshCw, HandHeart, CheckCircle2, Monitor, Maximize2
-} from 'lucide-react';
-import { formatTime } from './components/shared/Stopwatch';
-import { getRaffleDraws } from './utils/raffle';
-import { CONTACT_EXPORT_HEADER, contactExportCells, protectFormula, readContact } from './utils/contact';
+import { AlertTriangle, ArrowRight, ShieldCheck, Wifi } from 'lucide-react';
 
 // Fenêtre dédiée à l'écran public (ouverte avec ?vue=public) : toujours verrouillée sur l'onglet public
 const IS_PUBLIC_WINDOW =
@@ -106,7 +123,7 @@ function readSavedTab(): string {
   if (modeTab && tabForMode(modeTab)) return tabForMode(modeTab) as string;
   try {
     return sessionStorage.getItem(TAB_STORAGE_KEY) || 'accueil';
-  } catch (e) {
+  } catch {
     return 'accueil';
   }
 }
@@ -117,12 +134,8 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<string>(readSavedTab);
   const [tabBadges, setTabBadges] = useState<Record<string, TabBadge>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [showDeleteConfirmId, setShowDeleteConfirmId] = useState<string | null>(null);
   const [deferredPwaPrompt, setDeferredPwaPrompt] = useState<any>(null);
   const [isStandalonePwa, setIsStandalonePwa] = useState<boolean>(false);
-  const [showMobileInstallModal, setShowMobileInstallModal] = useState<boolean>(false);
-  const [showGuidesLibraryModal, setShowGuidesLibraryModal] = useState<boolean>(false);
-  const [showHomeVolunteerModal, setShowHomeVolunteerModal] = useState<boolean>(false);
   const holidayHomeEnabled = useHolidayMode(activeEvent);
   const jsonImportRef = useRef<HTMLInputElement>(null);
 
@@ -139,7 +152,7 @@ export default function App() {
   const [isModeLocked, setIsModeLocked] = useState<boolean>(() => IS_TABLET && readLocked());
   const [showPinDialog, setShowPinDialog] = useState(false);
   const [isLaptopLocked, setIsLaptopLocked] = useState(false);
-  const [isLandscapeLocked, setIsLandscapeLocked] = useState<boolean>(() => IS_TABLET && readLandscapeLock());
+  const [isLandscapeLocked] = useState<boolean>(() => IS_TABLET && readLandscapeLock());
   const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px), (max-height: 480px)').matches : false
   );
@@ -151,20 +164,23 @@ export default function App() {
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
-  const [showCreationWizard, setShowCreationWizard] = useState(false);
-  const [showDataHubModal, setShowDataHubModal] = useState(false);
-  const [showQuickActionsSheet, setShowQuickActionsSheet] = useState(false);
+
+  // Navigation inline persistante Admin (zéro modale)
+  const [towerHub, setTowerHub] = useState<TowerHubId>('evenements');
+  const [towerCreateMode, setTowerCreateMode] = useState<boolean>(false);
+  const [towerDataSubTab, setTowerDataSubTab] = useState<DataHubSubTab>('import_export');
+  const [towerDataScopeId, setTowerDataScopeId] = useState<string | undefined>(undefined);
+  const [towerNetworkSubTab, setTowerNetworkSubTab] = useState<NetworkSubTab>('lan');
+  const [settingsRoute, setSettingsRoute] = useState<SettingsRouteRequest | null>(null);
   const [requestedDirectSection, setRequestedDirectSection] = useState<string | null>(null);
-  const [impactReportEvent, setImpactReportEvent] = useState<EventSettings | null>(null);
   const [isPublicFullscreenMode, setIsPublicFullscreenMode] = useState(false);
-  const [showQuickPublicPreview, setShowQuickPublicPreview] = useState(false);
+
   useEffect(() => {
     if (currentTab !== 'public') {
       setIsPublicFullscreenMode(false);
-    } else {
-      setShowQuickPublicPreview(false);
     }
   }, [currentTab, activeEvent?.id]);
+
   const isAdminSession = !IS_TABLET || adminUnlocked;
   const effectiveWorkRole: WorkRole = workRole;
   const estSurEcranArrivee = IS_TABLET && !adminUnlocked && (!activeEvent || !mobileOnboarded || showRoleWizardStep !== null);
@@ -213,10 +229,20 @@ export default function App() {
       const { outcome } = await deferredPwaPrompt.userChoice;
       if (outcome === 'accepted') {
         setDeferredPwaPrompt(null);
-        setShowMobileInstallModal(false);
       }
-    } else {
-      setShowMobileInstallModal(true);
+    } else if (isAdminSession) {
+      if (activeEvent) {
+        if (effectiveWorkRole !== 'admin') {
+          setWorkRole('admin');
+          if (IS_TABLET) saveWorkRole('admin');
+        }
+        setCurrentTab('reglages');
+        setSettingsRoute({ section: 'reseau', networkSubTab: 'apk', nonce: Date.now() });
+      } else {
+        setTowerCreateMode(false);
+        setTowerNetworkSubTab('apk');
+        setTowerHub('reseau');
+      }
     }
   };
 
@@ -261,9 +287,15 @@ export default function App() {
     const eventId = activeEvent.id;
     let cancelled = false;
     let dirty = true;
-    getFileBackupState(eventId).then((state) => { if (!cancelled) setFileBackupState(state); });
-    getFileBackupName(eventId).then((name) => { if (!cancelled) setFileBackupName(name); });
-    const unsubscribe = registerSyncListener(() => { dirty = true; });
+    getFileBackupState(eventId).then((state) => {
+      if (!cancelled) setFileBackupState(state);
+    });
+    getFileBackupName(eventId).then((name) => {
+      if (!cancelled) setFileBackupName(name);
+    });
+    const unsubscribe = registerSyncListener(() => {
+      dirty = true;
+    });
     const timer = setInterval(async () => {
       if (!dirty) return;
       try {
@@ -286,14 +318,16 @@ export default function App() {
   const handleFileBackupClick = async () => {
     if (!activeEvent) return;
     try {
-      const state = await enableFileBackup(activeEvent.id, `insertech_secours_${activeEvent.name}_${activeEvent.date}.json`.replace(/[\\/:*?"<>|]+/g, '-'));
+      const state = await enableFileBackup(
+        activeEvent.id,
+        `insertech_secours_${activeEvent.name}_${activeEvent.date}.json`.replace(/[\\/:*?"<>|]+/g, '-')
+      );
       setFileBackupState(state);
       setFileBackupName(await getFileBackupName(activeEvent.id));
       if (state === 'on' && (await writeFileBackup(activeEvent.id))) {
         showToast('Fichier de secours enregistré. Il sera mis à jour chaque minute.', 'success');
       }
     } catch (e) {
-      // Fenêtre de choix fermée sans fichier : rien à signaler
       if (!(e instanceof DOMException && e.name === 'AbortError')) {
         console.error(e);
         showToast("Impossible d'écrire le fichier de secours.", 'error');
@@ -327,7 +361,7 @@ export default function App() {
   useEffect(() => {
     try {
       sessionStorage.setItem(TAB_STORAGE_KEY, currentTab);
-    } catch (e) {
+    } catch {
       // Ignorer si sessionStorage indisponible
     }
   }, [currentTab]);
@@ -359,7 +393,7 @@ export default function App() {
     url.hash = '';
     const publicWindow = window.open(url.toString(), 'insertech_ecran_public', 'popup,width=1280,height=720');
     if (!publicWindow) {
-      showToast("La fenêtre a été bloquée par le navigateur. Autorisez les fenêtres surgissantes pour cette page.", 'warning');
+      showToast('La fenêtre a été bloquée par le navigateur. Autorisez les fenêtres surgissantes pour cette page.', 'warning');
     } else {
       publicWindowRef.current = publicWindow;
     }
@@ -373,7 +407,6 @@ export default function App() {
 
   // Sauvegarde de secours et alerte avant fermeture
   useEffect(() => {
-    // La fenêtre d'écran public ne bloque pas sa fermeture (la console garde les données)
     if (IS_PUBLIC_WINDOW) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (activeEvent) {
@@ -391,8 +424,8 @@ export default function App() {
   const [netStatus, setNetStatus] = useState<string>('Local uniquement');
   const [syncColor, setSyncColor] = useState<SyncIndicatorColor>(() => networkManager.getSyncIndicatorColor());
   const [sessionCode, setSessionCode] = useState<string>('');
+  // Uniquement pour tablettes non-admin (écran d'arrivée et rôles terrain)
   const [showNetModal, setShowNetModal] = useState(false);
-  // Lien ?rejoindre=CODE ouvert sur une tablette : code proposé dans le formulaire « Rejoindre »
   const [proposedJoinCode, setProposedJoinCode] = useState('');
   const [mismatchedClientVersions, setMismatchedClientVersions] = useState<string[]>(() =>
     networkManager.getMismatchedClientVersions()
@@ -403,14 +436,12 @@ export default function App() {
   const currentVersion = getAppVersion();
   const [availableRelease, setAvailableRelease] = useState<ReleaseUpdateInfo | null>(null);
   const [isUpdateDismissed, setIsUpdateDismissed] = useState<boolean>(false);
-  const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
   const [kioskUpdaterAvailable, setKioskUpdaterAvailable] = useState<boolean>(false);
   const [isTriggeringX40Update, setIsTriggeringX40Update] = useState<boolean>(false);
   const [importBundle, setImportBundle] = useState<ImportPreviewBundle | null>(null);
 
   useEffect(() => {
-    // S'abonner aux changements de statut réseau et aux versions des tablettes
     networkManager.onStatusChange = (status) => {
       setNetStatus(status);
       setSyncColor(networkManager.getSyncIndicatorColor());
@@ -426,8 +457,6 @@ export default function App() {
       setIsUpdateBlocked(networkManager.isUpdateBlocked());
     };
 
-    // Auto-reconnexion réseau au chargement (jamais dans la fenêtre d'écran public :
-    // elle suit la console du même ordinateur et réutiliser le code de session entrerait en conflit)
     if (IS_PUBLIC_WINDOW) {
       return () => {
         networkManager.onStatusChange = null;
@@ -439,14 +468,11 @@ export default function App() {
     const savedCode = localStorage.getItem('insertech_net_session_code');
     const savedEventId = localStorage.getItem('insertech_net_event_id');
 
-    // Lien d'invitation (code QR) : ?rejoindre=CODE connecte directement cet appareil à la session,
-    // sauf s'il en est déjà l'hôte (le PC principal qui scannerait son propre code)
     const joinCode = readJoinCodeFromUrl();
     clearJoinCodeFromUrl();
     const isOwnHostCode = savedRole === 'host' && savedCode === joinCode;
 
     if (joinCode && !isOwnHostCode) {
-      // Une tablette rejoint avec le code et la clé ; un navigateur ne peut pas recevoir l'appel du PC
       if (IS_TABLET) {
         setProposedJoinCode(joinCode);
         setShowNetModal(true);
@@ -454,19 +480,19 @@ export default function App() {
         showToast(TEXTE_NAVIGATEUR, 'warning');
       }
     } else if (savedRole && savedCode) {
-      // Reprendre la session sur l'activité ouverte (celle du démarrage a pu être quittée depuis)
       const hostEventId = localStorage.getItem('insertech_active_event_id') || savedEventId;
       if (savedRole === 'host' && hostEventId && !IS_TABLET) {
-        networkManager.startHost(hostEventId, savedCode, true)
+        networkManager
+          .startHost(hostEventId, savedCode, true)
           .then((code) => setSessionCode(code))
-          .catch(() => console.warn("Échec de la reprise de la session hôte."));
+          .catch(() => console.warn('Échec de la reprise de la session hôte.'));
       } else if (savedRole === 'client' && IS_TABLET) {
-        networkManager.joinSession(savedCode, savedEventId || 'temp')
+        networkManager
+          .joinSession(savedCode, savedEventId || 'temp')
           .then(() => setSessionCode(savedCode))
-          .catch(() => console.warn("Échec de la reprise de la session sur la tablette."));
+          .catch(() => console.warn('Échec de la reprise de la session sur la tablette.'));
       }
     } else if (networkManager.sessionId) {
-      // Si une session est déjà active au montage par un autre moyen
       setSessionCode(networkManager.sessionId);
     }
 
@@ -479,9 +505,7 @@ export default function App() {
     };
   }, []);
 
-  // Mises à jour : vérification seulement à la demande (bouton « Rechercher une mise à jour ») ; l'appli
-  // n'appelle jamais internet d'elle-même, même quand le hotspot y a accès
-
+  // Mises à jour : vérification uniquement à la demande, affichage 100% inline dans Système
   const handleManualUpdateCheck = async () => {
     if (isCheckingUpdate) return;
     setIsCheckingUpdate(true);
@@ -491,7 +515,17 @@ export default function App() {
         clearReleaseDismissal();
         setAvailableRelease(res.release);
         setIsUpdateDismissed(false);
-        setShowUpdateModal(true);
+        if (activeEvent && isAdminSession) {
+          if (effectiveWorkRole !== 'admin') {
+            setWorkRole('admin');
+            if (IS_TABLET) saveWorkRole('admin');
+          }
+          setCurrentTab('reglages');
+          setSettingsRoute({ section: 'systeme', nonce: Date.now() });
+        } else {
+          setTowerCreateMode(false);
+          setTowerHub('systeme');
+        }
       } else if (res.status === 'up_to_date') {
         setAvailableRelease(null);
         showToast(`Vous utilisez déjà la dernière version (v${res.currentVersion}).`, 'info');
@@ -509,16 +543,16 @@ export default function App() {
     if (availableRelease) {
       postponeRelease(availableRelease.version);
       setIsUpdateDismissed(true);
+      showToast('Rappel de mise à jour reporté de 24 h.', 'info');
     }
-    setShowUpdateModal(false);
   };
 
   const handleIgnoreUpdate = () => {
     if (availableRelease) {
       ignoreRelease(availableRelease.version);
       setIsUpdateDismissed(true);
+      showToast(`Version v${availableRelease.version} ignorée.`, 'info');
     }
-    setShowUpdateModal(false);
   };
 
   useEffect(() => {
@@ -546,9 +580,8 @@ export default function App() {
   }, [isUpdateBlocked, sessionCode]);
 
   const handleTriggerUpdate = async () => {
-    // Sur tablette non-admin : les mises à jour arrivent du PC hôte (fenêtre Réseau local)
     if (IS_TABLET && !isAdminSession) {
-      showToast('Les mises à jour arrivent du PC hôte : sur le PC, fenêtre Réseau local, « Mettre à jour les tablettes ».', 'info');
+      showToast('Les mises à jour arrivent du PC hôte : sur le PC, pôle Réseau & Tablettes, « Mettre à jour les tablettes ».', 'info');
       return;
     }
     if (!availableRelease || isUpdateBlocked || Boolean(sessionCode)) return;
@@ -561,8 +594,7 @@ export default function App() {
           showToast(res.error || 'Impossible de lancer la mise à jour sur ce X40.', 'error');
           return;
         }
-        showToast('Mise à jour X40 lancée. Suivez son état dans Réglages → Poste Kiosque.', 'info');
-        setShowUpdateModal(false);
+        showToast('Mise à jour X40 lancée. Suivez son état dans Système → Poste Kiosque X40.', 'info');
       } finally {
         setIsTriggeringX40Update(false);
       }
@@ -571,15 +603,21 @@ export default function App() {
     window.open(availableRelease.htmlUrl, '_blank', 'noopener,noreferrer');
   };
 
-  // Depuis le menu principal, l'activité choisie dans la fenêtre Réseau est ouverte puis partagée
+  // Depuis le menu principal, l'activité choisie est ouverte puis partagée en restant sur Réseau & Tablettes
   const handleStartHost = async (eventToHost: EventSettings | null = activeEvent) => {
     if (!eventToHost) return;
-    if (eventToHost.id !== activeEvent?.id) handleSelectPastEvent(eventToHost);
+    if (eventToHost.id !== activeEvent?.id) {
+      handleSelectPastEvent(eventToHost);
+      if (isAdminSession && effectiveWorkRole === 'admin') {
+        setCurrentTab('reglages');
+        setSettingsRoute({ section: 'reseau', networkSubTab: 'lan', nonce: Date.now() });
+      }
+    }
     try {
       const code = await networkManager.startHost(eventToHost.id);
       setSessionCode(code);
-    } catch (e) {
-      showToast("Impossible de démarrer la session hôte.", 'error');
+    } catch {
+      showToast('Impossible de démarrer la session hôte.', 'error');
     }
   };
 
@@ -600,7 +638,6 @@ export default function App() {
 
   const handleLeaveSession = async () => {
     if (IS_TABLET) {
-      // Un mode verrouillé protège aussi la session : sinon n'importe qui pourrait débrancher le kiosque
       if (isModeLocked) {
         showToast('Déverrouillez la tablette (code à 4 chiffres) avant de quitter l’événement.', 'warning');
         return;
@@ -628,6 +665,9 @@ export default function App() {
   useEffect(() => {
     if (activeEvent && !IS_PUBLIC_WINDOW) networkManager.setHostEvent(activeEvent.id);
   }, [activeEvent?.id]);
+
+  const defaultTabFor = (type: EventSettings['type']) =>
+    type === 'reparothon' || type === 'install_fest_linux' ? 'accueil' : type === 'kiosque_concours' ? 'pistes' : 'enregistrements';
 
   // Synchronisation et validation automatique de currentTab selon le type de matrice active et le rôle
   useEffect(() => {
@@ -668,9 +708,6 @@ export default function App() {
     if (IS_TABLET && eventPinLock) storePinCopy(eventPinLock);
   }, [eventPinLock?.empreinte]);
 
-  const defaultTabFor = (type: EventSettings['type']) =>
-    type === 'reparothon' || type === 'install_fest_linux' ? 'accueil' : type === 'kiosque_concours' ? 'pistes' : 'enregistrements';
-
   const handleLockMode = () => {
     if (!canLockWorkRole(effectiveWorkRole)) {
       showToast("Seul le Kiosque d'inscription peut être verrouillé.", 'warning');
@@ -681,10 +718,6 @@ export default function App() {
     showToast('Kiosque verrouillé. Maintenez le cadenas 2 secondes pour déverrouiller.', 'info');
   };
 
-  // Tablette verrouillée : plein écran, écran toujours allumé et application épinglée (Retour et Accueil
-  // ne sortent plus). Déverrouillée : barres visibles, et l'écran reste allumé seulement pendant une session réseau.
-  // Écran public (souvent envoyé au téléviseur par Smart View) : toujours plein écran, allumé et en paysage,
-  // verrouillé ou non, puisque personne ne touche la tablette pendant l'événement.
   const isPublicScreenMode = IS_TABLET && tabletMode === 'ecran_public' && Boolean(activeEvent);
   useEffect(() => {
     if (!IS_TABLET) return;
@@ -703,13 +736,7 @@ export default function App() {
     if (IS_TABLET) bloquerPaysage(isLandscapeLocked || isPublicScreenMode);
   }, [isLandscapeLocked, isPublicScreenMode]);
 
-  const handleLandscapeChange = (locked: boolean) => {
-    saveLandscapeLock(locked);
-    setIsLandscapeLocked(locked);
-  };
-
-  // Bouton Retour d'Android. Verrouillée : rien. Libre : fermer la fenêtre ouverte, sinon revenir au choix
-  // du mode, sinon (accueil ou choix du mode) demander avant de quitter l'application.
+  // Bouton Retour d'Android
   const backStateRef = useRef({ isModeLocked, tabletMode, hasEvent: false });
   backStateRef.current = { isModeLocked, tabletMode, hasEvent: Boolean(activeEvent) };
   useEffect(() => {
@@ -720,7 +747,6 @@ export default function App() {
       if (state.isModeLocked) return;
       const openDialog = document.querySelector('dialog[open]');
       if (openDialog) {
-        // Même effet qu'Échap : la fenêtre décide elle-même de sa fermeture (voir Modal, ConfirmDialog)
         openDialog.dispatchEvent(new Event('cancel', { cancelable: true }));
         return;
       }
@@ -754,14 +780,14 @@ export default function App() {
     };
   }, []);
 
-  // QR du PC lu par l'appareil photo Samsung : insertech://rejoindre ouvre l'appli et rejoint la session
+  // QR du PC lu par l'appareil photo Samsung
   const sessionCodeRef = useRef('');
   sessionCodeRef.current = sessionCode;
   useEffect(() => {
     if (!IS_TABLET) return;
     let dernier = '';
     return onLienOuvert(async (url) => {
-      if (url === dernier) return; // getLaunchUrl rend le même lien à chaque rechargement de la page
+      if (url === dernier) return;
       dernier = url;
       const lien = parseJoinLink(url);
       if (!lien) {
@@ -799,18 +825,16 @@ export default function App() {
     showToast('Tablette déverrouillée.', 'success');
   };
 
-  // Réglage du code sur le PC : enregistré dans l'activité et envoyé aux tablettes par la synchro
+  // Réglage d'un événement : synchronisé sans ouvrir de force l'événement si on est sur la Tour de contrôle
   const handleSaveEventSettings = async (updated: EventSettings) => {
     await networkManager.writeToDatabase('events', 'put', updated);
-    setActiveEvent(updated);
+    setActiveEvent((prev) => (prev && prev.id === updated.id ? updated : prev));
     await loadPastEvents();
   };
 
-  // Charger l'état depuis localStorage et Dexie au démarrage
   const loadPastEvents = async () => {
     try {
       const allEvents = await db.events.toArray();
-      // Trier par date décroissante
       setPastEvents(allEvents.sort((a, b) => b.createdAt - a.createdAt));
     } catch (e) {
       console.error(e);
@@ -820,22 +844,22 @@ export default function App() {
   const initApp = async () => {
     setIsLoading(true);
     if (!IS_PUBLIC_WINDOW) {
-      // Base du navigateur effacée : la reprendre depuis la sauvegarde SQLite avant tout affichage
       const restored = await restoreFromSqliteIfEmpty();
       if (restored > 0) {
-        showToast(`${restored} activité${restored > 1 ? 's' : ''} restaurée${restored > 1 ? 's' : ''} depuis la sauvegarde SQLite.`, 'success');
+        showToast(
+          `${restored} activité${restored > 1 ? 's' : ''} restaurée${restored > 1 ? 's' : ''} depuis la sauvegarde SQLite.`,
+          'success'
+        );
       }
       startSqliteBackup();
     }
     await loadPastEvents();
-    
-    // Vérifier s'il y a un événement actif sauvegardé dans localStorage
+
     const savedEventId = localStorage.getItem('insertech_active_event_id');
     if (savedEventId) {
       try {
         const event = await db.events.get(savedEventId);
         if (event) {
-          // L'onglet mémorisé est conservé ; l'effet de validation le corrige s'il ne convient pas à la matrice
           setActiveEvent(event);
         }
       } catch (e) {
@@ -845,13 +869,10 @@ export default function App() {
     setIsLoading(false);
   };
 
-  // Chargement initial, une seule fois : le relancer à chaque changement d'activité affichait l'écran
-  // de chargement et démontait toute l'interface, effaçant les formulaires en cours de saisie
   useEffect(() => {
     initApp();
   }, []);
 
-  // Ouvrir ou quitter une activité affiche le haut de la nouvelle vue
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [activeEvent?.id]);
@@ -861,7 +882,7 @@ export default function App() {
       loadPastEvents();
       const savedId = localStorage.getItem('insertech_active_event_id');
       if (savedId) {
-        db.events.get(savedId).then(evt => {
+        db.events.get(savedId).then((evt) => {
           if (evt) setActiveEvent(evt);
         });
       } else {
@@ -874,7 +895,9 @@ export default function App() {
 
   // CRÉATION D'UN ÉVÉNEMENT
   const handleCreateEvent = async (settings: Omit<EventSettings, 'id' | 'createdAt'>) => {
-    const defaultLock = settings.extraData?.verrouillage ? settings.extraData.verrouillage : await createDefaultPinLock();
+    const defaultLock = settings.extraData?.verrouillage
+      ? settings.extraData.verrouillage
+      : await createDefaultPinLock();
     const newEvent: EventSettings = {
       ...settings,
       extraData: { ...(settings.extraData || {}), verrouillage: defaultLock },
@@ -883,18 +906,17 @@ export default function App() {
     };
 
     try {
-      // 1. Ajouter à Dexie (et propager sur le réseau si Admin connecté depuis mobile)
       if (networkManager.role === 'client') {
         await networkManager.writeToDatabase('events', 'put', newEvent);
       } else {
         await db.events.add(newEvent);
       }
 
-      // 2. Définir comme actif (aucun participant ou ticket démo n'est ajouté)
       localStorage.setItem('insertech_active_event_id', newEvent.id);
+      setTowerCreateMode(false);
+      setSettingsRoute(null);
       setActiveEvent(newEvent);
 
-      // 3. Ouvrir directement le tableau de bord Direct en mode Admin
       if (isAdminSession && effectiveWorkRole === 'admin') {
         setCurrentTab('direct');
       } else if (newEvent.type === 'reparothon' || newEvent.type === 'install_fest_linux') {
@@ -916,9 +938,10 @@ export default function App() {
 
   // CHARGER UN ÉVÉNEMENT EXISTANT
   const handleSelectPastEvent = (event: EventSettings) => {
-    // Tablette : s'inscrire à cet événement auprès du PC hôte (elle ne recevra que ses données)
     if (IS_TABLET && networkManager.role === 'client') networkManager.selectEvent(event.id);
     localStorage.setItem('insertech_active_event_id', event.id);
+    setTowerCreateMode(false);
+    setSettingsRoute(null);
     setActiveEvent(event);
     if (isAdminSession && effectiveWorkRole === 'admin') {
       setCurrentTab('direct');
@@ -956,10 +979,11 @@ export default function App() {
     setCurrentTab('direct');
   };
 
-  // QUITTER L'ÉVÉNEMENT (retour au sélecteur)
+  // QUITTER L'ÉVÉNEMENT (retour à la Tour de contrôle)
   const handleLeaveEvent = () => {
     if (IS_TABLET && isModeLocked) return;
     localStorage.removeItem('insertech_active_event_id');
+    setSettingsRoute(null);
     setActiveEvent(null);
     notifySync();
   };
@@ -980,7 +1004,6 @@ export default function App() {
         setActiveEvent(null);
       }
 
-      setShowDeleteConfirmId(null);
       await loadPastEvents();
       notifySync();
     } catch (e) {
@@ -988,15 +1011,23 @@ export default function App() {
     }
   };
 
-  const [showImpactReportModal, setShowImpactReportModal] = useState(false);
-
-  // EXPORTER LES DONNÉES : ouvre le Centre de Rapport d'Impact (remplace window.prompt)
+  // EXPORTER LES DONNÉES : route directement vers Données & Impact → Rapport d'impact (inline)
   const handleExportData = () => {
-    if (!activeEvent) return;
-    setShowImpactReportModal(true);
+    if (!activeEvent || !isAdminSession) return;
+    if (effectiveWorkRole !== 'admin') {
+      setWorkRole('admin');
+      if (IS_TABLET) saveWorkRole('admin');
+    }
+    setCurrentTab('reglages');
+    setSettingsRoute({
+      section: 'donnees',
+      dataSubTab: 'impact',
+      dataScopeId: activeEvent.id,
+      nonce: Date.now()
+    });
   };
 
-  // IMPORTATION UNIFIÉE (Odoo .xlsx/.csv, JSON simple & multi-événements, Excel/CSV, Markdown, LaTeX)
+  // IMPORTATION UNIFIÉE : affiche ImportPreviewPanel inline dans Données & Impact → Import & Export
   const handleUnifiedImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -1005,6 +1036,24 @@ export default function App() {
     const existingEvents = await db.events.toArray();
     const bundle = await parseImportFile(file, existingEvents);
     setImportBundle(bundle);
+
+    if (activeEvent && isAdminSession) {
+      if (effectiveWorkRole !== 'admin') {
+        setWorkRole('admin');
+        if (IS_TABLET) saveWorkRole('admin');
+      }
+      setCurrentTab('reglages');
+      setSettingsRoute({
+        section: 'donnees',
+        dataSubTab: 'import_export',
+        dataScopeId: activeEvent.id,
+        nonce: Date.now()
+      });
+    } else {
+      setTowerCreateMode(false);
+      setTowerDataSubTab('import_export');
+      setTowerHub('donnees');
+    }
   };
 
   const handleImportCommitted = async (result: ImportCommitResult) => {
@@ -1018,35 +1067,41 @@ export default function App() {
       parts.push(`${result.mergedCount} événement${result.mergedCount > 1 ? 's' : ''} mis à jour`);
     }
     const summaryLabel = parts.join(' et ') || 'Importation terminée';
-    showToast(`${summaryLabel} (${result.totalAddedRecords} fiche${result.totalAddedRecords > 1 ? 's' : ''} ajoutée${result.totalAddedRecords > 1 ? 's' : ''}).`, 'success');
+    showToast(
+      `${summaryLabel} (${result.totalAddedRecords} fiche${result.totalAddedRecords > 1 ? 's' : ''} ajoutée${result.totalAddedRecords > 1 ? 's' : ''}).`,
+      'success'
+    );
 
     if (result.lastEvent && result.createdCount + result.mergedCount === 1) {
       handleSelectPastEvent(result.lastEvent);
     } else if (activeEvent) {
       const refreshed = await db.events.get(activeEvent.id);
       if (refreshed) setActiveEvent(refreshed);
+    } else if (result.createdCount + result.mergedCount > 0) {
+      setTowerCreateMode(false);
+      setTowerHub('evenements');
     }
   };
 
-  const renderNetModal = () => {
+  // Modale réseau STRICTEMENT réservée aux tablettes non-admin (écran d'arrivée et rôles terrain)
+  const renderTabletNetModal = () => {
+    if (!IS_TABLET || isAdminSession) return null;
     return (
-      <>
-        <Modal
-          isOpen={showNetModal}
-          onClose={() => setShowNetModal(false)}
-          title="Réseau Local sans installation"
-          icon={Wifi}
-          maxWidth="max-w-md"
-        >
+      <Modal
+        isOpen={showNetModal}
+        onClose={() => setShowNetModal(false)}
+        title="Réseau local"
+        icon={Wifi}
+        maxWidth="max-w-md"
+      >
         <div className="space-y-4 font-sans text-xs text-app-text-muted">
-          <p className="leading-relaxed">
-            Connectez plusieurs tablettes d'accueil, PC de chronométrage et écrans de projection en direct en utilisant le hotspot Wi-Fi de votre téléphone portable.
-          </p>
-
           <div className="bg-app-surface-subtle border border-app-card-border p-3.5 rounded-xl space-y-1">
             <div className="text-micro font-semibold text-app-text-muted">Statut réseau actuel</div>
             <div className="font-semibold text-app-text text-sm flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${sessionCode ? 'bg-success animate-pulse' : 'bg-danger'}`} aria-hidden="true"></span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${sessionCode ? 'bg-success animate-pulse' : 'bg-danger'}`}
+                aria-hidden="true"
+              ></span>
               <span>{netStatus}</span>
             </div>
           </div>
@@ -1062,125 +1117,36 @@ export default function App() {
             </div>
           ))}
 
-          {/* Administrateur (PC ou cellulaire/APK) : code qui protège la sortie d'un mode verrouillé sur les tablettes */}
-          {isAdminSession && activeEvent && (
-            <TabletPinSettings event={activeEvent} onSave={handleSaveEventSettings} />
-          )}
-
-          {IS_TABLET ? (
-            <PanneauTablette
-              sessionCode={sessionCode}
-              netStatus={netStatus}
-              codePropose={proposedJoinCode}
-              onJoined={(code) => setSessionCode(code)}
-              onLeave={handleLeaveSession}
-            />
-          ) : sessionCode ? (
-            <PanneauHote
-              sessionCode={sessionCode}
-              evenementNom={activeEvent?.name ?? ''}
-              onLeave={handleLeaveSession}
-              onOpenMobileInstall={() => {
-                setShowNetModal(false);
-                setShowMobileInstallModal(true);
-              }}
-            />
-          ) : (
-            // Pas de session active : le PC crée la session, les tablettes la rejoignent depuis l'appli Android
-            <div className="space-y-5 pt-1">
-              {activeEvent ? (
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-app-text">Créer une session</div>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => handleStartHost()}
-                    className="w-full"
-                  >
-                    <Share2 size={15} aria-hidden="true" />
-                    <span>Créer la session hôte</span>
-                  </Button>
-                  <span className="text-xs text-app-text-muted block">Cet appareil devient le PC principal : il trouve et appelle les tablettes du réseau local, sans internet.</span>
-                </div>
-              ) : (
-                // Menu principal : la session partage une activité, il faut donc en choisir une
-                <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-app-text">Partager une activité sur le réseau</div>
-                  {pastEvents.length > 0 ? (
-                    <>
-                      <span className="text-xs text-app-text-muted block">Choisissez l'activité à partager : cet appareil devient le PC principal.</span>
-                      {pastEvents.slice(0, 4).map((evt) => (
-                        <Button
-                          key={evt.id}
-                          variant="primary"
-                          size="md"
-                          onClick={() => handleStartHost(evt)}
-                          className="w-full !justify-between"
-                        >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <Share2 size={14} className="shrink-0" aria-hidden="true" />
-                            <span className="truncate">Partager « {evt.name} »</span>
-                          </span>
-                          <span className="text-micro font-medium opacity-85 shrink-0">{getEventTypeLabel(evt.type)}</span>
-                        </Button>
-                      ))}
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-xs text-app-text-muted block">Créez d'abord une activité dans le menu principal, puis revenez ici pour la partager.</span>
-                      <Button
-                        variant="primary"
-                        size="md"
-                        onClick={() => setShowNetModal(false)}
-                        className="w-full"
-                      >
-                        Créer une activité
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
-              <p className="text-xs text-app-text-muted leading-relaxed">{TEXTE_NAVIGATEUR}</p>
-            </div>
-          )}
+          <PanneauTablette
+            sessionCode={sessionCode}
+            netStatus={netStatus}
+            codePropose={proposedJoinCode}
+            onJoined={(code) => setSessionCode(code)}
+            onLeave={handleLeaveSession}
+          />
         </div>
-        </Modal>
-        <MobileInstallModal
-          isOpen={showMobileInstallModal}
-          onClose={() => setShowMobileInstallModal(false)}
-          deferredPrompt={deferredPwaPrompt}
-          onInstallPwa={handleInstallPwa}
-          isStandalone={isStandalonePwa}
-        />
-      </>
+      </Modal>
     );
   };
-
-  const renderImportValidationModal = () => (
-    <ImportPreviewModal
-      bundle={importBundle}
-      existingEvents={pastEvents}
-      onClose={() => setImportBundle(null)}
-      onCommitted={handleImportCommitted}
-    />
-  );
 
   const allKnownEvents = pastEvents.length > 0 ? pastEvents : activeEvent ? [activeEvent] : [];
   const eventSummaries = useAllEventsLiveSummaries(allKnownEvents);
   const otherAlertsCount = otherActiveAlertsCount(eventSummaries, activeEvent?.id);
   const currentAlertsCount = activeEvent ? (eventSummaries[activeEvent.id]?.alerts.length ?? 0) : 0;
 
-  // Affichage du chargement
   if (isLoading) {
     return (
       <div className="h-dvh bg-app-bg flex flex-col items-center justify-center text-app-text space-y-4">
-        <div className="w-10 h-10 rounded-full border-4 border-app-primary-ink border-t-transparent animate-spin" aria-hidden="true"></div>
+        <div
+          className="w-10 h-10 rounded-full border-4 border-app-primary-ink border-t-transparent animate-spin"
+          aria-hidden="true"
+        ></div>
         <p className="font-sans font-medium text-sm text-app-text-muted">Chargement de l'environnement Insertech…</p>
       </div>
     );
   }
 
-  // Tablette / Mobile (non-admin) : onboarding guidé en 4 étapes (1. Événement si >1, 2. Rôle, 3. Fiche bénévole/réparateur, 4. Vue)
+  // Tablette / Mobile (non-admin) : onboarding guidé en 4 étapes
   if (activeEvent && IS_TABLET && !isAdminSession && (!mobileOnboarded || showRoleWizardStep !== null)) {
     const livePastEvents = pastEvents.filter((evt) => evt.id === activeEvent.id || resolveEventStatus(evt) === 'en_cours');
     const selectableEvents =
@@ -1210,7 +1176,13 @@ export default function App() {
             const nextMode: ModeUsage = role === 'kiosque_formulaire' ? 'kiosque_formulaire' : 'animateur';
             saveMode(nextMode);
             setTabletMode(nextMode);
-            setCurrentTab(role === 'admin' ? 'direct' : role === 'kiosque_formulaire' ? 'formulaire' : defaultTabFor(chosenEvent.type));
+            setCurrentTab(
+              role === 'admin'
+                ? 'direct'
+                : role === 'kiosque_formulaire'
+                  ? 'formulaire'
+                  : defaultTabFor(chosenEvent.type)
+            );
             const token = buildMobileSessionToken(
               sessionCode || localStorage.getItem('insertech_net_session_code'),
               networkManager.getSessionKey() || localStorage.getItem('insertech_net_session_key')
@@ -1229,13 +1201,13 @@ export default function App() {
           }}
           onLeaveSession={handleLeaveEvent}
         />
-        {renderNetModal()}
+        {renderTabletNetModal()}
         {IS_TABLET && <TabletUpdateOverlay />}
       </>
     );
   }
 
-  // Rendu de la vue active
+  // Rendu d'un événement actif
   if (activeEvent) {
     const renderMatrix = (forcedTab?: string, isPublicPreview = false) => {
       const effectiveTab = forcedTab ?? currentTab;
@@ -1258,7 +1230,7 @@ export default function App() {
             activeTab={effectiveTab as any}
             workRole={effectiveWorkRole}
             judgeId={IS_TABLET ? getOrCreateJudgeDeviceId() : 'laptop-admin'}
-            judgeName={IS_TABLET ? (mobileVolunteerName || 'Animateur Juge') : 'Laptop Admin'}
+            judgeName={IS_TABLET ? mobileVolunteerName || 'Animateur Juge' : 'Laptop Admin'}
             onTabChange={setCurrentTab}
             onTabBadgesChange={setTabBadges}
             isPublicPreview={isPublicPreview}
@@ -1273,6 +1245,19 @@ export default function App() {
 
     const showUnifiedAdminBody = isAdminSession && effectiveWorkRole === 'admin' && !IS_PUBLIC_WINDOW;
 
+    const handleHeaderNetworkClick = () => {
+      if (isAdminSession) {
+        if (effectiveWorkRole !== 'admin') {
+          setWorkRole('admin');
+          if (IS_TABLET) saveWorkRole('admin');
+        }
+        setCurrentTab('reglages');
+        setSettingsRoute({ section: 'reseau', networkSubTab: 'lan', nonce: Date.now() });
+      } else {
+        setShowNetModal(true);
+      }
+    };
+
     return (
       <>
         <DashboardShell
@@ -1285,7 +1270,7 @@ export default function App() {
           onExportData={handleExportData}
           netStatus={netStatus}
           sessionCode={sessionCode}
-          onOpenNetModal={() => setShowNetModal(true)}
+          onOpenNetModal={handleHeaderNetworkClick}
           onOpenPublicWindow={handleOpenPublicWindow}
           sqliteStatus={sqliteStatus.status}
           sqliteSavedAt={sqliteStatus.at}
@@ -1303,21 +1288,21 @@ export default function App() {
           syncColor={syncColor}
           onOpenRolePicker={() => setShowRoleWizardStep(hostActiveEvents.length > 1 ? 'event' : 'role')}
           onLockScreen={isAdminSession ? () => setIsLaptopLocked(true) : undefined}
-          onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
-          onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
           hideNavigation={IS_TABLET && isModeLocked}
           isAdminSession={isAdminSession}
           activeViewRole={effectiveWorkRole}
           onReturnToAdmin={isAdminSession && effectiveWorkRole !== 'admin' ? handleReturnToAdmin : undefined}
-          onQuickActions={() => setShowQuickActionsSheet(true)}
-          onCreateNewEvent={() => setShowCreationWizard(true)}
+          onCreateNewEvent={() => {
+            handleLeaveEvent();
+            setTowerHub('evenements');
+            setTowerCreateMode(true);
+          }}
           otherEventsAlertCount={otherAlertsCount}
           currentEventAlertCount={currentAlertsCount}
           allEvents={allKnownEvents}
           eventSummaries={eventSummaries}
           isPublicFullscreenMode={isPublicFullscreenMode}
           onExitPublicFullscreen={() => setIsPublicFullscreenMode(false)}
-          onOpenPublicPreview={() => setShowQuickPublicPreview(true)}
           modeControls={
             IS_TABLET ? (
               <ModeControls
@@ -1341,10 +1326,7 @@ export default function App() {
                 />
               )}
               {currentTab === 'roles' && (
-                <AdminRoleSwitcherView
-                  event={activeEvent}
-                  onSwitchRole={handleSwitchAdminRole}
-                />
+                <AdminRoleSwitcherView event={activeEvent} onSwitchRole={handleSwitchAdminRole} />
               )}
               {currentTab === 'reglages' && (
                 <AdminSettingsHub
@@ -1352,29 +1334,46 @@ export default function App() {
                   allEvents={allKnownEvents}
                   onSaveEvent={handleSaveEventSettings}
                   onDeleteEvent={handleDeleteEvent}
-                  onOpenImpactReport={() => {
-                    setImpactReportEvent(activeEvent);
-                    setShowImpactReportModal(true);
-                  }}
+                  requestedRoute={settingsRoute}
+                  importBundle={importBundle}
+                  onCancelImport={() => setImportBundle(null)}
+                  onImportCommitted={handleImportCommitted}
                   onTriggerImport={() => jsonImportRef.current?.click()}
                   onCreateEventFromRestarters={handleCreateEvent}
-                  onOpenNetModal={() => setShowNetModal(true)}
-                  onOpenGuidesLibrary={isAdminSession ? () => setShowGuidesLibraryModal(true) : undefined}
-                  onOpenMobileInstall={isAdminSession ? () => setShowMobileInstallModal(true) : undefined}
-                  onOpenPublicWindow={handleOpenPublicWindow}
-                  netStatus={netStatus}
-                  sessionCode={sessionCode}
-                  syncColor={syncColor}
                   sqliteStatus={sqliteStatus.status}
                   sqliteSavedAt={sqliteStatus.at}
                   fileBackupState={sqliteStatus.status === 'unavailable' ? fileBackupState : 'unsupported'}
                   onFileBackupClick={handleFileBackupClick}
-                  isMobileDevice={IS_TABLET}
+                  onStartHost={handleStartHost}
+                  onLeaveSession={handleLeaveSession}
+                  onJoinedSession={(code) => setSessionCode(code)}
+                  netStatus={netStatus}
+                  sessionCode={sessionCode}
+                  syncColor={syncColor}
+                  proposedJoinCode={proposedJoinCode}
+                  mismatchedClientVersions={mismatchedClientVersions}
+                  deferredPwaPrompt={deferredPwaPrompt}
+                  onInstallPwa={handleInstallPwa}
+                  isStandalonePwa={isStandalonePwa}
+                  isLightTheme={isLightTheme}
+                  onToggleTheme={() => setIsLightTheme(!isLightTheme)}
+                  currentVersion={currentVersion}
+                  availableRelease={availableRelease}
+                  isUpdateDismissed={isUpdateDismissed}
+                  isCheckingUpdate={isCheckingUpdate}
+                  onCheckUpdates={handleManualUpdateCheck}
                   isUpdateBlocked={isUpdateBlocked || Boolean(sessionCode)}
+                  onPostponeUpdate={handlePostponeUpdate}
+                  onIgnoreUpdate={handleIgnoreUpdate}
+                  onTriggerUpdate={handleTriggerUpdate}
+                  isX40AutoUpdate={kioskUpdaterAvailable}
+                  isUpdatingX40={isTriggeringX40Update}
+                  onOpenPublicWindow={handleOpenPublicWindow}
+                  isMobileDevice={IS_TABLET}
                 />
               )}
-              {currentTab === 'public' && (
-                isPublicFullscreenMode ? (
+              {currentTab === 'public' &&
+                (isPublicFullscreenMode ? (
                   renderMatrix('public')
                 ) : (
                   <AdminPublicControlView
@@ -1388,31 +1387,16 @@ export default function App() {
                   >
                     {renderMatrix('public', true)}
                   </AdminPublicControlView>
-                )
-              )}
+                ))}
             </>
           ) : (
             renderMatrix()
           )}
         </DashboardShell>
-        {renderNetModal()}
+
+        {renderTabletNetModal()}
         {IS_TABLET && <TabletUpdateOverlay />}
-        {renderImportValidationModal()}
-        <AdminQuickActionsSheet
-          isOpen={showQuickActionsSheet}
-          onClose={() => setShowQuickActionsSheet(false)}
-          event={activeEvent}
-          onUpdateEvent={handleSaveEventSettings}
-          onSwitchRole={(role) => handleSwitchAdminRole(role)}
-          onOpenImpactReport={() => {
-            setImpactReportEvent(activeEvent);
-            setShowImpactReportModal(true);
-          }}
-          onSelectDirectSection={(sec) => {
-            setCurrentTab('direct');
-            setRequestedDirectSection(sec);
-          }}
-        />
+
         <input
           ref={jsonImportRef}
           id="activeEventImport"
@@ -1422,68 +1406,7 @@ export default function App() {
           className="hidden"
           aria-label="Importer un fichier Odoo, Excel, CSV ou JSON"
         />
-        <EventCreationWizard
-          isOpen={showCreationWizard}
-          onClose={() => setShowCreationWizard(false)}
-          onCreateEvent={handleCreateEvent}
-          onImportEvent={handleUnifiedImport}
-        />
-        <ImpactReportModal
-          isOpen={showImpactReportModal}
-          onClose={() => {
-            setShowImpactReportModal(false);
-            setImpactReportEvent(null);
-          }}
-          event={impactReportEvent || activeEvent}
-        />
-        <OfflineGuidesLibraryModal
-          isOpen={showGuidesLibraryModal}
-          onClose={() => setShowGuidesLibraryModal(false)}
-        />
-        <Modal
-          isOpen={showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public'}
-          onClose={() => setShowQuickPublicPreview(false)}
-          title="Aperçu de l'Écran Public"
-          icon={Monitor}
-          maxWidth="max-w-5xl"
-        >
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-app-text-muted">
-                Aperçu en direct adapté à votre écran.
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    setShowQuickPublicPreview(false);
-                    setIsPublicFullscreenMode(false);
-                    setCurrentTab('public');
-                  }}
-                >
-                  <Monitor size={14} aria-hidden="true" />
-                  <span>Ouvrir l'onglet Public</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    setShowQuickPublicPreview(false);
-                    setCurrentTab('public');
-                    setIsPublicFullscreenMode(true);
-                  }}
-                >
-                  <Maximize2 size={14} aria-hidden="true" />
-                  <span>Plein écran</span>
-                </Button>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-app-card-border bg-app-bg p-2 sm:p-3 overflow-hidden">
-              {showUnifiedAdminBody && showQuickPublicPreview && currentTab !== 'public' ? renderMatrix('public', true) : null}
-            </div>
-          </div>
-        </Modal>
+
         <PinDialog
           isOpen={showPinDialog || isLaptopLocked}
           pinLock={getEffectivePinLock(activeEvent)}
@@ -1516,9 +1439,7 @@ export default function App() {
     const renderReturnToEvents = (label: string) =>
       availableEvents.length > 0 ? (
         <div className="space-y-2 text-left pt-1">
-          <p className="text-micro font-semibold text-app-text-muted text-center">
-            {label}
-          </p>
+          <p className="text-micro font-semibold text-app-text-muted text-center">{label}</p>
           <div className="space-y-2">
             {availableEvents.map((evt) => (
               <Button
@@ -1554,7 +1475,11 @@ export default function App() {
             <HolidayGarlandBar variant="compact" />
           </div>
         )}
-        <ScrollZone as="main" kind="page" className={`relative z-10 flex-1 w-full max-w-xl mx-auto px-3 sm:px-8 pt-6 sm:pt-8 pb-3 sm:pb-8 court:pt-4 court:pb-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayHomeEnabled ? 'holiday-glass-surface' : ''}`}>
+        <ScrollZone
+          as="main"
+          kind="page"
+          className={`relative z-10 flex-1 w-full max-w-xl mx-auto px-3 sm:px-8 pt-6 sm:pt-8 pb-3 sm:pb-8 court:pt-4 court:pb-2 flex flex-col justify-center-safe gap-4 court:gap-2 ${holidayHomeEnabled ? 'holiday-glass-surface' : ''}`}
+        >
           <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 min-w-0">
             <BrandLogo size="md" alt="Insertech" />
             <div className="flex items-center gap-2 shrink-0">
@@ -1563,7 +1488,9 @@ export default function App() {
             </div>
           </div>
           <Card as="section" aria-labelledby="join-title" padding="lg" className="space-y-3 court:space-y-2 text-center">
-            <h2 id="join-title" className="font-display font-bold text-lg sm:text-xl court:text-base">Rejoindre un événement</h2>
+            <h2 id="join-title" className="font-display font-bold text-lg sm:text-xl court:text-base">
+              Rejoindre un événement
+            </h2>
             <p className="text-xs sm:text-sm text-app-text-muted court:hidden">
               Connectez cet appareil à une activité du PC hôte, ou passez en mode Administrateur.
             </p>
@@ -1581,9 +1508,7 @@ export default function App() {
                       aria-hidden="true"
                     ></div>
                     <div className="min-w-0 space-y-0.5">
-                      {qrEventName && (
-                        <p className="text-xs font-bold text-app-text leading-snug">{qrEventName}</p>
-                      )}
+                      {qrEventName && <p className="text-xs font-bold text-app-text leading-snug">{qrEventName}</p>}
                       <p className="text-xs text-app-text-muted leading-snug">
                         L'identification s'ouvrira automatiquement dès la connexion au PC hôte.
                       </p>
@@ -1638,41 +1563,71 @@ export default function App() {
             setWorkRole('admin');
           }}
         />
-        {renderNetModal()}
+        {renderTabletNetModal()}
         {IS_TABLET && <TabletUpdateOverlay />}
       </div>
     );
   }
 
-  // Rendu de la page d'accueil Admin : Tour de contrôle plein écran + Assistant Création 3 étapes
+  // Espace Administrateur persistant (Tour de contrôle 5 pôles, 100% sans modales)
   return (
     <>
       <AdminControlTower
         events={allKnownEvents}
         summaries={eventSummaries}
+        activeHub={towerHub}
+        onSelectHub={setTowerHub}
+        isCreateMode={towerCreateMode}
+        onSetCreateMode={setTowerCreateMode}
         onOpenEvent={handleSelectPastEvent}
-        onCreateNew={() => setShowCreationWizard(true)}
+        onCreateEvent={handleCreateEvent}
+        onSaveEvent={handleSaveEventSettings}
         onChangeStatus={handleChangeEventStatus}
         onDeleteEvent={handleDeleteEvent}
         onOpenImpactReport={(evt) => {
-          setImpactReportEvent(evt);
-          setShowImpactReportModal(true);
+          setTowerCreateMode(false);
+          setTowerDataScopeId(evt.id);
+          setTowerDataSubTab('impact');
+          setTowerHub('donnees');
+        }}
+        dataSubTab={towerDataSubTab}
+        dataScopeId={towerDataScopeId}
+        importBundle={importBundle}
+        onCancelImport={() => setImportBundle(null)}
+        onImportCommitted={handleImportCommitted}
+        onTriggerFileImport={() => jsonImportRef.current?.click()}
+        sqliteStatus={sqliteStatus.status}
+        sqliteSavedAt={sqliteStatus.at}
+        networkSubTab={towerNetworkSubTab}
+        onOpenNetworkHub={() => {
+          setTowerCreateMode(false);
+          setTowerNetworkSubTab('lan');
+          setTowerHub('reseau');
         }}
         netStatus={netStatus}
         sessionCode={sessionCode}
         syncColor={syncColor}
-        onOpenNetModal={() => setShowNetModal(true)}
+        proposedJoinCode={proposedJoinCode}
+        onStartHost={handleStartHost}
+        onLeaveSession={handleLeaveSession}
+        onJoinedSession={(code) => setSessionCode(code)}
+        deferredPwaPrompt={deferredPwaPrompt}
+        onInstallPwa={handleInstallPwa}
+        isStandalonePwa={isStandalonePwa}
+        mismatchedClientVersions={mismatchedClientVersions}
         isLightTheme={isLightTheme}
         onToggleTheme={() => setIsLightTheme(!isLightTheme)}
-        onOpenDataHub={() => setShowDataHubModal(true)}
-        onOpenMobileInstall={() => setShowMobileInstallModal(true)}
-        onOpenVolunteerSurvey={() => setShowHomeVolunteerModal(true)}
         onCheckUpdates={handleManualUpdateCheck}
         isCheckingUpdate={isCheckingUpdate}
         availableRelease={availableRelease}
         isUpdateDismissed={isUpdateDismissed}
-        onOpenUpdateModal={() => setShowUpdateModal(true)}
-        mismatchedClientVersions={mismatchedClientVersions}
+        isUpdateBlocked={isUpdateBlocked || Boolean(sessionCode)}
+        onPostponeUpdate={handlePostponeUpdate}
+        onIgnoreUpdate={handleIgnoreUpdate}
+        onTriggerUpdate={handleTriggerUpdate}
+        isX40AutoUpdate={kioskUpdaterAvailable}
+        isUpdatingX40={isTriggeringX40Update}
+        onOpenPublicWindow={handleOpenPublicWindow}
         currentVersion={currentVersion}
         isMobileDevice={IS_TABLET}
         onExitAdminMode={
@@ -1697,55 +1652,6 @@ export default function App() {
         aria-label="Importer un fichier Odoo, Excel, CSV ou JSON"
       />
 
-      <DataExchangeHubModal
-        isOpen={showDataHubModal}
-        onClose={() => setShowDataHubModal(false)}
-        activeEvent={null}
-        allEvents={allKnownEvents}
-        onTriggerFileImport={() => jsonImportRef.current?.click()}
-        onCreateEventFromRestarters={handleCreateEvent}
-        onOpenImpactReport={(evt) => {
-          setImpactReportEvent(evt);
-          setShowImpactReportModal(true);
-        }}
-        sqliteStatus={sqliteStatus.status}
-        sqliteSavedAt={sqliteStatus.at}
-      />
-
-      <EventCreationWizard
-        isOpen={showCreationWizard}
-        onClose={() => setShowCreationWizard(false)}
-        onCreateEvent={handleCreateEvent}
-        onImportEvent={handleUnifiedImport}
-      />
-
-      <VolunteerSurveyModal isOpen={showHomeVolunteerModal} onClose={() => setShowHomeVolunteerModal(false)} />
-
-      {impactReportEvent && (
-        <ImpactReportModal
-          isOpen={showImpactReportModal}
-          onClose={() => {
-            setShowImpactReportModal(false);
-            setImpactReportEvent(null);
-          }}
-          event={impactReportEvent}
-        />
-      )}
-
-      {renderNetModal()}
-      {renderImportValidationModal()}
-      <UpdateModal
-        isOpen={showUpdateModal}
-        onClose={() => setShowUpdateModal(false)}
-        release={availableRelease}
-        currentVersion={currentVersion}
-        isBlocked={isUpdateBlocked || Boolean(sessionCode)}
-        onPostpone={handlePostponeUpdate}
-        onIgnore={handleIgnoreUpdate}
-        onTriggerUpdate={handleTriggerUpdate}
-        isX40AutoUpdate={kioskUpdaterAvailable}
-        isUpdatingX40={isTriggeringX40Update}
-      />
       {IS_TABLET && <TabletUpdateOverlay />}
     </>
   );

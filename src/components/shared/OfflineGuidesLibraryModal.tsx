@@ -30,7 +30,6 @@ import Button from '../shared/Button';
 import Badge from '../shared/Badge';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
-import ScrollZone from './ScrollZone';
 import { showToast } from '../shared/Toast';
 import type {
   DeviceCategory,
@@ -81,7 +80,7 @@ interface OfflineGuidesLibraryModalProps {
   onClose: () => void;
 }
 
-type ModalTab = 'library' | 'ifixit' | 'custom' | 'kiwix' | 'notes';
+type LibraryTab = 'library' | 'ifixit' | 'custom' | 'kiwix' | 'notes';
 
 const DOMAIN_OPTIONS: { id: RepairSymptomDomain; label: string }[] = [
   { id: 'alimentation', label: 'Alimentation' },
@@ -117,8 +116,9 @@ function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} Mo`;
 }
 
-export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGuidesLibraryModalProps) {
-  const [tab, setTab] = useState<ModalTab>('library');
+/** Panneau inline pur de la bibliothèque de guides hors-ligne (Bibliothèque, Nouvelle fiche, Kiwix .zim, Notes, iFixit). */
+export function OfflineGuidesLibraryPanel() {
+  const [tab, setTab] = useState<LibraryTab>('library');
   const [guides, setGuides] = useState<OfflineRepairGuide[]>([]);
   const [libraryFilter, setLibraryFilter] = useState('');
   const [apiKeyInput, setApiKeyInput] = useState(() => getStoredIfixitApiKey());
@@ -182,13 +182,12 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
   };
 
   useEffect(() => {
-    if (!isOpen) return;
     void loadAllData();
     setHasKey(hasIfixitApiKey());
     return registerSyncListener(() => {
       void loadAllData();
     });
-  }, [isOpen]);
+  }, []);
 
   const customOrDownloaded = guides.filter((g) => g.source !== 'builtin');
   const displayedGuides = useMemo(() => {
@@ -454,7 +453,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
     showToast('Fiche ajoutée et synchronisée dans la bibliothèque hors-ligne.', 'success');
   };
 
-  const tabs: { id: ModalTab; label: string }[] = [
+  const tabs: { id: LibraryTab; label: string }[] = [
     { id: 'library', label: `Bibliothèque (${guides.length})` },
     { id: 'custom', label: 'Nouvelle fiche' },
     ...(!relayed ? ([{ id: 'kiwix', label: `Archives .zim (${zimStatus.archives.length})` }] as const) : []),
@@ -469,6 +468,815 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
   ];
 
   return (
+    <div className="space-y-4">
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="tablist"
+        aria-label="Gestion bibliothèque hors-ligne"
+      >
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`min-h-10 px-3.5 py-2 rounded-xl border text-xs font-bold text-balance cursor-pointer transition-colors ${
+              tab === t.id
+                ? 'bg-primary text-secondary border-primary'
+                : 'bg-app-surface-subtle text-app-text border-app-card-border hover:bg-app-card'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ONGLET 1 : BIBLIOTHÈQUE DE FICHES */}
+      {tab === 'library' && (
+        <div className="space-y-3">
+          <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge tone="primary">{BUILTIN_REPAIR_GUIDES.length} Insertech</Badge>
+                <Badge tone="accent">{customOrDownloaded.length} ajoutée(s)</Badge>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={handlePushGuidesToTablets}
+                  title="Diffuser immédiatement les fiches locales vers les tablettes connectées au LAN."
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  Pousser sur les tablettes
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => void handleExportPack()}
+                  title="Exporter les fiches personnalisées et liens iFixit en fichier JSON."
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Exporter JSON
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Importer un pack JSON de fiches hors-ligne."
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  Importer JSON
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportPack}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-app-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              <input
+                type="search"
+                value={libraryFilter}
+                onChange={(e) => setLibraryFilter(e.target.value)}
+                placeholder="Filtrer les fiches (ex. BSOD, SSD, BitLocker, ThinkPad)…"
+                aria-label="Filtrer la bibliothèque"
+                className="w-full h-10 pl-9 pr-3 rounded-lg bg-app-card border border-app-card-border text-sm text-app-text"
+              />
+            </div>
+          </Card>
+
+          <div className="space-y-2">
+            {displayedGuides.map((g) => (
+              <div
+                key={g.id}
+                className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={g.source === 'builtin' ? 'primary' : 'accent'}>
+                      {g.source === 'builtin'
+                        ? 'Insertech'
+                        : g.source === 'ifixit'
+                          ? `iFixit ${g.lang.toUpperCase()}`
+                          : 'Maison'}
+                    </Badge>
+                    {g.reluPar === '' && <Badge tone="warning">Brouillon</Badge>}
+                    {(g.ifixitLinks?.length ?? 0) > 0 && (
+                      <Badge tone="success">{g.ifixitLinks?.length} article(s) iFixit</Badge>
+                    )}
+                    {g.brands.map((b) => (
+                      <Badge key={b} tone="neutral">
+                        {b}
+                      </Badge>
+                    ))}
+                    {g.operatingSystems?.map((os) => (
+                      <Badge key={os} tone="info">
+                        {os}
+                      </Badge>
+                    ))}
+                  </div>
+                  <div className="text-sm font-bold text-app-text break-words">{g.title}</div>
+                  <div className="text-xs text-app-text-muted break-words">
+                    {g.device || g.categories.join(', ')} · {g.steps.length} étape(s)
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
+                    className="rounded-lg"
+                    aria-label={`Éditer en Markdown : ${g.title}`}
+                    title="Éditer / adapter en Markdown"
+                    onClick={() => openGuideInMarkdownEditor(g)}
+                  >
+                    <Edit3 size={14} aria-hidden="true" />
+                  </Button>
+                  {!relayed && (
+                    <Button
+                      variant="subtle"
+                      size="icon-sm"
+                      className="rounded-lg"
+                      aria-label={`Lier un article iFixit à ${g.title}`}
+                      title="Lier un article iFixit"
+                      onClick={() => {
+                        chooseTarget(g.id);
+                        setTab('ifixit');
+                      }}
+                    >
+                      <Link2 size={14} aria-hidden="true" />
+                    </Button>
+                  )}
+                  {g.source !== 'builtin' ? (
+                    <Button
+                      variant="danger"
+                      size="icon-sm"
+                      className="rounded-lg"
+                      aria-label={`Supprimer ${g.title}`}
+                      onClick={async () => {
+                        await deleteOfflineGuide(g.id);
+                        await loadAllData();
+                      }}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <BookOpen size={15} className="text-app-text-muted mx-1.5" aria-hidden="true" />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ONGLET 2 : NOUVELLE FICHE + ÉDITEUR MARKDOWN AVEC APERÇU EN DIRECT */}
+      {tab === 'custom' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-1.5">
+              <Button
+                variant={editorMode === 'form' ? 'primary' : 'subtle'}
+                size="sm"
+                onClick={() => switchEditorMode('form')}
+              >
+                Formulaire rapide
+              </Button>
+              <Button
+                variant={editorMode === 'markdown' ? 'primary' : 'subtle'}
+                size="sm"
+                onClick={() => switchEditorMode('markdown')}
+              >
+                <FileCode2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Éditeur Markdown
+              </Button>
+            </div>
+            {editorMode === 'markdown' && (
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => setShowMarkdownPreview((v) => !v)}
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                {showMarkdownPreview ? 'Éditeur' : 'Aperçu en direct'}
+              </Button>
+            )}
+          </div>
+
+          <form onSubmit={handleCreateCustom} className="space-y-3">
+            {editorMode === 'form' ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    aria-label="Titre de la fiche"
+                    value={customTitle}
+                    onChange={(e) => setCustomTitle(e.target.value)}
+                    placeholder="Titre (ex. Dell Latitude : remplacement batterie)"
+                    className="bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Appareil / Marque ciblée"
+                    value={customDevice}
+                    onChange={(e) => setCustomDevice(e.target.value)}
+                    placeholder="Marque / Modèle (ex. Dell Latitude)"
+                    className="bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <select
+                    aria-label="Catégorie ciblée"
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value as DeviceCategory)}
+                    className="bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
+                  >
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Système d'exploitation ciblé"
+                    value={customOs}
+                    onChange={(e) => setCustomOs(e.target.value as OperatingSystem | '')}
+                    className="bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
+                  >
+                    <option value="">Tous les OS</option>
+                    <option value="linux">Linux</option>
+                    <option value="windows">Windows</option>
+                    <option value="mac">macOS</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {DOMAIN_OPTIONS.map((dom) => {
+                    const active = customDomains.includes(dom.id);
+                    return (
+                      <button
+                        key={dom.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setCustomDomains((prev) =>
+                            prev.includes(dom.id)
+                              ? prev.filter((d) => d !== dom.id)
+                              : [...prev, dom.id]
+                          )
+                        }
+                        className={`min-h-9 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-primary text-secondary border-primary'
+                            : 'bg-app-input text-app-text-muted border-app-card-border'
+                        }`}
+                      >
+                        {dom.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <input
+                  type="text"
+                  aria-label="Outils requis"
+                  value={customTools}
+                  onChange={(e) => setCustomTools(e.target.value)}
+                  placeholder="Outils (séparés par des virgules)"
+                  className="w-full bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
+                />
+
+                <textarea
+                  rows={4}
+                  aria-label="Étapes pas à pas"
+                  value={customStepsText}
+                  onChange={(e) => setCustomStepsText(e.target.value)}
+                  placeholder="Une étape par ligne..."
+                  className="w-full bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 text-sm text-app-text"
+                />
+              </>
+            ) : showMarkdownPreview && parsedMarkdownPreview ? (
+              <div>
+                <IfixitGuideViewer
+                  guide={parsedMarkdownPreview}
+                  hideBackButton
+                  hideFeedback
+                  onBack={() => setShowMarkdownPreview(false)}
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={() =>
+                      insertMarkdownSnippet(
+                        '\n## Étape : Nouvelle vérification\n- Décrire l’action concise.\n'
+                      )
+                    }
+                  >
+                    + Étape
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={() =>
+                      insertMarkdownSnippet(
+                        '\n> Attention : Débrancher le secteur et couper la batterie.\n'
+                      )
+                    }
+                  >
+                    + Attention
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={() =>
+                      insertMarkdownSnippet(
+                        '\n> Explication : Préciser le piège mécanique ou la mesure attendue.\n'
+                      )
+                    }
+                  >
+                    + Explication
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={() =>
+                      insertMarkdownSnippet('\n```powershell\nipconfig /all\n```\n')
+                    }
+                  >
+                    + Commande
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={() => insertMarkdownSnippet('\n[schéma: m2-keys]\n')}
+                  >
+                    + Schéma
+                  </Button>
+                </div>
+
+                <textarea
+                  ref={mdTextareaRef}
+                  rows={12}
+                  aria-label="Contenu Markdown de la fiche"
+                  value={markdownDraft}
+                  onChange={(e) => setMarkdownDraft(e.target.value)}
+                  className="w-full font-mono text-xs bg-app-input border border-app-input-border rounded-xl p-3 text-app-text leading-relaxed"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button type="submit" variant="primary" size="md">
+                <Plus size={15} aria-hidden="true" />
+                <span>Enregistrer la fiche</span>
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ONGLET 3 : ARCHIVES KIWIX (.ZIM) SUR LE PC HÔTE */}
+      {tab === 'kiwix' && !relayed && (
+        <div className="space-y-3">
+          <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <HardDrive className="w-4 h-4 text-app-primary-ink" aria-hidden="true" />
+                <span className="text-sm font-bold text-app-text">
+                  Moteur Kiwix hors-ligne
+                </span>
+                <Badge tone={zimStatus.running ? 'success' : zimStatus.engineAvailable ? 'info' : 'warning'}>
+                  {zimStatus.running
+                    ? `Actif (${zimStatus.archives.length} archive${zimStatus.archives.length > 1 ? 's' : ''})`
+                    : zimStatus.engineAvailable
+                      ? 'Prêt (0 .zim)'
+                      : 'kiwix-serve absent'}
+                </Badge>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="rounded-lg"
+                  title="Ouvrir le dossier surveillé pour y déposer vos fichiers .zim."
+                  onClick={async () => {
+                    const r = await openZimFolder();
+                    if (!r.ok && r.error) showToast(r.error, 'warning');
+                  }}
+                >
+                  <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  Ouvrir le dossier
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="rounded-lg"
+                  disabled={zimBusy}
+                  title="Réanalyser le dossier Kiwix et redémarrer le relais local."
+                  onClick={async () => {
+                    setZimBusy(true);
+                    try {
+                      const s = await rescanZimLibrary();
+                      setZimStatus(s);
+                      showToast(
+                        s.archives.length > 0
+                          ? `${s.archives.length} archive(s) .zim chargée(s).`
+                          : 'Dossier analysé : aucun fichier .zim détecté.',
+                        s.archives.length > 0 ? 'success' : 'info'
+                      );
+                    } finally {
+                      setZimBusy(false);
+                    }
+                  }}
+                >
+                  {zimBusy ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  Recharger les archives
+                </Button>
+              </div>
+            </div>
+
+            {zimStatus.dir && (
+              <p className="text-xs text-app-text-muted font-mono break-all" title="Dossier surveillé par kiwix-serve">
+                {zimStatus.dir}
+              </p>
+            )}
+            {zimStatus.error && (
+              <p role="alert" className="text-xs text-warning font-semibold">{zimStatus.error}</p>
+            )}
+          </Card>
+
+          {zimStatus.archives.length > 0 ? (
+            <div className="space-y-1.5">
+              {zimStatus.archives.map((arch) => (
+                <Card key={arch.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge tone="success">{arch.category}</Badge>
+                      <Badge tone="neutral">{arch.lang.toUpperCase()}</Badge>
+                      <span className="text-sm font-bold text-app-text break-words">
+                        {arch.fileName}
+                      </span>
+                    </div>
+                    <p className="text-xs text-app-text-muted">{formatBytes(arch.sizeBytes)}</p>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
+              <p
+                className="text-xs font-bold text-app-text"
+                title="Copiez les fichiers .zim dans le dossier Kiwix puis cliquez sur Recharger les archives."
+              >
+                Archives .zim recommandées
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {RECOMMENDED_ZIM_PACKAGES.map((pkg) => (
+                  <div
+                    key={pkg.name}
+                    title={pkg.desc}
+                    className="rounded-lg bg-app-card border border-app-card-border p-2.5 text-xs space-y-0.5"
+                  >
+                    <p className="font-mono font-bold text-app-primary-ink break-all">
+                      {pkg.name}
+                    </p>
+                    <p className="text-app-text-muted">{pkg.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* ONGLET 4 : NOTES D'ATELIER & RETOURS QUALITÉ */}
+      {tab === 'notes' && (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-app-text-muted flex items-center gap-1.5">
+              <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
+              Notes d’atelier ({workshopNotes.length})
+            </h4>
+            {workshopNotes.length === 0 ? (
+              <EmptyState
+                icon={StickyNote}
+                title="Aucune note d’atelier"
+                description="Les astuces publiées en atelier apparaîtront ici."
+                className="rounded-xl"
+              />
+            ) : (
+              workshopNotes.map((note) => (
+                <Card key={note.id} padding="sm" className="rounded-xl space-y-2">
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge tone="accent">{note.deviceLabel}</Badge>
+                        <span className="text-xs text-app-text-muted">
+                          {note.author} · {new Date(note.createdAt).toLocaleDateString('fr-CA')}
+                        </span>
+                      </div>
+                      <p className="text-sm text-app-text font-medium">{note.text}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={() => promoteNoteToGuide(note)}
+                      >
+                        Promouvoir en fiche
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="icon-sm"
+                        className="rounded-lg"
+                        aria-label="Supprimer cette note"
+                        onClick={async () => {
+                          await networkManager.writeToDatabase('workshopNotes', 'delete', note.id);
+                          await loadAllData();
+                        }}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-app-card-border">
+            <h4 className="text-xs font-bold text-app-text-muted flex items-center gap-1.5">
+              <MessageSquareWarning className="w-3.5 h-3.5" aria-hidden="true" />
+              Retours sur les fiches ({feedbackList.length})
+            </h4>
+            {feedbackList.length === 0 ? (
+              <p className="text-xs text-app-text-muted">Aucun retour enregistré.</p>
+            ) : (
+              feedbackList.map((fb) => (
+                <Card key={fb.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge tone={fb.vote === 'utile' ? 'success' : 'warning'}>
+                        {fb.vote === 'utile' ? (
+                          <>
+                            <ThumbsUp className="w-3 h-3" aria-hidden="true" />
+                            Utile
+                          </>
+                        ) : (
+                          <>
+                            <ThumbsDown className="w-3 h-3" aria-hidden="true" />
+                            À améliorer
+                          </>
+                        )}
+                      </Badge>
+                      {fb.reason && <Badge tone="neutral">{fb.reason.replace('_', ' ')}</Badge>}
+                      {fb.resolved && <Badge tone="success">Résolu</Badge>}
+                    </div>
+                    <p className="text-sm font-bold text-app-text break-words">{fb.guideTitle}</p>
+                    {fb.comment && (
+                      <p className="text-xs text-app-text-muted">{fb.comment}</p>
+                    )}
+                  </div>
+                  {!fb.resolved && fb.vote === 'a_ameliorer' && (
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={async () => {
+                        await networkManager.writeToDatabase('guideFeedback', 'put', {
+                          ...fb,
+                          resolved: true,
+                          updatedAt: Date.now()
+                        });
+                        await loadAllData();
+                      }}
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      Traité
+                    </Button>
+                  )}
+                </Card>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ONGLET 5 : ARTICLES IFIXIT (PRÉSERVÉ POUR PC HÔTE) */}
+      {tab === 'ifixit' && !relayed && preview && (
+        <IfixitGuideViewer
+          guide={preview}
+          backLabel="Retour aux résultats"
+          onBack={() => setPreview(null)}
+        />
+      )}
+
+      {tab === 'ifixit' && !relayed && !preview && (
+        <div className="space-y-4">
+          <Card
+            variant="subtle"
+            padding="sm"
+            className="rounded-xl space-y-2"
+            title="Clé stockée localement sur ce PC uniquement. Les articles restent liés sans copie et s'ouvrent sur ce PC comme sur les tablettes via relais LAN."
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
+                <KeyRound size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Clé API iFixit</span>
+              </span>
+              {hasKey && <Badge tone="success">Active</Badge>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="password"
+                aria-label="Clé API iFixit serveur"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="ifx_..."
+                className="flex-1 min-w-40 bg-app-card border border-app-input-border rounded-lg px-3 py-2 min-h-10 text-xs text-app-text font-mono"
+              />
+              <Button
+                variant="subtle"
+                size="sm"
+                className="rounded-lg"
+                onClick={() => {
+                  setIfixitApiKey(apiKeyInput);
+                  setHasKey(hasIfixitApiKey());
+                  setKeyTest(null);
+                  showToast('Clé API enregistrée localement sur le PC.', 'success');
+                }}
+              >
+                Enregistrer
+              </Button>
+              <Button
+                variant="subtle"
+                size="sm"
+                className="rounded-lg"
+                disabled={testingKey || !hasKey}
+                onClick={async () => {
+                  setTestingKey(true);
+                  setKeyTest(await testIfixitApiKey());
+                  setTestingKey(false);
+                }}
+              >
+                {testingKey ? 'Test…' : 'Tester la clé'}
+              </Button>
+            </div>
+            {keyTest && (
+              <p role="status" className={`text-xs font-bold ${keyTest.ok ? 'text-success' : 'text-warning'}`}>
+                {keyTest.message}
+              </p>
+            )}
+          </Card>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-app-text">Fiche locale à compléter</span>
+            <select
+              aria-label="Fiche locale à compléter"
+              value={targetGuideId}
+              onChange={(e) => chooseTarget(e.target.value)}
+              className="w-full bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
+            >
+              <option value="">Choisir une fiche…</option>
+              {guides.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {targetGuide && (targetGuide.ifixitLinks?.length ?? 0) > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-app-primary-ink">Articles liés</span>
+              {targetGuide.ifixitLinks?.map((l) => (
+                <div
+                  key={`${l.lang}-${l.guideId}`}
+                  className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
+                >
+                  <span className="text-sm text-app-text break-words flex items-center gap-1.5 flex-wrap">
+                    <span>{l.title}</span>
+                    <Badge tone="primary">{l.lang.toUpperCase()}</Badge>
+                  </span>
+                  <Button
+                    variant="danger"
+                    size="icon-sm"
+                    className="rounded-lg"
+                    aria-label={`Retirer le lien ${l.title}`}
+                    onClick={async () => {
+                      await unlinkIfixitArticle(targetGuide.id, l);
+                      await loadAllData();
+                    }}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleIfixitSearch} className="flex gap-2">
+            <input
+              type="text"
+              aria-label="Rechercher un article iFixit à lier"
+              value={ifixitQuery}
+              onChange={(e) => setIfixitQuery(e.target.value)}
+              placeholder="Ex. ThinkPad T480 battery, Dell Latitude..."
+              className="flex-1 bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
+            />
+            <Button type="submit" variant="primary" size="md" disabled={searching}>
+              {searching ? (
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Search size={15} aria-hidden="true" />
+              )}
+              <span>Chercher</span>
+            </Button>
+          </form>
+          {searchMessage && <p role="status" className="text-xs text-warning font-semibold">{searchMessage}</p>}
+
+          <div className="space-y-2">
+            {ifixitResults.map((res) => {
+              const isLinked = linkedIds.has(`${res.lang}-${res.guideid}`);
+              const isBusy = busyId === res.guideid;
+              return (
+                <div
+                  key={`${res.lang}-${res.guideid}`}
+                  className="p-3.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-app-primary-ink block">
+                      {res.lang.toUpperCase()} · {res.device || 'Guide'}
+                    </span>
+                    <span className="text-sm font-bold text-app-text block break-words">
+                      {res.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      className="rounded-lg"
+                      disabled={isBusy}
+                      aria-label={`Aperçu de ${res.title}`}
+                      onClick={() => void handlePreview(res)}
+                    >
+                      <Eye size={14} aria-hidden="true" />
+                      <span>Aperçu</span>
+                    </Button>
+                    <Button
+                      variant={isLinked ? 'secondary' : 'primary'}
+                      size="sm"
+                      className="rounded-lg"
+                      disabled={isBusy || !targetGuide || isLinked}
+                      aria-label={`Lier ${res.title} à la fiche`}
+                      onClick={() => void handleLink(res)}
+                    >
+                      {isBusy ? (
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                      ) : isLinked ? (
+                        <CheckCircle size={14} aria-hidden="true" />
+                      ) : (
+                        <Link2 size={14} aria-hidden="true" />
+                      )}
+                      <span>{isLinked ? 'Lié' : 'Lier'}</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Mince wrapper modal conservé le temps de la migration vers ResourcesHubPanel. */
+export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGuidesLibraryModalProps) {
+  return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -476,796 +1284,7 @@ export default function OfflineGuidesLibraryModal({ isOpen, onClose }: OfflineGu
       icon={Library}
       maxWidth="max-w-4xl"
     >
-      <div className="space-y-4">
-        <div
-          className="flex flex-wrap gap-1.5"
-          role="tablist"
-          aria-label="Gestion bibliothèque hors-ligne"
-        >
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`min-h-10 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
-                tab === t.id
-                  ? 'bg-primary text-secondary border-primary'
-                  : 'bg-app-surface-subtle text-app-text border-app-card-border hover:bg-app-card'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ONGLET 1 : BIBLIOTHÈQUE DE FICHES */}
-        {tab === 'library' && (
-          <div className="space-y-3">
-            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs text-app-text-muted">
-                  <strong className="text-app-text">
-                    {BUILTIN_REPAIR_GUIDES.length} fiches Insertech
-                  </strong>{' '}
-                  pré-incluses +{' '}
-                  <strong className="text-app-primary-ink">
-                    {customOrDownloaded.length} fiche(s) ajoutée(s)
-                  </strong>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <Button variant="subtle" size="sm" className="rounded-lg" onClick={handlePushGuidesToTablets}>
-                    <Send className="w-3.5 h-3.5" />
-                    Pousser sur les tablettes
-                  </Button>
-                  <Button variant="subtle" size="sm" className="rounded-lg" onClick={() => void handleExportPack()}>
-                    <Download className="w-3.5 h-3.5" />
-                    Exporter JSON
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="rounded-lg"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Importer JSON
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={handleImportPack}
-                    className="hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="relative">
-                <Search className="w-4 h-4 text-app-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={libraryFilter}
-                  onChange={(e) => setLibraryFilter(e.target.value)}
-                  placeholder="Filtrer les fiches (ex. BSOD, SSD, BitLocker, ThinkPad)…"
-                  aria-label="Filtrer la bibliothèque"
-                  className="w-full h-10 pl-9 pr-3 rounded-lg bg-app-card border border-app-card-border text-sm text-app-text"
-                />
-              </div>
-            </Card>
-
-            <ScrollZone className="space-y-2 max-h-96 pr-1">
-              {displayedGuides.map((g) => (
-                <div
-                  key={g.id}
-                  className="p-3 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={g.source === 'builtin' ? 'primary' : 'accent'}>
-                        {g.source === 'builtin'
-                          ? 'Insertech'
-                          : g.source === 'ifixit'
-                            ? `iFixit ${g.lang.toUpperCase()}`
-                            : 'Maison'}
-                      </Badge>
-                      {g.reluPar === '' && <Badge tone="warning">Brouillon</Badge>}
-                      {(g.ifixitLinks?.length ?? 0) > 0 && (
-                        <Badge tone="success">{g.ifixitLinks?.length} article(s) iFixit</Badge>
-                      )}
-                      {g.brands.map((b) => (
-                        <Badge key={b} tone="neutral">
-                          {b}
-                        </Badge>
-                      ))}
-                      {g.operatingSystems?.map((os) => (
-                        <Badge key={os} tone="info">
-                          {os}
-                        </Badge>
-                      ))}
-                    </div>
-                    <div className="text-sm font-bold text-app-text truncate">{g.title}</div>
-                    <div className="text-xs text-app-text-muted truncate">
-                      {g.device || g.categories.join(', ')} · {g.steps.length} étape(s)
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      variant="subtle"
-                      size="icon-sm"
-                      className="rounded-lg"
-                      aria-label={`Éditer en Markdown : ${g.title}`}
-                      title="Éditer / adapter en Markdown"
-                      onClick={() => openGuideInMarkdownEditor(g)}
-                    >
-                      <Edit3 size={14} aria-hidden="true" />
-                    </Button>
-                    {!relayed && (
-                      <Button
-                        variant="subtle"
-                        size="icon-sm"
-                        className="rounded-lg"
-                        aria-label={`Lier un article iFixit à ${g.title}`}
-                        title="Lier un article iFixit"
-                        onClick={() => {
-                          chooseTarget(g.id);
-                          setTab('ifixit');
-                        }}
-                      >
-                        <Link2 size={14} aria-hidden="true" />
-                      </Button>
-                    )}
-                    {g.source !== 'builtin' ? (
-                      <Button
-                        variant="danger"
-                        size="icon-sm"
-                        className="rounded-lg"
-                        aria-label={`Supprimer ${g.title}`}
-                        onClick={async () => {
-                          await deleteOfflineGuide(g.id);
-                          await loadAllData();
-                        }}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </Button>
-                    ) : (
-                      <BookOpen size={15} className="text-app-text-muted mx-1.5" aria-hidden="true" />
-                    )}
-                  </div>
-                </div>
-              ))}
-            </ScrollZone>
-          </div>
-        )}
-
-        {/* ONGLET 2 : NOUVELLE FICHE + ÉDITEUR MARKDOWN AVEC APERÇU EN DIRECT */}
-        {tab === 'custom' && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-1.5">
-                <Button
-                  variant={editorMode === 'form' ? 'primary' : 'subtle'}
-                  size="sm"
-                  onClick={() => switchEditorMode('form')}
-                >
-                  Formulaire rapide
-                </Button>
-                <Button
-                  variant={editorMode === 'markdown' ? 'primary' : 'subtle'}
-                  size="sm"
-                  onClick={() => switchEditorMode('markdown')}
-                >
-                  <FileCode2 className="w-3.5 h-3.5" />
-                  Éditeur Markdown
-                </Button>
-              </div>
-              {editorMode === 'markdown' && (
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  onClick={() => setShowMarkdownPreview((v) => !v)}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  {showMarkdownPreview ? 'Éditeur' : 'Aperçu en direct'}
-                </Button>
-              )}
-            </div>
-
-            <form onSubmit={handleCreateCustom} className="space-y-3">
-              {editorMode === 'form' ? (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      required
-                      aria-label="Titre de la fiche"
-                      value={customTitle}
-                      onChange={(e) => setCustomTitle(e.target.value)}
-                      placeholder="Titre (ex. Dell Latitude : remplacement batterie)"
-                      className="bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
-                    />
-                    <input
-                      type="text"
-                      aria-label="Appareil / Marque ciblée"
-                      value={customDevice}
-                      onChange={(e) => setCustomDevice(e.target.value)}
-                      placeholder="Marque / Modèle (ex. Dell Latitude)"
-                      className="bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <select
-                      aria-label="Catégorie ciblée"
-                      value={customCategory}
-                      onChange={(e) => setCustomCategory(e.target.value as DeviceCategory)}
-                      className="bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
-                    >
-                      {CATEGORY_OPTIONS.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="Système d'exploitation ciblé"
-                      value={customOs}
-                      onChange={(e) => setCustomOs(e.target.value as OperatingSystem | '')}
-                      className="bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
-                    >
-                      <option value="">Tous les OS</option>
-                      <option value="linux">Linux</option>
-                      <option value="windows">Windows</option>
-                      <option value="mac">macOS</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {DOMAIN_OPTIONS.map((dom) => {
-                      const active = customDomains.includes(dom.id);
-                      return (
-                        <button
-                          key={dom.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() =>
-                            setCustomDomains((prev) =>
-                              prev.includes(dom.id)
-                                ? prev.filter((d) => d !== dom.id)
-                                : [...prev, dom.id]
-                            )
-                          }
-                          className={`min-h-9 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-                            active
-                              ? 'bg-primary text-secondary border-primary'
-                              : 'bg-app-input text-app-text-muted border-app-card-border'
-                          }`}
-                        >
-                          {dom.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <input
-                    type="text"
-                    aria-label="Outils requis"
-                    value={customTools}
-                    onChange={(e) => setCustomTools(e.target.value)}
-                    placeholder="Outils (séparés par des virgules)"
-                    className="w-full bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
-                  />
-
-                  <textarea
-                    rows={4}
-                    aria-label="Étapes pas à pas"
-                    value={customStepsText}
-                    onChange={(e) => setCustomStepsText(e.target.value)}
-                    placeholder="Une étape par ligne..."
-                    className="w-full bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 text-sm text-app-text"
-                  />
-                </>
-              ) : showMarkdownPreview && parsedMarkdownPreview ? (
-                <ScrollZone className="max-h-96 pr-1">
-                  <IfixitGuideViewer
-                    guide={parsedMarkdownPreview}
-                    hideBackButton
-                    hideFeedback
-                    onBack={() => setShowMarkdownPreview(false)}
-                  />
-                </ScrollZone>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() =>
-                        insertMarkdownSnippet(
-                          '\n## Étape : Nouvelle vérification\n- Décrire l’action concise.\n'
-                        )
-                      }
-                    >
-                      + Étape
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() =>
-                        insertMarkdownSnippet(
-                          '\n> Attention : Débrancher le secteur et couper la batterie.\n'
-                        )
-                      }
-                    >
-                      + Attention
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() =>
-                        insertMarkdownSnippet(
-                          '\n> Explication : Préciser le piège mécanique ou la mesure attendue.\n'
-                        )
-                      }
-                    >
-                      + Explication
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() =>
-                        insertMarkdownSnippet('\n```powershell\nipconfig /all\n```\n')
-                      }
-                    >
-                      + Commande
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={() => insertMarkdownSnippet('\n[schéma: m2-keys]\n')}
-                    >
-                      + Schéma
-                    </Button>
-                  </div>
-
-                  <textarea
-                    ref={mdTextareaRef}
-                    rows={12}
-                    aria-label="Contenu Markdown de la fiche"
-                    value={markdownDraft}
-                    onChange={(e) => setMarkdownDraft(e.target.value)}
-                    className="w-full font-mono text-xs bg-app-input border border-app-input-border rounded-xl p-3 text-app-text leading-relaxed"
-                  />
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <Button type="submit" variant="primary" size="md">
-                  <Plus size={15} aria-hidden="true" />
-                  <span>Enregistrer la fiche</span>
-                </Button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* ONGLET 3 : ARCHIVES KIWIX (.ZIM) SUR LE PC HÔTE */}
-        {tab === 'kiwix' && !relayed && (
-          <div className="space-y-3">
-            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <HardDrive className="w-4 h-4 text-app-primary-ink" />
-                  <span className="text-sm font-bold text-app-text">
-                    Moteur Kiwix hors-ligne
-                  </span>
-                  <Badge tone={zimStatus.running ? 'success' : zimStatus.engineAvailable ? 'info' : 'warning'}>
-                    {zimStatus.running
-                      ? `Actif (${zimStatus.archives.length} archive${zimStatus.archives.length > 1 ? 's' : ''})`
-                      : zimStatus.engineAvailable
-                        ? 'Prêt (aucun fichier .zim)'
-                        : 'kiwix-serve absent'}
-                  </Badge>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    variant="subtle"
-                    size="sm"
-                    className="rounded-lg"
-                    onClick={async () => {
-                      const r = await openZimFolder();
-                      if (!r.ok && r.error) showToast(r.error, 'warning');
-                    }}
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                    Ouvrir le dossier
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="rounded-lg"
-                    disabled={zimBusy}
-                    onClick={async () => {
-                      setZimBusy(true);
-                      try {
-                        const s = await rescanZimLibrary();
-                        setZimStatus(s);
-                        showToast(
-                          s.archives.length > 0
-                            ? `${s.archives.length} archive(s) .zim chargée(s).`
-                            : 'Dossier analysé : aucun fichier .zim détecté.',
-                          s.archives.length > 0 ? 'success' : 'info'
-                        );
-                      } finally {
-                        setZimBusy(false);
-                      }
-                    }}
-                  >
-                    {zimBusy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    )}
-                    Recharger les archives
-                  </Button>
-                </div>
-              </div>
-
-              {zimStatus.dir && (
-                <p className="text-xs text-app-text-muted font-mono break-all">
-                  Dossier surveillé : {zimStatus.dir}
-                </p>
-              )}
-              {zimStatus.error && (
-                <p className="text-xs text-warning font-semibold">{zimStatus.error}</p>
-              )}
-            </Card>
-
-            {zimStatus.archives.length > 0 ? (
-              <div className="space-y-1.5">
-                {zimStatus.archives.map((arch) => (
-                  <Card key={arch.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge tone="success">{arch.category}</Badge>
-                        <Badge tone="neutral">{arch.lang.toUpperCase()}</Badge>
-                        <span className="text-sm font-bold text-app-text truncate">
-                          {arch.fileName}
-                        </span>
-                      </div>
-                      <p className="text-xs text-app-text-muted">{formatBytes(arch.sizeBytes)}</p>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
-                <p className="text-xs font-bold text-app-text">
-                  Archives .zim recommandées (à copier dans le dossier encyclopédie puis Recharger) :
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {RECOMMENDED_ZIM_PACKAGES.map((pkg) => (
-                    <div
-                      key={pkg.name}
-                      className="rounded-lg bg-app-card border border-app-card-border p-2.5 text-xs space-y-0.5"
-                    >
-                      <p className="font-mono font-bold text-app-primary-ink break-all">
-                        {pkg.name}
-                      </p>
-                      <p className="text-app-text-muted">{pkg.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* ONGLET 4 : NOTES D'ATELIER & RETOURS QUALITÉ */}
-        {tab === 'notes' && (
-          <ScrollZone className="space-y-4 max-h-96 pr-1">
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-app-text-muted flex items-center gap-1.5">
-                <StickyNote className="w-3.5 h-3.5" />
-                Notes d’atelier partagées ({workshopNotes.length})
-              </h4>
-              {workshopNotes.length === 0 ? (
-                <EmptyState
-                  icon={StickyNote}
-                  title="Aucune note d’atelier"
-                  description="Les astuces publiées par les réparateurs durant l’événement apparaîtront ici."
-                  className="rounded-xl"
-                />
-              ) : (
-                workshopNotes.map((note) => (
-                  <Card key={note.id} padding="sm" className="rounded-xl space-y-2">
-                    <div className="flex items-start justify-between gap-2 flex-wrap">
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge tone="accent">{note.deviceLabel}</Badge>
-                          <span className="text-xs text-app-text-muted">
-                            Par {note.author} · {new Date(note.createdAt).toLocaleDateString('fr-CA')}
-                          </span>
-                        </div>
-                        <p className="text-sm text-app-text font-medium">{note.text}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="rounded-lg"
-                          onClick={() => promoteNoteToGuide(note)}
-                        >
-                          Promouvoir en fiche
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="icon-sm"
-                          className="rounded-lg"
-                          aria-label="Supprimer cette note"
-                          onClick={async () => {
-                            await networkManager.writeToDatabase('workshopNotes', 'delete', note.id);
-                            await loadAllData();
-                          }}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                ))
-              )}
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-app-card-border">
-              <h4 className="text-xs font-bold text-app-text-muted flex items-center gap-1.5">
-                <MessageSquareWarning className="w-3.5 h-3.5" />
-                Retours sur les fiches ({feedbackList.length})
-              </h4>
-              {feedbackList.length === 0 ? (
-                <p className="text-xs text-app-text-muted">
-                  Aucun vote ou signalement enregistré pour l’instant.
-                </p>
-              ) : (
-                feedbackList.map((fb) => (
-                  <Card key={fb.id} padding="sm" className="rounded-xl flex items-center justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge tone={fb.vote === 'utile' ? 'success' : 'warning'}>
-                          {fb.vote === 'utile' ? (
-                            <>
-                              <ThumbsUp className="w-3 h-3" />
-                              Utile
-                            </>
-                          ) : (
-                            <>
-                              <ThumbsDown className="w-3 h-3" />
-                              À améliorer
-                            </>
-                          )}
-                        </Badge>
-                        {fb.reason && <Badge tone="neutral">{fb.reason.replace('_', ' ')}</Badge>}
-                        {fb.resolved && <Badge tone="success">Résolu</Badge>}
-                      </div>
-                      <p className="text-sm font-bold text-app-text truncate">{fb.guideTitle}</p>
-                      {fb.comment && (
-                        <p className="text-xs text-app-text-muted">{fb.comment}</p>
-                      )}
-                    </div>
-                    {!fb.resolved && fb.vote === 'a_ameliorer' && (
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        className="rounded-lg"
-                        onClick={async () => {
-                          await networkManager.writeToDatabase('guideFeedback', 'put', {
-                            ...fb,
-                            resolved: true,
-                            updatedAt: Date.now()
-                          });
-                          await loadAllData();
-                        }}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Traité
-                      </Button>
-                    )}
-                  </Card>
-                ))
-              )}
-            </div>
-          </ScrollZone>
-        )}
-
-        {/* ONGLET 5 : ARTICLES IFIXIT (PRÉSERVÉ POUR PC HÔTE) */}
-        {tab === 'ifixit' && !relayed && preview && (
-          <IfixitGuideViewer
-            guide={preview}
-            backLabel="Retour aux résultats"
-            onBack={() => setPreview(null)}
-          />
-        )}
-
-        {tab === 'ifixit' && !relayed && !preview && (
-          <div className="space-y-4">
-            <Card variant="subtle" padding="sm" className="rounded-xl space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-app-text inline-flex items-center gap-1.5">
-                  <KeyRound size={14} className="text-app-primary-ink" aria-hidden="true" />
-                  <span>Clé API iFixit (stockée uniquement sur ce PC)</span>
-                </span>
-                {hasKey && <Badge tone="success">Active</Badge>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="password"
-                  aria-label="Clé API iFixit serveur"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="ifx_..."
-                  className="flex-1 min-w-40 bg-app-card border border-app-input-border rounded-lg px-3 py-2 min-h-10 text-xs text-app-text font-mono"
-                />
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  className="rounded-lg"
-                  onClick={() => {
-                    setIfixitApiKey(apiKeyInput);
-                    setHasKey(hasIfixitApiKey());
-                    setKeyTest(null);
-                    showToast('Clé API enregistrée localement sur le PC.', 'success');
-                  }}
-                >
-                  Enregistrer
-                </Button>
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  className="rounded-lg"
-                  disabled={testingKey || !hasKey}
-                  onClick={async () => {
-                    setTestingKey(true);
-                    setKeyTest(await testIfixitApiKey());
-                    setTestingKey(false);
-                  }}
-                >
-                  {testingKey ? 'Test…' : 'Tester la clé'}
-                </Button>
-              </div>
-              {keyTest && (
-                <p role="status" className={`text-xs font-bold ${keyTest.ok ? 'text-success' : 'text-warning'}`}>
-                  {keyTest.message}
-                </p>
-              )}
-              <p className="text-xs text-app-text-muted">
-                Les articles ne sont pas copiés : chaque fiche garde un lien, et l’article complet s’ouvre
-                dans l’application, sur ce PC comme sur les tablettes, via cette clé.
-              </p>
-            </Card>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-bold text-app-text">Fiche locale à compléter</span>
-              <select
-                aria-label="Fiche locale à compléter"
-                value={targetGuideId}
-                onChange={(e) => chooseTarget(e.target.value)}
-                className="w-full bg-app-input border border-app-input-border rounded-xl px-3 py-2.5 min-h-11 text-sm text-app-text"
-              >
-                <option value="">Choisir une fiche…</option>
-                {guides.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {targetGuide && (targetGuide.ifixitLinks?.length ?? 0) > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-xs font-bold text-app-primary-ink">Articles liés</span>
-                {targetGuide.ifixitLinks?.map((l) => (
-                  <div
-                    key={`${l.lang}-${l.guideId}`}
-                    className="p-2.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-2"
-                  >
-                    <span className="text-sm text-app-text truncate">
-                      {l.title}{' '}
-                      <Badge tone="primary">{l.lang.toUpperCase()}</Badge>
-                    </span>
-                    <Button
-                      variant="danger"
-                      size="icon-sm"
-                      className="rounded-lg"
-                      aria-label={`Retirer le lien ${l.title}`}
-                      onClick={async () => {
-                        await unlinkIfixitArticle(targetGuide.id, l);
-                        await loadAllData();
-                      }}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <form onSubmit={handleIfixitSearch} className="flex gap-2">
-              <input
-                type="text"
-                aria-label="Rechercher un article iFixit à lier"
-                value={ifixitQuery}
-                onChange={(e) => setIfixitQuery(e.target.value)}
-                placeholder="Ex. ThinkPad T480 battery, Dell Latitude..."
-                className="flex-1 bg-app-input border border-app-input-border rounded-xl px-3.5 py-2.5 min-h-11 text-sm text-app-text"
-              />
-              <Button type="submit" variant="primary" size="md" disabled={searching}>
-                {searching ? (
-                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Search size={15} aria-hidden="true" />
-                )}
-                <span>Chercher</span>
-              </Button>
-            </form>
-            {searchMessage && <p className="text-xs text-warning font-semibold">{searchMessage}</p>}
-
-            <ScrollZone className="space-y-2 max-h-80 pr-1">
-              {ifixitResults.map((res) => {
-                const isLinked = linkedIds.has(`${res.lang}-${res.guideid}`);
-                const isBusy = busyId === res.guideid;
-                return (
-                  <div
-                    key={`${res.lang}-${res.guideid}`}
-                    className="p-3.5 rounded-xl bg-app-surface-subtle border border-app-card-border flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <span className="text-xs font-bold text-app-primary-ink block">
-                        {res.lang.toUpperCase()} · {res.device || 'Guide'}
-                      </span>
-                      <span className="text-sm font-bold text-app-text block truncate">
-                        {res.title}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        className="rounded-lg"
-                        disabled={isBusy}
-                        aria-label={`Aperçu de ${res.title}`}
-                        onClick={() => void handlePreview(res)}
-                      >
-                        <Eye size={14} aria-hidden="true" />
-                        <span>Aperçu</span>
-                      </Button>
-                      <Button
-                        variant={isLinked ? 'secondary' : 'primary'}
-                        size="sm"
-                        className="rounded-lg"
-                        disabled={isBusy || !targetGuide || isLinked}
-                        aria-label={`Lier ${res.title} à la fiche`}
-                        onClick={() => void handleLink(res)}
-                      >
-                        {isBusy ? (
-                          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                        ) : isLinked ? (
-                          <CheckCircle size={14} aria-hidden="true" />
-                        ) : (
-                          <Link2 size={14} aria-hidden="true" />
-                        )}
-                        <span>{isLinked ? 'Lié' : 'Lier'}</span>
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </ScrollZone>
-          </div>
-        )}
-      </div>
+      {isOpen && <OfflineGuidesLibraryPanel />}
     </Modal>
   );
 }

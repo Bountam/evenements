@@ -4,6 +4,7 @@ import type { EventSettings, GenericAttendee } from '../../types';
 import { db } from '../../db';
 import { networkManager } from '../../network';
 import Button from './Button';
+import Card from './Card';
 import Modal from './Modal';
 import ContactForm from './ContactForm';
 import { showToast } from './Toast';
@@ -36,22 +37,11 @@ async function ensureVolunteerRegistry(): Promise<string> {
   return VOLUNTEER_REGISTRY_ID;
 }
 
-interface VolunteerSurveyModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  eventId?: string | null;
-}
-
-export function VolunteerSurveyModal({ isOpen, onClose, eventId }: VolunteerSurveyModalProps) {
+function useVolunteerSurveyForm(eventId: string | null | undefined, idPrefix: string) {
   const [draft, setDraft] = useState(() => emptyContactDraft('volunteer'));
   const [errors, setErrors] = useState<ContactErrors>({});
   const [saving, setSaving] = useState(false);
   const [resetKey, setResetKey] = useState(0);
-
-  const handleClose = () => {
-    setErrors({});
-    onClose();
-  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +49,7 @@ export function VolunteerSurveyModal({ isOpen, onClose, eventId }: VolunteerSurv
     setErrors(found);
     const firstError = firstContactError(found);
     if (firstError) {
-      document.getElementById(`vol-${firstError === 'contact' ? 'phone' : firstError}`)?.focus();
+      document.getElementById(`${idPrefix}-${firstError === 'contact' ? 'phone' : firstError}`)?.focus();
       return;
     }
     setSaving(true);
@@ -80,13 +70,72 @@ export function VolunteerSurveyModal({ isOpen, onClose, eventId }: VolunteerSurv
       setDraft(emptyContactDraft('volunteer'));
       setErrors({});
       setResetKey((k) => k + 1);
-      requestAnimationFrame(() => document.getElementById('vol-displayName')?.focus());
+      requestAnimationFrame(() => document.getElementById(`${idPrefix}-displayName`)?.focus());
     } catch (err) {
       console.error('Erreur enregistrement fiche bénévole :', err);
       showToast("Impossible d'enregistrer la fiche bénévole.", 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  return {
+    draft,
+    setDraft,
+    errors,
+    setErrors,
+    saving,
+    resetKey,
+    save
+  };
+}
+
+export interface VolunteerSurveyPanelProps {
+  eventId?: string | null;
+}
+
+/** Panneau inline pur pour remplir une fiche bénévole (sans modale). */
+export function VolunteerSurveyPanel({ eventId }: VolunteerSurveyPanelProps) {
+  const idPrefix = 'vol-inline';
+  const { draft, setDraft, errors, setErrors, saving, resetKey, save } = useVolunteerSurveyForm(eventId, idPrefix);
+
+  return (
+    <Card padding="md" className="space-y-4">
+      <form id="volunteer-survey-inline-form" onSubmit={save} noValidate>
+        <ContactForm
+          idPrefix={idPrefix}
+          mode="volunteer"
+          stepped
+          resetKey={resetKey}
+          value={draft}
+          onChange={(next) => {
+            setDraft(next);
+            setErrors({});
+          }}
+          errors={errors}
+          renderSubmitActions={() => (
+            <Button variant="primary" size="md" type="submit" disabled={saving}>
+              Enregistrer
+            </Button>
+          )}
+        />
+      </form>
+    </Card>
+  );
+}
+
+interface VolunteerSurveyModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  eventId?: string | null;
+}
+
+export function VolunteerSurveyModal({ isOpen, onClose, eventId }: VolunteerSurveyModalProps) {
+  const { draft, setDraft, errors, setErrors, saving, resetKey, save } = useVolunteerSurveyForm(eventId, 'vol');
+
+  const handleClose = () => {
+    setErrors({});
+    onClose();
   };
 
   return (

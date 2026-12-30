@@ -107,9 +107,10 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto(URL);
 
-  // 1. Importer un événement depuis Restarters (#29) depuis la page unique Import / Export & Restarters
-  await page.getByRole('button', { name: 'Menu administrateur' }).click();
-  await page.getByTestId('btn-tower-data-hub').click();
+  // 1. Importer un événement depuis Restarters (#29) depuis le pôle Données & Impact → Restarters & ORDS (inline)
+  await page.getByTestId('tower-nav-donnees').click();
+  await page.getByTestId('tab-data-restarters').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.getByTestId('btn-import-restarters-event').click();
   await page.getByTestId('restarters-event-pick-12001').click();
   await expect(page.getByRole('tab', { name: 'Direct' })).toBeVisible();
@@ -155,9 +156,11 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   await page.getByRole('button', { name: /Enregistrer le rapport/i }).click();
   await expect(page.getByText(/Rapport de réparation enregistré/i)).toBeVisible();
 
-  // 4. Retour Admin -> Réglages -> Import / Export & Restarters -> synchroniser historique #29 + exports ORDS + publication
+  // 4. Retour Admin -> Réglages -> Données & Impact -> Restarters & ORDS -> synchroniser historique #29 + exports ORDS + publication inline
   await page.getByRole('button', { name: 'Retour Admin' }).click();
-  await allerSurReglages(page, /Import \/ Export & Restarters/i);
+  await allerSurReglages(page, /Données & Impact/i);
+  await page.getByTestId('tab-data-restarters').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.getByTestId('btn-sync-restarters-history').click();
   await expect(page.getByTestId('restarters-history-cache-summary')).toContainText('42 appareils réparés');
   await expect(page.getByTestId('restarters-history-cache-summary')).toContainText('5200 kg CO2e');
@@ -184,16 +187,17 @@ test('Restarters.net & ORDS v0.3 : Import événement, collecte ORDS, Loi 25, Si
   expect(ordsJson.version).toBe('0.3');
   expect(ordsJson.records.some((r: any) => r.repair_barrier_if_end_of_life === 'Spare parts too expensive')).toBe(true);
 
-  // 6. Ouvrir la modale de publication Restarters.net -> vérifier masquage Loi 25 + simulation Dry-Run
+  // 6. Ouvrir le panneau inline de publication Restarters.net -> vérifier zéro modale + masquage Loi 25 + simulation Dry-Run
   await page.getByTestId('btn-open-restarters-publish').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Publier sur Restarters\.net/i })).toBeVisible();
   await expect(page.getByText(/Donnée perso masquée/i).first()).toBeVisible();
   await page.getByTestId('btn-restarters-dry-run').click();
   await expect(page.getByTestId('restarters-publish-result')).toContainText('Résultat de la simulation');
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Fermer', exact: true }).click();
+  await page.getByRole('button', { name: 'Fermer', exact: true }).first().click();
 
-  // 7. Épingler une diapositive depuis Options de l'activité puis vérifier l'Écran Public enrichi sans élément interactif dans <main>
-  await page.getByRole('button', { name: /Options de l'activité/i }).click();
+  // 7. Épingler une diapositive depuis Options puis vérifier l'Écran Public enrichi sans élément interactif dans <main>
+  await page.getByTestId('settings-nav-options').click();
   await page.getByTestId('settings-pin-slide-equivalences').click();
 
   await page.getByRole('tab', { name: 'Public' }).click();

@@ -33,6 +33,7 @@ test('Tablette : seul le Kiosque d\'inscription est verrouillable, code 0000 par
   // PC hôte : créer l'activité (PIN 0000 créé par défaut) et tester le changement vers 1234
   await createContestOnPc(page);
   await page.getByRole('button', { name: /Synchronisation réseau/ }).click();
+  await page.getByRole('tab', { name: 'Code PIN' }).click();
   // Sur le PC hôte seulement : rappel du code par défaut tant qu'aucun code personnalisé n'est choisi
   await expect(page.getByText("Code actuel : 0000 par défaut. Changez-le avant d'ouvrir l'événement.")).toBeVisible();
   await page.locator('#tablet-pin').fill('12a3');

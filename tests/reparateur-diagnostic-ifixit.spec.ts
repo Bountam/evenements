@@ -317,9 +317,9 @@ test('PC hôte : articles iFixit (FR puis EN), aperçu avec attribution, lien ve
   await page.goto(URL);
   await creerEvenement(page, /^Réparothon/, 'Réparothon iFixit CI');
 
-  await allerSurReglages(page, /Options de l'activité/i);
-  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
-  await expect(page.getByText(/\d+ fiches Insertech/)).toBeVisible();
+  await allerSurReglages(page, /Ressources/i);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByText(/\d+ Insertech/)).toBeVisible();
   await page.getByRole('tab', { name: 'Articles iFixit' }).click();
 
   // Clé enregistrée sur ce PC seulement, envoyée à iFixit en Bearer

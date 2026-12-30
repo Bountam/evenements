@@ -152,41 +152,42 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
 
-  await page.getByRole('button', { name: 'Menu administrateur' }).click();
-  await page.getByRole('button', { name: 'Devenir bénévole' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
-  await expect(dialog).toBeVisible();
+  await page.getByTestId('tower-nav-ressources').click();
+  await page.getByRole('tab', { name: 'Fiche bénévole' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  const form = page.locator('#volunteer-survey-inline-form');
+  await expect(form).toBeVisible();
 
-  await dialog.locator('#vol-displayName').fill('Gabriel Roy');
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.locator('#vol-email').fill('gabriel@exemple.com');
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
+  await form.locator('#vol-inline-displayName').fill('Gabriel Roy');
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.locator('#vol-inline-email').fill('gabriel@exemple.com');
+  await form.getByRole('button', { name: 'Suivant' }).click();
   // Code postal & infolettre
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
 
   // Rôles
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await expect(dialog.getByText('Choisissez au moins un rôle.')).toBeVisible();
-  await dialog.getByLabel('Accueil', { exact: true }).check();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await expect(form.getByText('Choisissez au moins un rôle.')).toBeVisible();
+  await form.getByLabel('Accueil', { exact: true }).check();
+  await form.getByRole('button', { name: 'Suivant' }).click();
 
   // Logistique -> Alimentation & anniversaire
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.locator('#vol-birthDay').selectOption('31');
-  await dialog.locator('#vol-birthMonth').selectOption('2');
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await expect(dialog.getByText("Date d'anniversaire invalide.")).toBeVisible();
-  await dialog.locator('#vol-birthDay').selectOption('29');
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.locator('#vol-inline-birthDay').selectOption('31');
+  await form.locator('#vol-inline-birthMonth').selectOption('2');
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await expect(form.getByText("Date d'anniversaire invalide.")).toBeVisible();
+  await form.locator('#vol-inline-birthDay').selectOption('29');
+  await form.getByRole('button', { name: 'Suivant' }).click();
 
   // Consentement -> Récapitulatif -> Enregistrer
-  await dialog.locator('#vol-consentVolunteer').check();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await form.locator('#vol-inline-consentVolunteer').check();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Merci ! Fiche bénévole enregistrée.')).toBeVisible();
-  await expect(dialog.locator('#vol-displayName')).toHaveValue('');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(form.locator('#vol-inline-displayName')).toHaveValue('');
 
+  await page.getByTestId('tower-nav-evenements').click();
   await expect(page.getByText('Registre des bénévoles').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -194,30 +195,29 @@ test('Devenir bénévole : sondage autonome pas à pas et registre des bénévol
 test('Exporter tous les contacts : un onglet, colonnes de ciblage avec découpage auto du nom', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(URL);
-  await page.getByRole('button', { name: 'Menu administrateur' }).click();
-  await page.getByRole('button', { name: 'Devenir bénévole' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Devenir bénévole' });
-  await dialog.locator('#vol-displayName').fill('Nadia Pelletier');
-  await dialog.getByRole('button', { name: 'Iel / ellui' }).click();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.locator('#vol-phone').fill('5145551234');
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByLabel('Technique', { exact: true }).check();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByLabel('Linux', { exact: true }).check();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.locator('#vol-consentVolunteer').check();
-  await dialog.getByRole('button', { name: 'Suivant' }).click();
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByTestId('tower-nav-ressources').click();
+  await page.getByRole('tab', { name: 'Fiche bénévole' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  const form = page.locator('#volunteer-survey-inline-form');
+  await form.locator('#vol-inline-displayName').fill('Nadia Pelletier');
+  await form.getByRole('button', { name: 'Iel / ellui' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.locator('#vol-inline-phone').fill('5145551234');
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByLabel('Technique', { exact: true }).check();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByLabel('Linux', { exact: true }).check();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.locator('#vol-inline-consentVolunteer').check();
+  await form.getByRole('button', { name: 'Suivant' }).click();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Merci ! Fiche bénévole enregistrée.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Menu administrateur' }).click();
-  await page.getByTestId('btn-tower-data-hub').click();
+  await page.getByTestId('tower-nav-donnees').click();
   await page.getByTestId('btn-hub-export-contacts').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^contacts_insertech_\d{4}-\d{2}-\d{2}\.xlsx$/);

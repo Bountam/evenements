@@ -4,8 +4,6 @@ import {
   ArrowRight,
   Building,
   Check,
-  ChevronDown,
-  Globe,
   MapPin,
   Plus,
   SlidersHorizontal,
@@ -16,32 +14,32 @@ import type {
   EventSettings,
   EventStatus,
   EventType,
-  PartnerLogo,
-  RestartersUpcomingEvent
+  PartnerLogo
 } from '../../types';
 import { MATRICES_LIST, type MatrixDetails } from '../MatrixSelector';
 import { defaultStatusForDate, EVENT_STATUS_LABELS, todayIsoDate } from '../../utils/eventStatus';
-import {
-  fetchRestartersGroupEvents,
-  getRestartersGroupId,
-  splitUpcomingAndRecentEvents
-} from '../../services/restartersService';
-import { fileAccept } from '../../native/android';
-import { buildXlsxBlob } from '../../utils/excel';
-import { downloadOdooExampleXlsx } from '../../utils/odooEventExchange';
-import { saveFile } from '../../utils/saveFile';
 import { showToast } from '../shared/Toast';
 import Modal from '../shared/Modal';
+import Card from '../shared/Card';
 import Button from '../shared/Button';
 import Badge from '../shared/Badge';
-import ScrollZone from '../shared/ScrollZone';
 import { fieldInputClass, fieldLabelClass } from '../shared/TextField';
+
+export interface EventCreationPanelProps {
+  onCancel: () => void;
+  onCreateEvent: (settings: Omit<EventSettings, 'id' | 'createdAt'>) => void;
+  /** Raccourci discret vers le pôle Données & Impact pour importer un fichier ou Restarters */
+  onOpenImportHub?: () => void;
+  /** Réservé au wrapper Modal temporaire pour éviter un double cadre. */
+  embeddedInModal?: boolean;
+}
 
 interface EventCreationWizardProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateEvent: (settings: Omit<EventSettings, 'id' | 'createdAt'>) => void;
-  onImportEvent: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onImportEvent?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onOpenImportHub?: () => void;
 }
 
 function compressImage(file: File, maxWidth: number, maxHeight: number, quality: number): Promise<string> {
@@ -79,51 +77,12 @@ function compressImage(file: File, maxWidth: number, maxHeight: number, quality:
   });
 }
 
-async function downloadImportExample(format: 'json' | 'csv' | 'xlsx') {
-  if (format === 'json') {
-    const content = JSON.stringify(
-      {
-        event: {
-          id: 'evt-exemple-json',
-          name: 'Réparothon Démo JSON',
-          type: 'reparothon',
-          date: todayIsoDate(),
-          location: 'Montréal, QC',
-          partner: 'Insertech'
-        },
-        tickets: [],
-        technicians: []
-      },
-      null,
-      2
-    );
-    await saveFile('exemple_import_evenement.json', new Blob([content], { type: 'application/json' }));
-    return;
-  }
-  if (format === 'csv') {
-    const content =
-      "Nom visiteur;Courriel visiteur;Nom de l'appareil;Catégorie;Système d'exploitation;Diagnostic;Technicien;Table Technicien;Statut;Remarques de résolution;Poids (kg)\nLuka Leduc;luka@exemple.com;Dell Latitude 5490;laptop;windows;Le clavier ne fonctionne pas;Gabriel Roy;Table 3;repare;Clavier remplacé;1.6";
-    await saveFile('exemple_import_evenement.csv', new Blob([content], { type: 'text/csv' }));
-    return;
-  }
-  const blob = await buildXlsxBlob([
-    {
-      name: 'Diagnostics',
-      rows: [
-        ["Nom visiteur", "Courriel visiteur", "Nom de l'appareil", "Catégorie", "Système d'exploitation", "Diagnostic", "Technicien", "Table Technicien", "Statut", "Remarques de résolution", "Poids (kg)"],
-        ["Luka Leduc", "luka@exemple.com", "Dell Latitude 5490", "laptop", "windows", "Le clavier ne fonctionne pas", "Gabriel Roy", "Table 3", "repare", "Clavier remplacé", 1.6]
-      ]
-    }
-  ]);
-  await saveFile('exemple_import_evenement.xlsx', blob);
-}
-
-export default function EventCreationWizard({
-  isOpen,
-  onClose,
+export function EventCreationPanel({
+  onCancel,
   onCreateEvent,
-  onImportEvent
-}: EventCreationWizardProps) {
+  onOpenImportHub,
+  embeddedInModal = false
+}: EventCreationPanelProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedType, setSelectedType] = useState<EventType | null>(null);
   const [name, setName] = useState('');
@@ -135,12 +94,6 @@ export default function EventCreationWizard({
   const [partner, setPartner] = useState('');
   const [partnerLogos, setPartnerLogos] = useState<PartnerLogo[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [restartersEventId, setRestartersEventId] = useState<number | null>(null);
-  const [showRestartersPicker, setShowRestartersPicker] = useState(false);
-  const [loadingRestartersEvents, setLoadingRestartersEvents] = useState(false);
-  const [restartersEvents, setRestartersEvents] = useState<RestartersUpcomingEvent[]>([]);
-  const [restartersImportType, setRestartersImportType] = useState<'reparothon' | 'install_fest_linux'>('reparothon');
-  const [showPastRestartersEvents, setShowPastRestartersEvents] = useState(false);
 
   const resetForm = () => {
     setStep(1);
@@ -155,14 +108,11 @@ export default function EventCreationWizard({
     setPartner('');
     setPartnerLogos([]);
     setErrors({});
-    setRestartersEventId(null);
-    setShowRestartersPicker(false);
-    setShowPastRestartersEvents(false);
   };
 
-  const handleClose = () => {
+  const handleCancel = () => {
     resetForm();
-    onClose();
+    onCancel();
   };
 
   const handlePickType = (matrix: MatrixDetails) => {
@@ -199,49 +149,10 @@ export default function EventCreationWizard({
       partner: partner.trim() || undefined,
       place: place.trim() || undefined,
       extraData: {
-        partnerLogos,
-        ...(restartersEventId
-          ? { restartersEventId, restartersGroupId: getRestartersGroupId() }
-          : {})
+        partnerLogos
       }
     });
     resetForm();
-    onClose();
-  };
-
-  const handleOpenRestartersPicker = async () => {
-    setShowRestartersPicker(true);
-    setLoadingRestartersEvents(true);
-    try {
-      const list = await fetchRestartersGroupEvents(getRestartersGroupId());
-      setRestartersEvents(list);
-      if (list.length === 0) {
-        showToast('Aucun événement trouvé pour ce groupe sur Restarters.net.', 'info');
-      }
-    } catch {
-      setRestartersEvents([]);
-      showToast('Restarters.net injoignable (mode hors-ligne ?).', 'warning');
-    } finally {
-      setLoadingRestartersEvents(false);
-    }
-  };
-
-  const handlePickRestartersEvent = (ev: RestartersUpcomingEvent) => {
-    const isoDate = ev.start && /^\d{4}-\d{2}-\d{2}/.test(ev.start)
-      ? ev.start.slice(0, 10)
-      : todayIsoDate();
-    setSelectedType(restartersImportType);
-    setName(ev.title.trim() || 'Réparothon Insertech');
-    setDate(isoDate);
-    setStatus(defaultStatusForDate(isoDate));
-    setStatusTouched(false);
-    setLocation(ev.location?.trim() || 'Montréal, QC');
-    setPlace(ev.location?.trim() || '');
-    setPartner('Insertech');
-    setRestartersEventId(ev.id);
-    setShowRestartersPicker(false);
-    setStep(2);
-    showToast(`Événement Restarters #${ev.id} importé pour vérification.`, 'success');
   };
 
   const handleAddLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -280,183 +191,34 @@ export default function EventCreationWizard({
   const terrainMatrices = MATRICES_LIST.filter((m) => m.family === 'terrain');
   const formationMatrices = MATRICES_LIST.filter((m) => m.family === 'formation');
 
-  const stepTitle =
+  const stepLabel =
     step === 1
-      ? "Étape 1 / 3 • Type d'activité"
+      ? "Type d'activité"
       : step === 2
-        ? 'Étape 2 / 3 • Essentiel'
-        : 'Étape 3 / 3 • Options & Partenaires';
+        ? 'Essentiel'
+        : 'Options & Partenaires';
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title={stepTitle}
-      maxWidth="max-w-3xl"
-      footer={
-        step === 1 ? (
-          <div className="w-full flex flex-wrap items-center justify-end gap-2">
-            <Button variant="secondary" size="md" onClick={handleClose}>
-              Annuler
+  const content = (
+    <div className="@container space-y-4">
+      {!embeddedInModal && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-app-card-border">
+          <div className="flex items-center gap-2 min-w-0">
+            <Button variant="subtle" size="sm" onClick={handleCancel}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Événements</span>
             </Button>
+            <h2 className="font-display font-bold text-base sm:text-lg text-app-text text-balance">
+              {stepLabel}
+            </h2>
           </div>
-        ) : step === 2 ? (
-          <div className="w-full flex flex-wrap items-center justify-between gap-2">
-            <Button variant="subtle" size="md" onClick={() => setStep(1)}>
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span>Type</span>
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  if (validateStep2()) setStep(3);
-                }}
-              >
-                <SlidersHorizontal size={15} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Options</span>
-              </Button>
-              <Button variant="primary" size="md" data-primary-action onClick={submitCreation}>
-                <span>Créer l'activité</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="w-full flex items-center justify-between gap-2">
-            <Button variant="subtle" size="md" onClick={() => setStep(2)}>
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span>Retour</span>
-            </Button>
-            <Button variant="primary" size="md" data-primary-action onClick={submitCreation}>
-              <Check size={15} aria-hidden="true" />
-              <span>Lancer l'activité</span>
-            </Button>
-          </div>
-        )
-      }
-    >
-      {step === 1 && showRestartersPicker && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-bold text-app-text">
-                Calendrier Restarters.net (groupe #{getRestartersGroupId()})
-              </p>
-              <p className="text-xs text-app-text-muted">
-                Choisissez le type local puis cliquez sur un événement pour pré-remplir la fiche.
-              </p>
-            </div>
-            <div className="flex gap-1.5">
-              {(['reparothon', 'install_fest_linux'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setRestartersImportType(t)}
-                  className={`min-h-9 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
-                    restartersImportType === t
-                      ? 'bg-primary text-secondary border-primary'
-                      : 'bg-app-surface-subtle text-app-text border-app-card-border'
-                  }`}
-                >
-                  {t === 'reparothon' ? 'Réparothon' : 'Install Fest Linux'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {loadingRestartersEvents ? (
-            <p className="py-8 text-center text-xs text-app-text-muted">
-              Chargement des événements Restarters.net…
-            </p>
-          ) : (
-            (() => {
-              const { upcoming, recent } = splitUpcomingAndRecentEvents(restartersEvents);
-              const visibleRecent = showPastRestartersEvents ? recent.slice(0, 15) : [];
-              return (
-                <ScrollZone className="max-h-72 space-y-2 pr-1">
-                  {upcoming.length > 0 && (
-                    <p className="text-micro font-bold uppercase text-app-primary-ink">
-                      À venir ({upcoming.length})
-                    </p>
-                  )}
-                  {upcoming.map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      data-testid={`restarters-event-pick-${ev.id}`}
-                      onClick={() => handlePickRestartersEvent(ev)}
-                      className="w-full p-3 rounded-xl bg-app-surface-subtle border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-display font-bold text-sm text-app-text block truncate">
-                          {ev.title}
-                        </span>
-                        <span className="text-xs text-app-text-muted block truncate">
-                          {ev.start.slice(0, 10)} • {ev.location}
-                        </span>
-                      </div>
-                      <Badge tone="info">#{ev.id}</Badge>
-                    </button>
-                  ))}
-
-                  {recent.length > 0 && (
-                    <div className="pt-1 space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowPastRestartersEvents((v) => !v)}
-                        className="text-xs font-semibold text-app-primary-ink inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <ChevronDown
-                          size={14}
-                          className={showPastRestartersEvents ? 'rotate-180 transition-transform' : 'transition-transform'}
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {showPastRestartersEvents
-                            ? 'Masquer les événements récents'
-                            : `Voir les événements récents (${Math.min(recent.length, 15)})`}
-                        </span>
-                      </button>
-                      {visibleRecent.map((ev) => (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          data-testid={`restarters-event-pick-${ev.id}`}
-                          onClick={() => handlePickRestartersEvent(ev)}
-                          className="w-full p-3 rounded-xl bg-app-card border border-app-card-border hover:border-app-primary-soft-border text-left flex items-center justify-between gap-3 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-display font-bold text-sm text-app-text block truncate">
-                              {ev.title}
-                            </span>
-                            <span className="text-xs text-app-text-muted block truncate">
-                              {ev.start.slice(0, 10)} • {ev.location}
-                            </span>
-                          </div>
-                          <Badge tone="neutral">#{ev.id}</Badge>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {upcoming.length === 0 && recent.length === 0 && (
-                    <p className="py-6 text-center text-xs text-app-text-muted">
-                      Aucun événement disponible.
-                    </p>
-                  )}
-                </ScrollZone>
-              );
-            })()
-          )}
+          <Badge tone="primary">Étape {step} / 3</Badge>
         </div>
       )}
 
-      {step === 1 && !showRestartersPicker && (
-        <div role="radiogroup" aria-label="Choisir le type d'activité" className="@container space-y-4">
+      {step === 1 && (
+        <div role="radiogroup" aria-label="Choisir le type d'activité" className="space-y-4">
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-app-text-muted">Activités terrain & réparation</p>
+            <p className="text-xs font-semibold text-app-text-muted">Terrain &amp; réparation</p>
             <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
               {terrainMatrices.map((matrix) => {
                 const Icon = matrix.icon;
@@ -467,8 +229,9 @@ export default function EventCreationWizard({
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    title={matrix.description}
                     onClick={() => handlePickType(matrix)}
-                    className={`p-3.5 rounded-xl border text-left flex items-start gap-3 cursor-pointer transition-colors duration-150 ${
+                    className={`min-h-14 p-3.5 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-colors duration-150 ${
                       selected
                         ? 'bg-app-primary-soft/70 border-2 border-primary'
                         : 'bg-app-surface-subtle border-app-card-border hover:border-app-primary-soft-border'
@@ -477,13 +240,8 @@ export default function EventCreationWizard({
                     <span className="p-2 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
                       <Icon size={18} aria-hidden="true" />
                     </span>
-                    <span className="min-w-0">
-                      <span className="font-display font-bold text-sm text-app-text block leading-tight">
-                        {matrix.title}
-                      </span>
-                      <span className="text-micro text-app-text-muted line-clamp-2 mt-0.5 block">
-                        {matrix.description}
-                      </span>
+                    <span className="font-display font-bold text-sm text-app-text leading-tight text-balance min-w-0 break-words">
+                      {matrix.title}
                     </span>
                   </button>
                 );
@@ -492,8 +250,8 @@ export default function EventCreationWizard({
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-app-text-muted">Formations, ateliers & conférences</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <p className="text-xs font-semibold text-app-text-muted">Formations, ateliers &amp; conférences</p>
+            <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2.5">
               {formationMatrices.map((matrix) => {
                 const Icon = matrix.icon;
                 const selected = selectedType === matrix.type;
@@ -503,8 +261,9 @@ export default function EventCreationWizard({
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    title={matrix.description}
                     onClick={() => handlePickType(matrix)}
-                    className={`p-3 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-colors duration-150 ${
+                    className={`min-h-12 p-3 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-colors duration-150 ${
                       selected
                         ? 'bg-app-primary-soft/70 border-2 border-primary'
                         : 'bg-app-surface-subtle border-app-card-border hover:border-app-primary-soft-border'
@@ -513,7 +272,7 @@ export default function EventCreationWizard({
                     <span className="p-2 rounded-lg bg-app-card border border-app-card-border text-app-primary-ink shrink-0">
                       <Icon size={17} aria-hidden="true" />
                     </span>
-                    <span className="font-display font-bold text-sm text-app-text leading-tight">
+                    <span className="font-display font-bold text-sm text-app-text leading-tight text-balance min-w-0 break-words">
                       {matrix.title}
                     </span>
                   </button>
@@ -525,11 +284,10 @@ export default function EventCreationWizard({
       )}
 
       {step === 2 && (
-        <div className="@container space-y-4">
+        <div className="space-y-4">
           {activeMatrix && (
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
               <Badge tone={activeMatrix.badgeTone}>{activeMatrix.title}</Badge>
-              <span className="text-micro text-app-text-muted">Nom, date et ville suffisent</span>
             </div>
           )}
 
@@ -569,7 +327,7 @@ export default function EventCreationWizard({
               />
             </div>
 
-            <div className="space-y-1 sm:col-span-3">
+            <div className="space-y-1 @md:col-span-3">
               <label htmlFor="eventLocation" className={fieldLabelClass}>
                 Ville / Municipalité <span className="text-app-primary-ink">*</span>
               </label>
@@ -618,7 +376,7 @@ export default function EventCreationWizard({
 
       {step === 3 && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 @sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label htmlFor="eventPlace" className={fieldLabelClass}>
                 Lieu spécifique
@@ -656,7 +414,7 @@ export default function EventCreationWizard({
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor="wizardPartnerLogos"
-                className="min-h-10 px-3.5 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
+                className="min-h-11 px-3.5 py-2 rounded-xl bg-app-surface-subtle border border-app-card-border text-app-text text-xs font-semibold cursor-pointer inline-flex items-center gap-2"
               >
                 <Plus size={14} className="text-app-primary-ink" aria-hidden="true" />
                 <span>Ajouter des logos</span>
@@ -666,7 +424,7 @@ export default function EventCreationWizard({
                   accept="image/*"
                   multiple
                   onChange={handleAddLogo}
-                  className="sr-only"
+                  className="hidden"
                 />
               </label>
               {partnerLogos.map((logo) => (
@@ -687,18 +445,93 @@ export default function EventCreationWizard({
               ))}
             </div>
           </div>
+        </div>
+      )}
 
-          <div className="pt-2 border-t border-app-card-border space-y-2">
-            <span className={fieldLabelClass}>Gabarits d'import</span>
-            <div className="flex flex-wrap gap-1.5">
-              {(['json', 'csv', 'xlsx'] as const).map((fmt) => (
-                <Button key={fmt} size="sm" variant="secondary" onClick={() => void downloadImportExample(fmt)}>
-                  {fmt.toUpperCase()}
-                </Button>
-              ))}
+      {/* Pied d'actions par étape */}
+      <div className="pt-3 border-t border-app-card-border">
+        {step === 1 ? (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            {onOpenImportHub ? (
+              <Button variant="subtle" size="md" onClick={onOpenImportHub}>
+                <Upload size={14} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Importer depuis Odoo ou Restarters</span>
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button variant="secondary" size="md" onClick={handleCancel}>
+              Annuler
+            </Button>
+          </div>
+        ) : step === 2 ? (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <Button variant="subtle" size="md" onClick={() => setStep(1)}>
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Type</span>
+            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  if (validateStep2()) setStep(3);
+                }}
+              >
+                <SlidersHorizontal size={15} className="text-app-primary-ink" aria-hidden="true" />
+                <span>Options</span>
+              </Button>
+              <Button variant="primary" size="md" data-primary-action onClick={submitCreation}>
+                <span>Créer l'activité</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Button>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <Button variant="subtle" size="md" onClick={() => setStep(2)}>
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Retour</span>
+            </Button>
+            <Button variant="primary" size="md" data-primary-action onClick={submitCreation}>
+              <Check size={15} aria-hidden="true" />
+              <span>Lancer l'activité</span>
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if (embeddedInModal) return content;
+
+  return <Card padding="md">{content}</Card>;
+}
+
+/** @deprecated Conservé temporairement jusqu'au nettoyage d'App.tsx (refonte v1.15.0 sans modales). */
+export default function EventCreationWizard({
+  isOpen,
+  onClose,
+  onCreateEvent,
+  onOpenImportHub
+}: EventCreationWizardProps) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Nouvel événement"
+      maxWidth="max-w-3xl"
+    >
+      {isOpen && (
+        <EventCreationPanel
+          onCancel={onClose}
+          onCreateEvent={(settings) => {
+            onCreateEvent(settings);
+            onClose();
+          }}
+          onOpenImportHub={onOpenImportHub}
+          embeddedInModal
+        />
       )}
     </Modal>
   );

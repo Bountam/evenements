@@ -277,7 +277,8 @@ test('Poste Kiosque X40 : Wi-Fi, double écran HDMI, audio PipeWire, alimentatio
   await creerEvenement(page, /Kiosque-concours/, 'Test X40 CI');
 
   await page.getByRole('tab', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: /Poste Kiosque/i }).click();
+  await page.getByTestId('settings-nav-systeme').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   // 1. État du poste X40
   await expect(page.getByText('X40-Hote-1')).toBeVisible();

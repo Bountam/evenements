@@ -31,8 +31,7 @@ import {
   Smartphone,
   Activity,
   SlidersHorizontal,
-  ShieldCheck,
-  Zap
+  ShieldCheck
 } from 'lucide-react';
 import type { FileBackupState } from '../utils/backupFile';
 import type { SqliteBackupStatus } from '../utils/sqliteBackup';
@@ -97,7 +96,6 @@ interface DashboardShellProps {
   isAdminSession?: boolean;
   activeViewRole?: WorkRole;
   onReturnToAdmin?: () => void;
-  onQuickActions?: () => void;
   onCreateNewEvent?: () => void;
   otherEventsAlertCount?: number;
   currentEventAlertCount?: number;
@@ -105,7 +103,6 @@ interface DashboardShellProps {
   eventSummaries?: Record<string, EventLiveSummary>;
   isPublicFullscreenMode?: boolean;
   onExitPublicFullscreen?: () => void;
-  onOpenPublicPreview?: () => void;
   children: React.ReactNode;
 }
 
@@ -158,7 +155,6 @@ export default function DashboardShell({
   isAdminSession = false,
   activeViewRole = workRole,
   onReturnToAdmin,
-  onQuickActions,
   onCreateNewEvent,
   otherEventsAlertCount = 0,
   currentEventAlertCount = 0,
@@ -166,7 +162,6 @@ export default function DashboardShell({
   eventSummaries = {},
   isPublicFullscreenMode = false,
   onExitPublicFullscreen,
-  onOpenPublicPreview,
   children
 }: DashboardShellProps) {
   const matrixInfo = MATRICES_LIST.find((m) => m.type === event.type) || MATRICES_LIST[0];
@@ -398,21 +393,7 @@ export default function DashboardShell({
               {a11yPrefs.highContrast && <Check size={13} aria-hidden="true" />}
             </Button>
 
-            {isUnifiedAdmin && onQuickActions && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  close();
-                  onQuickActions();
-                }}
-                className="w-full !justify-start"
-              >
-                <Zap size={13} className="text-app-primary-ink" aria-hidden="true" />
-                <span>Actions rapides</span>
-              </Button>
-            )}
-
-            {!isUnifiedAdmin && !isMobileDevice && !isNetworkClient && (
+            {!isMobileDevice && !isNetworkClient && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -828,19 +809,6 @@ export default function DashboardShell({
 
             {activeViewRole === 'kiosque_formulaire' && modeControls}
 
-            {isUnifiedAdmin && currentTab !== 'public' && onOpenPublicPreview && !hideNavigation && (
-              <Button
-                size="icon-sm"
-                variant="subtle"
-                data-testid="btn-admin-quick-public-preview"
-                onClick={onOpenPublicPreview}
-                aria-label="Aperçu de l'Écran Public"
-                title="Aperçu rapide de l'Écran Public"
-              >
-                <Monitor size={16} className="text-app-primary-ink" aria-hidden="true" />
-              </Button>
-            )}
-
             {!hideNavigation && (
               <Button
                 size="icon-sm"
@@ -854,19 +822,7 @@ export default function DashboardShell({
             )}
 
             {isUnifiedAdmin ? (
-              onQuickActions && currentTab === 'direct' ? (
-                <Button
-                  variant="primary"
-                  size="icon-sm"
-                  onClick={onQuickActions}
-                  aria-label="Actions rapides"
-                  title="Actions rapides (Message flash, appel, tirage, état)"
-                >
-                  <Zap size={16} aria-hidden="true" />
-                </Button>
-              ) : (
-                renderMoreMenu()
-              )
+              renderMoreMenu()
             ) : (
               <>
                 {mismatchedClientVersions.map((clientVer) => (

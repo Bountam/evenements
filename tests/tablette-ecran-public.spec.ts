@@ -144,28 +144,30 @@ test('Réglages Écran public : modifier les prix du concours persiste après en
   await creerEvenement(page, /Kiosque-concours/, 'Prix Persistance CI');
 
   await page.getByRole('tab', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByTestId('settings-nav-options').click();
   await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Prix du concours' });
-  await expect(dialog).toBeVisible();
-  await dialog.locator('#prize-best-title').fill('Clé USB Pro 256 Go');
-  await dialog.locator('#prize-best-value').fill('120$');
-  await dialog.locator('#prize-raffle-title').fill('Portable ThinkPad T14');
-  await dialog.locator('#prize-raffle-short').fill('ThinkPad T14');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  // Éditeur inline sans aucune modale <dialog>
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#prize-best-title')).toBeVisible();
+  await page.locator('#prize-best-title').fill('Clé USB Pro 256 Go');
+  await page.locator('#prize-best-value').fill('120$');
+  await page.locator('#prize-raffle-title').fill('Portable ThinkPad T14');
+  await page.locator('#prize-raffle-short').fill('ThinkPad T14');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
 
   await expect(page.getByText('Prix mis à jour.')).toBeVisible();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#prize-best-title')).toHaveCount(0);
 
-  // Rouvrir immédiatement la modale -> les nouvelles valeurs doivent être conservées
+  // Rouvrir immédiatement l'éditeur inline -> les nouvelles valeurs doivent être conservées
   await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
-  await expect(dialog.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
-  await expect(dialog.locator('#prize-best-value')).toHaveValue('120$');
-  await expect(dialog.locator('#prize-raffle-title')).toHaveValue('Portable ThinkPad T14');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
+  await expect(page.locator('#prize-best-value')).toHaveValue('120$');
+  await expect(page.locator('#prize-raffle-title')).toHaveValue('Portable ThinkPad T14');
+  await page.getByRole('button', { name: 'Annuler' }).click();
 
-  // Recharger la page et vérifier l'Écran Public + réouverture de la modale
+  // Recharger la page et vérifier l'Écran Public + réouverture de l'éditeur inline
   await page.reload();
   await page.getByRole('tab', { name: 'Public' }).click();
   const preview = page.getByTestId('admin-public-preview-frame');
@@ -173,10 +175,11 @@ test('Réglages Écran public : modifier les prix du concours persiste après en
   await expect(preview.getByText('Portable ThinkPad T14')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByTestId('settings-nav-options').click();
   await page.getByRole('button', { name: 'Modifier Prix du concours' }).click();
-  await expect(dialog.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
-  await expect(dialog.locator('#prize-raffle-short')).toHaveValue('ThinkPad T14');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#prize-best-title')).toHaveValue('Clé USB Pro 256 Go');
+  await expect(page.locator('#prize-raffle-short')).toHaveValue('ThinkPad T14');
 
   expect(erreurs).toEqual([]);
 });
@@ -690,7 +693,7 @@ test('Compagnon PC : upload par morceaux, conversion ffmpeg 1080p, progression e
 
   await page.reload();
   await page.getByRole('tab', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByTestId('settings-nav-options').click();
 
   const slot1 = page.getByTestId('public-video-slot-video-1');
   await slot1.locator('input[type="file"]').setInputFiles({
@@ -738,7 +741,7 @@ test('Compagnon PC : upload par morceaux, conversion ffmpeg 1080p, progression e
   await page.mouse.move(640, 400);
   await page.getByRole('button', { name: /console d'administration/i }).click();
   await page.getByRole('tab', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: /Configuration de l'écran public/i }).click();
+  await page.getByTestId('settings-nav-options').click();
   await page.getByRole('button', { name: 'Retirer Vidéo 1' }).click();
 
   expect(deleteCalled).toBe(true);

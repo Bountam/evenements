@@ -60,9 +60,10 @@ test('Audit UX & Centre de Rapport d\'Impact : Billet Peak-End, Formateur 1-tap,
   await page.mouse.move(100, 100);
   await page.getByRole('button', { name: /Basculer vers la console/i }).click();
 
-  // 3. Ouvrir le Centre de Rapport d'Impact depuis Réglages -> Import / Export & Restarters
-  await allerSurReglages(page, /Import \/ Export & Restarters/i);
-  await page.getByTestId('btn-open-impact-report').click();
+  // 3. Ouvrir le Centre de Rapport d'Impact inline depuis Réglages -> Données & Impact -> Rapport d'impact
+  await allerSurReglages(page, /Données & Impact/i);
+  await page.getByTestId('tab-data-impact').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Centre de Rapport d'Impact/i })).toBeVisible();
   await expect(page.getByText(/1\. Impact Écologique/i)).toBeVisible();
   await expect(page.getByText(/2\. Opérations & Boutique/i)).toBeVisible();

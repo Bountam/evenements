@@ -26,11 +26,11 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
     await route.abort();
   });
 
-  // 1. Sur Laptop : ouvrir la Bibliothèque de guides hors-ligne depuis Réglages -> Options et créer un guide Dell batterie
+  // 1. Sur Laptop : ouvrir la Bibliothèque de guides hors-ligne inline depuis Réglages -> Ressources et créer un guide Dell batterie
   await creerEvenement(page, /^Réparothon/, 'Réparothon Bibliothèque CI');
-  await allerSurReglages(page, /Options de l'activité/i);
-  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
-  await expect(page.getByRole('heading', { name: 'Bibliothèque de guides hors-ligne' })).toBeVisible();
+  await allerSurReglages(page, /Ressources/i);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /Bibliothèque \(/ })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Nouvelle fiche' }).click();
   await page.getByLabel('Titre de la fiche').fill('Dell Latitude 5400 : remplacement batterie');
@@ -41,7 +41,6 @@ test('Bibliothèque hors-ligne : filtrage strict selon l’inscription, zoom ima
   await page.getByLabel('Étapes pas à pas').fill('Dévisser le capot inférieur.\nDébrancher la batterie Dell.');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Dell Latitude 5400 : remplacement batterie')).toBeVisible();
-  await page.keyboard.press('Escape');
 
   // Injecter aussi un guide hors-ligne ciblé Lenovo ThinkPad + Linux + Lenteur AVEC miniature embarquée et fullResUrl
   await page.evaluate(async (thumbDataUrl) => {

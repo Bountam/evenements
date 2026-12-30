@@ -198,8 +198,8 @@ test('Cockpit Réparateur complet : diagnostic multi-choix, pont, boîte à outi
     delete (window as any).androidBridge;
   });
   await page.reload();
-  await allerSurReglages(page, /Options de l'activité/i);
-  await page.getByRole('button', { name: /Ouvrir la bibliothèque hors-ligne/i }).click();
+  await allerSurReglages(page, /Ressources/i);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   await page.getByRole('tab', { name: /Notes & Retours/i }).click();
   await expect(page.getByText('Penser à couper le TPM avant clonage ThinkPad T480')).toBeVisible();

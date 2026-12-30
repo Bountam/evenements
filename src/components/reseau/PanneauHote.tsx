@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Copy, KeyRound, Plus, Tablet, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, KeyRound, Plus, QrCode, Tablet, Trash2, X } from 'lucide-react';
 import { networkManager } from '../../network';
 import type { EtatHoteLocal, EtatTablette, TabletteVue } from '../../net/hoteLocal';
 import { adresseValide } from '../../net/hoteLocal';
@@ -9,7 +9,7 @@ import Button from '../shared/Button';
 import { confirmDialog } from '../shared/ConfirmDialog';
 import SessionQrPanel from '../shared/SessionQrPanel';
 import PanneauMajTablettes from './PanneauMajTablettes';
-import { formatDuree, prefixe24 } from './duree';
+import { formatDuree } from './duree';
 
 const AVERT_PC_KEY = 'insertech_avert_pc_hote_compris';
 const AUCUNE_TABLETTE_MS = 30_000;
@@ -41,7 +41,7 @@ export function texteTablettePerdue(t: TabletteVue, maintenant: number): string 
 
 function Avertissement({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
   return (
-    <div role="status" className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/40 text-app-text">
+    <div role="status" className="flex items-start gap-2 p-3 rounded-xl bg-warning-soft border border-warning-border text-app-text">
       <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
       <div className="flex-1 space-y-2 text-xs leading-relaxed">{children}</div>
       {onClose && (
@@ -60,7 +60,7 @@ interface PanneauHoteProps {
   onOpenMobileInstall?: () => void;
 }
 
-// Fenêtre Réseau local du PC hôte : code et clé de session, tablettes trouvées, ajout par adresse IP
+// Panneau Réseau local du PC hôte : code et clé de session, tablettes trouvées, ajout par adresse IP
 export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, onOpenMobileInstall }: PanneauHoteProps) {
   const [etat, setEtat] = useState<EtatHoteLocal | null>(null);
   const [maintenant, setMaintenant] = useState(Date.now());
@@ -142,17 +142,21 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
   const reseaux = etat?.reseaux ?? [];
   const aucuneTablette = etat && tablettes.length === 0 && maintenant - etat.demarreA > AUCUNE_TABLETTE_MS;
   const prefixeReseau = reseaux[0]?.prefixe || '192.168.x.0';
+  const connecteesCount = tablettes.filter((t) => t.etat === 'connectee').length;
 
   return (
     <div className="space-y-4">
       {!avertPcCompris && (
         <Avertissement>
           <p>Ce PC relie toutes les tablettes. Branchez-le sur secteur et désactivez la mise en veille jusqu'à la fin de l'événement.</p>
-          <Button size="sm" onClick={comprisPc}>Compris</Button>
+          <Button size="sm" className="rounded-lg" onClick={comprisPc}>Compris</Button>
         </Avertissement>
       )}
 
-      <div className="p-4 rounded-2xl bg-app-primary-soft border border-app-primary-soft-border space-y-3">
+      <div
+        className="p-4 rounded-2xl bg-app-primary-soft border border-app-primary-soft-border space-y-3"
+        title="Sur chaque tablette : scanner le QR du PC ou saisir ce code et cette clé sur le même Wi-Fi local (sans internet)."
+      >
         <div className="grid grid-cols-2 gap-3 text-center">
           <div>
             <span className="text-micro font-bold text-app-primary-ink block">Code de session</span>
@@ -164,24 +168,26 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
           </div>
         </div>
         <div className="flex flex-wrap gap-2 justify-center">
-          <Button size="sm" onClick={() => copier(sessionCode, 'Code')}>
+          <Button size="sm" className="rounded-lg" onClick={() => copier(sessionCode, 'Code')}>
             <Copy size={13} aria-hidden="true" />
             <span>Copier le code</span>
           </Button>
           {cle && (
-            <Button size="sm" onClick={() => copier(formaterCle(cle), 'Clé')}>
+            <Button size="sm" className="rounded-lg" onClick={() => copier(formaterCle(cle), 'Clé')}>
               <Copy size={13} aria-hidden="true" />
               <span>Copier la clé</span>
             </Button>
           )}
-          <Button size="sm" onClick={changerCle}>
+          <Button
+            size="sm"
+            className="rounded-lg"
+            onClick={changerCle}
+            title="Régénérer une nouvelle clé chiffrée (déconnecte les tablettes actuelles)."
+          >
             <KeyRound size={13} aria-hidden="true" />
             <span>Nouvelle clé</span>
           </Button>
         </div>
-        <p className="text-micro text-app-text-muted text-center">
-          Sur chaque tablette : scanner le QR du PC, ou saisir ce code et cette clé. Rien ne passe par internet.
-        </p>
       </div>
 
       {cle && <SessionQrPanel sessionCode={sessionCode} cle={cle} evenementNom={evenementNom} />}
@@ -194,14 +200,18 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
         </Avertissement>
       )}
 
-      <section aria-labelledby="titre-tablettes" className="space-y-2">
+      <section aria-labelledby="titre-tablettes" className="space-y-2.5">
         <h3 id="titre-tablettes" className="text-xs font-semibold text-app-text-muted">
-          Tablettes du réseau local ({tablettes.filter((t) => t.etat === 'connectee').length} connectée{tablettes.filter((t) => t.etat === 'connectee').length > 1 ? 's' : ''})
+          Tablettes du réseau local ({connecteesCount} connectée{connecteesCount > 1 ? 's' : ''})
         </h3>
         {tablettes.length === 0 ? (
           <div className="flex items-center gap-2.5 p-3 rounded-xl bg-app-input border border-app-card-border">
             <div className="w-4 h-4 rounded-full border-2 border-app-primary-ink border-t-transparent animate-spin shrink-0" aria-hidden="true"></div>
-            <span className="text-xs text-app-text">{etat?.lanceur === false ? 'Ajoutez les tablettes par leur adresse IP (recherche automatique offerte par le lanceur du PC).' : 'Recherche des tablettes sur le réseau…'}</span>
+            <span className="text-xs text-app-text">
+              {etat?.lanceur === false
+                ? 'Ajoutez les tablettes par leur adresse IP (découverte automatique offerte par le lanceur PC).'
+                : 'Recherche des tablettes sur le réseau…'}
+            </span>
           </div>
         ) : (
           <ul className="space-y-1.5">
@@ -209,8 +219,8 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
               <li key={t.adresse} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-app-input border border-app-card-border">
                 <Tablet size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold text-app-text text-xs truncate">{t.nom}</div>
-                  <div className="text-micro text-app-text-muted tabular-nums truncate">
+                  <div className="font-bold text-app-text text-xs break-words">{t.nom}</div>
+                  <div className="text-micro text-app-text-muted tabular-nums break-words">
                     {[t.modele, t.ip, t.rttMs !== null && t.etat === 'connectee' ? `${t.rttMs} ms` : null].filter(Boolean).join(' · ')}
                   </div>
                   {t.etat === 'perdue' && t.perdueDepuis && maintenant - t.perdueDepuis >= PERDUE_MS && (
@@ -226,7 +236,7 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
                     type="button"
                     onClick={() => networkManager.getHoteLocal()?.retirerManuelle(t.adresse)}
                     aria-label={`Retirer ${t.nom}`}
-                    className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-xs text-app-text-muted hover:text-danger cursor-pointer"
+                    className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-app-text-muted hover:text-danger cursor-pointer"
                   >
                     <Trash2 size={13} aria-hidden="true" />
                   </button>
@@ -246,7 +256,13 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
         )}
 
         <form onSubmit={ajouter} className="space-y-1.5" noValidate>
-          <label htmlFor="ip-tablette" className="text-xs font-semibold text-app-text block">Ajouter une tablette par son adresse IP</label>
+          <label
+            htmlFor="ip-tablette"
+            className="text-xs font-semibold text-app-text block"
+            title="L'adresse IP s'affiche sur l'écran d'attente de la tablette."
+          >
+            Ajouter une tablette par IP
+          </label>
           <div className="flex gap-2">
             <input
               id="ip-tablette"
@@ -258,6 +274,7 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
                 setErreurIp('');
               }}
               placeholder="Ex. 192.168.43.17"
+              title="L'adresse IP s'affiche sur l'écran d'attente de la tablette."
               className="flex-grow min-w-0 bg-app-input border border-app-input-border rounded-xl px-3 py-2 text-app-text text-xs font-mono focus:outline-none focus:border-app-primary-ink"
             />
             <Button type="submit" size="sm" variant="primary" disabled={ajoutEnCours || !ip.trim()}>
@@ -266,9 +283,21 @@ export default function PanneauHote({ sessionCode, evenementNom = '', onLeave, o
             </Button>
           </div>
           {erreurIp && <p role="alert" className="text-xs font-bold text-danger">{erreurIp}</p>}
-          <p className="text-micro text-app-text-muted">L'adresse s'affiche sur l'écran d'attente de la tablette.</p>
         </form>
       </section>
+
+      {onOpenMobileInstall && (
+        <Button
+          variant="secondary"
+          size="md"
+          onClick={onOpenMobileInstall}
+          className="w-full"
+          title="Afficher le code QR d'installation APK hors-ligne ou PWA."
+        >
+          <QrCode size={15} aria-hidden="true" />
+          <span>Installer l'application sur une nouvelle tablette</span>
+        </Button>
+      )}
 
       <PanneauMajTablettes onOpenMobileInstall={onOpenMobileInstall} />
 

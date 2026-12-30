@@ -32,6 +32,7 @@ export default function RestartersSettingsCard() {
   );
 
   const relayReady = isRestartersWriteRelayAvailable();
+  const hasToken = Boolean(tokenInput.trim());
 
   useEffect(() => {
     const unsub = onRestartersHistoryChange((stats) => setHistory(stats));
@@ -89,34 +90,39 @@ export default function RestartersSettingsCard() {
     }
   };
 
+  const statusTooltip = hasToken
+    ? relayReady
+      ? 'Jeton configuré et relais PC actif : publication directe prête vers le Fixometer.'
+      : 'Le lanceur PC (.exe) est requis pour relayer la publication authentifiée.'
+    : 'Sans jeton API : import d’événements, historique #29, exports ORDS v0.3 et simulation fonctionnent déjà.';
+
   return (
-    <Card padding="md" className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="font-display font-bold text-base text-app-text flex items-center gap-2">
-            <Globe size={16} className="text-app-primary-ink" aria-hidden="true" />
-            <span>Restarters.net & Open Repair Data (ORDS)</span>
-          </h3>
-          <p className="text-xs text-app-text-muted mt-0.5">
-            Synchronisez l’historique Insertech (groupe #29) hors-ligne et préparez la publication vers le Fixometer.
-          </p>
-        </div>
-        <Badge tone={relayReady && tokenInput.trim() ? 'success' : 'info'}>
+    <Card padding="md" className="@container space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display font-bold text-base text-app-text text-balance flex items-center gap-2">
+          <Globe size={16} className="text-app-primary-ink shrink-0" aria-hidden="true" />
+          <span>Restarters.net &amp; Open Repair Data (ORDS)</span>
+        </h3>
+        <Badge tone={relayReady && hasToken ? 'success' : 'info'} title={statusTooltip}>
           <Wifi size={12} aria-hidden="true" />
           <span>
-            {tokenInput.trim()
+            {hasToken
               ? relayReady
                 ? 'Publication prête'
                 : 'Relais PC requis'
-              : 'Mode lecture / simulation'}
+              : 'Simulation'}
           </span>
         </Badge>
       </div>
 
       <form onSubmit={handleSave} className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
           <div className="space-y-1">
-            <label htmlFor="restarters-group-id" className={fieldLabelClass}>
+            <label
+              htmlFor="restarters-group-id"
+              className={fieldLabelClass}
+              title="Identifiant du groupe sur Restarters.net (29 pour Insertech Montréal)"
+            >
               ID du groupe
             </label>
             <div className="flex gap-1.5">
@@ -126,12 +132,14 @@ export default function RestartersSettingsCard() {
                 min={1}
                 value={groupIdInput}
                 onChange={(e) => setGroupIdInput(e.target.value)}
+                title="Identifiant du groupe sur Restarters.net (29 pour Insertech Montréal)"
                 className={`${fieldInputClass} flex-1 min-w-0`}
               />
               <Button
                 type="button"
                 variant="subtle"
                 size="sm"
+                title="Réinitialiser sur le groupe Insertech (#29)"
                 onClick={() => setGroupIdInput(String(DEFAULT_RESTARTERS_GROUP_ID))}
               >
                 #29
@@ -139,9 +147,13 @@ export default function RestartersSettingsCard() {
             </div>
           </div>
 
-          <div className="sm:col-span-2 space-y-1">
-            <label htmlFor="restarters-api-token" className={fieldLabelClass}>
-              Jeton API Restarters (api_token — PC hôte uniquement)
+          <div className="@md:col-span-2 space-y-1">
+            <label
+              htmlFor="restarters-api-token"
+              className={fieldLabelClass}
+              title="Jeton personnel api_token conservé uniquement sur ce PC hôte pour publier sur Restarters.net. Facultatif pour la lecture, l’historique et la simulation."
+            >
+              Jeton API Restarters
             </label>
             <div className="flex gap-1.5">
               <input
@@ -149,7 +161,8 @@ export default function RestartersSettingsCard() {
                 type={showToken ? 'text' : 'password'}
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Laisser vide en attendant votre jeton"
+                placeholder="Optionnel (simulation active sans jeton)"
+                title="Jeton personnel api_token conservé localement sur ce PC hôte uniquement"
                 autoComplete="off"
                 className={`${fieldInputClass} flex-1 min-w-0`}
               />
@@ -166,12 +179,6 @@ export default function RestartersSettingsCard() {
           </div>
         </div>
 
-        {!tokenInput.trim() && (
-          <p className="text-xs text-app-text-muted bg-app-surface-subtle border border-app-card-border rounded-xl px-3 py-2">
-            En attente du jeton ? L’import d’événements, la synchronisation de l’historique #29, les exports ORDS v0.3 et le mode Simulation fonctionnent déjà sans jeton.
-          </p>
-        )}
-
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="secondary" size="sm">
             <Save size={14} className="text-app-primary-ink" aria-hidden="true" />
@@ -181,6 +188,7 @@ export default function RestartersSettingsCard() {
             type="button"
             variant="secondary"
             size="sm"
+            title="Vérifier l’accès à l’API Restarters.net pour ce groupe"
             onClick={() => void handleTest()}
             disabled={testing}
           >
@@ -192,6 +200,7 @@ export default function RestartersSettingsCard() {
             variant="secondary"
             size="sm"
             data-testid="btn-sync-restarters-history"
+            title="Télécharge et met en cache hors-ligne les statistiques cumulatives du groupe"
             onClick={() => void handleSyncHistory()}
             disabled={syncingHistory}
           >
@@ -199,7 +208,7 @@ export default function RestartersSettingsCard() {
             <span>
               {syncingHistory && syncProgress
                 ? `Synchro (${syncProgress.done}/${syncProgress.total || '?'})…`
-                : `Synchroniser l’historique #${parsedGroupId()} (hors-ligne)`}
+                : `Synchroniser l’historique #${parsedGroupId()}`}
             </span>
           </Button>
         </div>
@@ -211,7 +220,7 @@ export default function RestartersSettingsCard() {
           className={`text-xs px-3 py-2 rounded-xl border ${
             testFeedback.ok
               ? 'bg-app-primary-soft border-app-primary-soft-border text-app-primary-ink'
-              : 'bg-warning/10 border-warning/30 text-warning'
+              : 'bg-warning-soft border-warning-border text-warning'
           }`}
         >
           {testFeedback.message}

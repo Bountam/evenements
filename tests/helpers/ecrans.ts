@@ -213,6 +213,50 @@ export const ECRANS: Ecran[] = [
     }
   },
   {
+    id: 'admin-tour-donnees',
+    titre: 'Admin : Tour de contrôle (Données & Impact)',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(URL);
+      await page.getByTestId('tower-nav-donnees').click();
+      await expect(page.getByTestId('tab-data-import-export')).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-tour-reseau',
+    titre: 'Admin : Tour de contrôle (Réseau & Tablettes)',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(URL);
+      await page.getByTestId('tower-nav-reseau').click();
+      await expect(page.getByRole('tab', { name: 'Session LAN' })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-tour-ressources',
+    titre: 'Admin : Tour de contrôle (Ressources)',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(URL);
+      await page.getByTestId('tower-nav-ressources').click();
+      await expect(page.getByRole('tab', { name: 'Guides hors-ligne' })).toBeVisible();
+    }
+  },
+  {
+    id: 'admin-tour-systeme',
+    titre: 'Admin : Tour de contrôle (Système)',
+    tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
+    preparer: async (page) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(URL);
+      await page.getByTestId('tower-nav-systeme').click();
+      await expect(page.getByRole('button', { name: 'Rechercher une mise à jour' })).toBeVisible();
+    }
+  },
+  {
     id: 'admin-direct-mobile',
     titre: 'Admin : Vue Direct (Réparothon)',
     tailles: [...TAILLES_MOBILES, ...TAILLES_LAPTOP],
