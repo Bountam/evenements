@@ -89,11 +89,12 @@ sudo apt-get clean
 sudo truncate -s 0 /etc/machine-id
 sudo ln -sf /etc/machine-id /var/lib/dbus/machine-id
 sudo rm -f /home/kiosk/.local/share/InsertechEvenements/companion-token.txt
+sudo rm -rf /home/kiosk/.config/chromium /home/kiosk/.cache/chromium
 sudo rm -rf /tmp/kiosk-x40 /tmp/dist /tmp/InsertechEvenements-linux-x64
 sudo poweroff
 ```
 
-*(Supprimer `companion-token.txt` garantit que chaque X40 cloné génère son propre jeton aléatoire au premier démarrage.)*
+*(Supprimer `companion-token.txt` garantit que chaque X40 cloné génère son propre jeton aléatoire au premier démarrage, et supprimer le cache Chromium empêche qu'un ancien Service Worker soit cloné sur les postes.)*
 
 Capturer ensuite avec Clonezilla vers un nouveau dossier daté sans espace (ex. `debian-kiosque-x40-v1.12`).
 

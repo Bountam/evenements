@@ -13,10 +13,11 @@ KIOSK_USER="kiosk"
 KIOSK_HOME="/home/${KIOSK_USER}"
 OPT_DIR="/opt/evenements"
 
-echo "1/7 — Installation des paquets (labwc, wlr-randr, pipewire, ffmpeg, python3, polkit, unattended-upgrades)..."
+echo "1/7 — Installation des paquets (labwc, wlr-randr, Wi-Fi wpasupplicant, pipewire, ffmpeg, python3, polkit, unattended-upgrades)..."
 apt-get update -q
 apt-get install -y --no-install-recommends \
   labwc wlr-randr \
+  network-manager wpasupplicant wireless-regdb rfkill firmware-iwlwifi firmware-intel-graphics intel-media-va-driver \
   pipewire pipewire-pulse wireplumber pulseaudio-utils \
   ffmpeg python3 polkitd curl ca-certificates unattended-upgrades
 

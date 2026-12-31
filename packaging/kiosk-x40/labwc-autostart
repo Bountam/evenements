@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 export XKB_DEFAULT_LAYOUT=ca
 DATA_DIR="/home/kiosk/.local/share/InsertechEvenements"
@@ -41,12 +41,11 @@ for _ in $(seq 1 50); do
   sleep 0.2
 done
 
-exec chromium \
+set -- \
   --ozone-platform=wayland \
   --lang=fr-CA \
+  --start-fullscreen \
   --autoplay-policy=no-user-gesture-required \
-  --ignore-gpu-blocklist \
-  --enable-features=AcceleratedVideoDecodeLinuxGL \
   --disable-background-timer-throttling \
   --disable-renderer-backgrounding \
   --disable-backgrounding-occluded-windows \
@@ -56,3 +55,10 @@ exec chromium \
   --disable-session-crashed-bubble \
   --check-for-update-interval=31536000 \
   --app="$APP_URL"
+
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet; then
+  # En VM (VirtualBox/QEMU), l'import dmabuf Wayland plante Chromium avec --ignore-gpu-blocklist
+  exec chromium --disable-gpu "$@"
+else
+  exec chromium --ignore-gpu-blocklist --enable-features=AcceleratedVideoDecodeLinuxGL "$@"
+fi

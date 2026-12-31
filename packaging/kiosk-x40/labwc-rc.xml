@@ -17,10 +17,5 @@
       <action name="ToggleFullscreen" />
       <action name="ToggleDecorations" />
     </windowRule>
-
-    <!-- Fenêtre principale Régie Admin : maximisée proprement sur le portable -->
-    <windowRule identifier="chromium">
-      <action name="ToggleMaximize" />
-    </windowRule>
   </windowRules>
 </labwc_config>
